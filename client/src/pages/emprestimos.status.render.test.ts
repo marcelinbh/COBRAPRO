@@ -2,15 +2,18 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ data: {} as any, mutate: vi.fn() }));
+const h = vi.hoisted(() => ({ data: {} as any, mutate: vi.fn(), sessionReadRefetch: vi.fn() }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 vi.mock('wouter', () => ({ useLocation: () => ['/emprestimos/462', vi.fn()], useParams: () => ({ id: '462' }) }));
 vi.mock('@/lib/trpc', () => ({ trpc: {
   useUtils: () => ({}),
+  auth: { me: { useQuery: () => ({ data: { id: 41 }, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }) } },
   caixa: { contas: { useQuery: () => ({ data: [] }) } },
   configuracoes: { get: { useQuery: () => ({ data: {} }) } },
   contratos: {
     obterDetalhes: { useQuery: () => ({ data: h.data, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }) },
+    historico: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }) },
+    historicoSessao: { useQuery: () => ({ data: { ownerId: 41, sessionScope: '4'.repeat(64) }, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: h.sessionReadRefetch }) },
     editarJuros: { useMutation: () => ({ mutate: h.mutate }) },
   },
   parcelas: new Proxy({}, { get: () => ({ useMutation: () => ({ mutate: h.mutate }) }) }),

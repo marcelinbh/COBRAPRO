@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 
 const h = vi.hoisted(() => ({
-  current: null as any, user: { id: 901 } as any, origem: {} as any, contas: {} as any,
+  current: null as any, user: { id: 901 } as any, origem: {} as any, contas: {} as any, sessionReadRefetch: vi.fn(),
   origemQuery: vi.fn(), contasQuery: vi.fn(), refetch: vi.fn(), success: vi.fn(),
   cotar: vi.fn(), receber: vi.fn(), prospectCotar: vi.fn(), prospectReceber: vi.fn(),
   renovar: vi.fn(), oldMutation: vi.fn(), toast: vi.fn(), detalhes: {} as any, parcelas: [] as any[],
@@ -40,7 +40,7 @@ vi.mock('@/lib/trpc', () => {
     recebimentosLegados: { origem: { useQuery: (i: any, o: any) => { h.origemQuery(i, o); return h.origem; } } },
     caixa: { contas: { useQuery: (i: any, o: any) => { h.contasQuery(i, o); return h.contas; } } },
     configuracoes: { get: { useQuery: () => q({}) } },
-    contratos: { obterDetalhes: { useQuery: () => q(h.detalhes) }, historico: { useQuery: () => q([]) }, editarJuros: mutation, aplicarMulta: mutation, deletar: mutation },
+    contratos: { obterDetalhes: { useQuery: () => q(h.detalhes) }, historico: { useQuery: () => q([]) }, historicoSessao: { useQuery: () => ({ data: { ownerId: h.user?.id, sessionScope: '9'.repeat(64) }, isError: false, isLoading: false, isPending: false, isFetching: false, refetch: h.sessionReadRefetch }) }, editarJuros: mutation, aplicarMulta: mutation, deletar: mutation },
     parcelas: { list: { useQuery: () => q(h.parcelas) }, registrarPagamento: mutation, pagarJuros: mutation, criarParcela: mutation, editarParcela: mutation },
   } };
 });

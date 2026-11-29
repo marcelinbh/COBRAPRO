@@ -4,6 +4,10 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { Hooks, text, treeNodes } from '../lib/r1BoundaryHarness';
 import * as controles67 from '../lib/emprestimosListaControles67';
+import { hashKey } from '@tanstack/react-query';
+import { z } from 'zod';
+import { int32_51, hash51 } from '../../../shared/obrigacoes51';
+import { idContratoAcao62 } from '../lib/acoesListaEmprestimo62';
 
 /** Executa corpos/handlers REAIS, não strings nem import da aplicação/backend.
  * VM sem require/process/ENV/network/SQL/storage; todas as fronteiras de escrita
@@ -47,6 +51,7 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
   const financial = new Proxy({}, { get: trap });
   const bindings: any = {
     ...hooks.bindings(), ...presentation, ...badges, ...controles67, EmprestimoCardCobra: 'EmprestimoCardCobra', HistoricoAba: 'HistoricoAba',
+    z, int32_51, hash51, hashKey, idContratoAcao62,
     useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt' } }),
     useLocation: () => ['/emprestimos', (v: string) => navigations.push(v)], useParams: () => ({ id: '462' }),
     formatarMoeda: money, formatarData: (v: any) => v == null ? 'Sem data' : String(v),
@@ -61,7 +66,8 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
     db: financial, sql: trap, getDb: trap, getSupabaseClientAsync: trap, ENV: financial,
     protegerValorDePlanilha: (v: any) => v,
     trpc: { useUtils: () => utils,
-      contratos: { listComParcelas: { useQuery: query }, obterDetalhes: { useQuery: query } },
+      auth: { me: { useQuery: () => ({ data: { id: 8 }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { id: 8 } }) }) } },
+      contratos: { listComParcelas: { useQuery: query }, obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => ({ data: undefined }) }) }, historicoSessao: { useQuery: () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) } }) }) } },
       parcelas: { list: { useQuery: query } },
       caixa: { contas: { useQuery: inertQuery } }, configuracoes: { get: { useQuery: () => ({ data: {} }) } }, cobradores: { list: { useQuery: inertQuery } },
       etiquetas: { listar: { useQuery: inertQuery }, criar: { useMutation: () => ({ mutate: trap }) }, remover: { useMutation: () => ({ mutate: trap }) }, aplicarContrato: { useMutation: () => ({ mutate: trap }) } },

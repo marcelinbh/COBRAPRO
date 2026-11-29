@@ -1,7 +1,10 @@
 'use client';
 import { arquivada51, contagensParcelas51, referenciaMonetaria51, statusContrato51, statusParcela51, REFERENCIA51 } from "@/lib/obrigacoes51Apresentacao";
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { hashKey } from '@tanstack/react-query';
+import { z } from 'zod';
+import { int32_51, hash51 } from '../../../shared/obrigacoes51';
 import { useLocation, useParams } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +25,146 @@ import { ManutencaoCalendario } from '@/components/ManutencaoCalendario';
 import { MultaManualAplicar } from '@/components/MultaManualOperacoes';
 import { rotaReparcelamentoAtual } from '@/lib/legacyFinanceNavigation';
 import { useAcoesListaEmprestimo62 } from '@/lib/useAcoesListaEmprestimo62';
+import { idContratoAcao62 } from '@/lib/acoesListaEmprestimo62';
+
+type Consulta78 = {
+  data?: unknown; error?: unknown; isError?: boolean; isPending?: boolean;
+  isLoading?: boolean; isFetching?: boolean; isSuccess?: boolean;
+  status?: string; fetchStatus?: string;
+};
+type Geracao78 = Readonly<{ identidade: string; epoch: number }>;
+let epochHistorico78 = 0;
+const sessaoHistorico78 = z.object({ ownerId: int32_51, sessionScope: hash51.refine(s => s.length === 64) }).strict();
+const itemHistorico78 = z.object({
+  id: int32_51, tipo: z.string(), descricao: z.string(),
+  valorAnterior: z.string().nullable(), valorNovo: z.string().nullable(),
+  createdAt: z.string().refine(s => Number.isFinite(Date.parse(s))),
+}).strict();
+const respostaHistorico78 = sessaoHistorico78.extend({
+  contratoId: int32_51, itens: z.array(itemHistorico78).max(100),
+}).strict().refine(s => new Set(s.itens.map(h => h.id)).size === s.itens.length);
+const avisoHistorico78 = 'Registros legados de alterações; até 100 registros recentes. Esta lista pode não incluir operações dos fluxos atuais e não substitui a confirmação financeira por operação.';
+
+function consultaPronta78(q: Consulta78): boolean {
+  return !q.isError && !q.error && !q.isPending && !q.isLoading && !q.isFetching &&
+    q.fetchStatus !== 'paused' && q.fetchStatus !== 'fetching' &&
+    q.status !== 'pending' && q.status !== 'error' && q.isSuccess !== false && q.data !== undefined;
+}
+
+/** Somente identidade e leitura: nenhum journal, capacidade, writer ou invalidação. */
+function useLeituraHistorico78(contratoId: number) {
+  const flight = useRef<Geracao78 | null>(null);
+  const auth = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnMount: false, refetchOnWindowFocus: true });
+  const parsedOwner = int32_51.safeParse(auth.data?.id);
+  const ownerId = parsedOwner.success ? parsedOwner.data : null;
+  const authPronta = ownerId !== null && consultaPronta78(auth);
+  const authDoRetry = !!flight.current && ownerId !== null && !auth.isError && !auth.error &&
+    !auth.isPending && !auth.isLoading && auth.fetchStatus !== 'paused';
+  const identidadeRef = useRef<Geracao78 | null>(null);
+  const identidadeBase = `${ownerId ?? 'sem-auth'}:${contratoId}:`;
+  const identidade = flight.current && identidadeRef.current?.identidade.startsWith(identidadeBase)
+    ? identidadeRef.current.identidade : `${identidadeBase}${authPronta ? 'confirmada' : 'aguardando'}`;
+  if (identidadeRef.current?.identidade !== identidade) {
+    identidadeRef.current = Object.freeze({ identidade, epoch: ++epochHistorico78 });
+  }
+  const sessaoGeracao = identidadeRef.current!;
+  const session = trpc.contratos.historicoSessao.useQuery(undefined, {
+    enabled: authPronta && contratoId > 0, retry: false, staleTime: 0, gcTime: 0,
+    refetchOnMount: 'always', refetchOnWindowFocus: true,
+    queryKeyHashFn: key => hashKey(['historico78-sessao', sessaoGeracao.epoch, ownerId, contratoId, key]),
+    trpc: { abortOnUnmount: true },
+  });
+  const parsedSession = sessaoHistorico78.safeParse(session.data);
+  const scope = parsedSession.success && parsedSession.data.ownerId === ownerId ? parsedSession.data : null;
+  const pronta = authPronta && consultaPronta78(session) && scope !== null && contratoId > 0;
+  const sessaoDoRetry = !!flight.current && !session.isError && !session.error &&
+    !session.isPending && !session.isLoading && session.fetchStatus !== 'paused';
+  // A própria sessão não inclui seu fetching na key: evita ciclo de remontagem.
+  // As keys dos dados e callbacks, porém, são revogadas na revalidação externa.
+  const frescorDados = (authPronta || authDoRetry) && (consultaPronta78(session) || sessaoDoRetry);
+  const geracaoRef = useRef<Geracao78 | null>(null);
+  const dadosBase = `${sessaoGeracao.epoch}:${scope?.ownerId ?? ''}:${scope?.sessionScope ?? ''}:${contratoId}:`;
+  const identidadeDados = flight.current === geracaoRef.current && geracaoRef.current?.identidade.startsWith(dadosBase)
+    ? geracaoRef.current.identidade : `${dadosBase}${frescorDados ? 'confirmada' : 'aguardando'}`;
+  if (geracaoRef.current?.identidade !== identidadeDados) {
+    geracaoRef.current = Object.freeze({ identidade: identidadeDados, epoch: ++epochHistorico78 });
+  }
+  const geracao = geracaoRef.current!;
+  const live = useRef<Geracao78 | null>(null);
+  live.current = geracao; // Revoga callbacks antigos no render, antes do cleanup.
+  const [ocupada, setOcupada] = useState<Geracao78 | null>(null);
+  const [falhaRetry, setFalhaRetry] = useState<Geracao78 | null>(null);
+  useEffect(() => {
+    live.current = geracao;
+    return () => { if (live.current === geracao) live.current = null; };
+  }, [geracao]);
+  const busy = ocupada === geracao || flight.current === geracao;
+  const options = {
+    enabled: pronta || (busy && frescorDados && scope !== null && contratoId > 0),
+    retry: false as const, staleTime: 0, gcTime: 0, refetchOnMount: 'always' as const,
+    refetchOnWindowFocus: !busy,
+    queryKeyHashFn: (key: readonly unknown[]) => hashKey(['historico78-dados', geracao.epoch, ownerId, scope?.sessionScope ?? null, contratoId, key]),
+    trpc: { abortOnUnmount: true },
+  };
+  function conferirLeitura(source: { refetch: () => Promise<Consulta78> }, vigente: () => boolean = () => true) {
+    return async () => {
+      const atual = () => live.current === geracao && vigente();
+      if (!atual() || flight.current || ownerId === null || contratoId <= 0) return;
+      flight.current = geracao; setOcupada(geracao); setFalhaRetry(null);
+      try {
+        const a = await auth.refetch();
+        if (!atual()) return;
+        if (!consultaPronta78(a) || a.data?.id !== ownerId) throw Error('Leitura não confirmada');
+        const s = await session.refetch();
+        if (!atual()) return;
+        const fresh = sessaoHistorico78.safeParse(s.data);
+        if (!consultaPronta78(s) || !fresh.success || fresh.data.ownerId !== ownerId ||
+          !scope || fresh.data.sessionScope !== scope.sessionScope) throw Error('Leitura não confirmada');
+        if (!atual()) return;
+        const result = await source.refetch();
+        if (!atual()) return;
+        if (!consultaPronta78(result)) throw Error('Leitura não confirmada');
+      } catch {
+        if (atual()) setFalhaRetry(geracao);
+      } finally {
+        if (flight.current === geracao) flight.current = null;
+        // A seleção pode ser revogada sem trocar a geração compartilhada do pai.
+        if (live.current === geracao) setOcupada(null);
+      }
+    };
+  }
+  const erro = !!auth.isError || !!auth.error || !!session.isError || !!session.error ||
+    (authPronta && consultaPronta78(session) && !scope) || falhaRetry === geracao;
+  return { auth, session, ownerId, scope, pronta, geracao, options, busy, erro, conferirLeitura };
+}
+
+function fichaPropria78(data: unknown, ownerId: number | null, contratoId: number): boolean {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  const ficha = data as Record<string, unknown>;
+  return ownerId !== null && ficha.id === contratoId &&
+    ['ownerId', 'userId', 'user_id'].every(k => !(k in ficha) || ficha[k] === ownerId);
+}
+
+/** Observer persistente no pai; seleção revoga callbacks, não cria outra sessão. */
+function useHistoricoConsulta78(contratoId: number, leitura: ReturnType<typeof useLeituraHistorico78>, ativa: boolean, fichaPronta: boolean) {
+  const selecaoRef = useRef<Readonly<{ geracao: Geracao78; ativa: boolean; fichaPronta: boolean }> | null>(null);
+  if (!selecaoRef.current || selecaoRef.current.geracao !== leitura.geracao ||
+    selecaoRef.current.ativa !== ativa || selecaoRef.current.fichaPronta !== fichaPronta) {
+    selecaoRef.current = Object.freeze({ geracao: leitura.geracao, ativa, fichaPronta });
+  }
+  const selecao = selecaoRef.current!;
+  useEffect(() => {
+    selecaoRef.current = selecao;
+    return () => { if (selecaoRef.current === selecao) selecaoRef.current = null; };
+  }, [selecao]);
+  const query = trpc.contratos.historico.useQuery(
+    { contratoId, ownerId: leitura.ownerId ?? 0, sessionScope: leitura.scope?.sessionScope ?? '' },
+    { ...leitura.options, enabled: ativa && fichaPronta && leitura.options.enabled }
+  );
+  const retry = leitura.conferirLeitura(query, () =>
+    selecaoRef.current === selecao && selecao.ativa && selecao.fichaPronta);
+  return { query, retry };
+}
 
 // Calendário46 posterior à manutenção48 preserva valores atuais, somente após prova fechada criação25→46/48.
 export default function EmprestimoDetalhes() {
@@ -29,7 +172,7 @@ export default function EmprestimoDetalhes() {
   const [, setLocation] = useLocation();
   const [aba, setAba] = useState<'etiqueta' | 'detalhes' | 'comprovante' | 'historico'>('etiqueta');
   const { id } = useParams<{ id: string }>();
-  const emprestimoId = parseInt(id || '0');
+  const emprestimoId = idContratoAcao62(id) ?? 0;
 
   const [modalDeletar, setModalDeletar] = useState(false);
   const [loadingWpp, setLoadingWpp] = useState(false);
@@ -39,10 +182,17 @@ export default function EmprestimoDetalhes() {
   const utils = trpc.useUtils();
   const { data: config } = trpc.configuracoes.get.useQuery();
 
-  const { data: emprestimo, isPending, isLoading, isError, isFetching, refetch } = trpc.contratos.obterDetalhes.useQuery(
+  const leitura78 = useLeituraHistorico78(emprestimoId);
+  const ficha78 = trpc.contratos.obterDetalhes.useQuery(
     { id: emprestimoId },
-    { enabled: emprestimoId > 0 }
+    leitura78.options
   );
+  const { isPending, isLoading, isFetching, refetch } = ficha78;
+  const propria78 = ficha78.data === null || fichaPropria78(ficha78.data, leitura78.ownerId, emprestimoId);
+  const isError = ficha78.isError || leitura78.erro || (consultaPronta78(ficha78) && !propria78);
+  const emprestimo = leitura78.pronta && consultaPronta78(ficha78) && propria78 && !leitura78.busy ? ficha78.data : undefined;
+  const historico78 = useHistoricoConsulta78(emprestimoId, leitura78, aba === 'historico', consultaPronta78(ficha78) && propria78 && ficha78.data !== null);
+  const repetirFicha78 = leitura78.conferirLeitura(ficha78);
   useAcoesListaEmprestimo62({ id, emprestimo, isPending, isLoading, isError, isFetching });
 
   // Pending/paused e ausência de resposta não comprovam exclusão do contrato.
@@ -58,7 +208,7 @@ export default function EmprestimoDetalhes() {
           <div className="h-48 bg-muted rounded-lg" />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={isFetching} onClick={() => refetch()}>Tentar novamente</Button>
+          <Button variant="outline" disabled={isFetching || leitura78.busy} onClick={repetirFicha78}>Tentar novamente</Button>
           <Button variant="outline" onClick={() => setLocation('/emprestimos')}>Voltar para Empréstimos</Button>
         </div>
       </div>
@@ -68,7 +218,7 @@ export default function EmprestimoDetalhes() {
   if (isError) {
     return <div role="alert" className="space-y-4 rounded-lg border p-4">
       <p>Não foi possível carregar a ficha do empréstimo. A consulta precisa ser conferida; isso não significa que o contrato foi apagado. Não cadastre novamente a mesma dívida.</p>
-      <Button variant="outline" disabled={isFetching} onClick={() => refetch()}>Tentar novamente</Button>
+      <Button variant="outline" disabled={isFetching || leitura78.busy} onClick={repetirFicha78}>Tentar novamente</Button>
       <Button variant="outline" onClick={() => setLocation('/emprestimos')}>Voltar para Empréstimos</Button>
     </div>;
   }
@@ -329,7 +479,7 @@ export default function EmprestimoDetalhes() {
         )}
 
         {aba === 'historico' && (
-          <HistoricoAba contratoId={emprestimoId} />
+          <HistoricoAba contratoId={emprestimoId} leitura={leitura78} {...historico78} />
         )}
         {aba === 'comprovante' && (
           <div className="space-y-4">
@@ -393,12 +543,31 @@ export default function EmprestimoDetalhes() {
   );
 }
 
-function HistoricoAba({ contratoId }: { contratoId: number }) {
+function HistoricoAba({ contratoId, leitura, query, retry }: {
+  contratoId: number;
+  leitura: ReturnType<typeof useLeituraHistorico78>;
+  query: ReturnType<typeof useHistoricoConsulta78>['query'];
+  retry: ReturnType<typeof useHistoricoConsulta78>['retry'];
+}) {
   const { t } = useTranslation();
-  const { data: historico, isLoading } = trpc.contratos.historico.useQuery(
-    { contratoId },
-    { enabled: contratoId > 0 }
-  );
+  const resposta = respostaHistorico78.safeParse(query.data);
+  const propria = resposta.success && resposta.data.ownerId === leitura.ownerId &&
+    resposta.data.sessionScope === leitura.scope?.sessionScope && resposta.data.contratoId === contratoId;
+  const erro = leitura.erro || query.isError || !!query.error ||
+    (leitura.pronta && consultaPronta78(query) && !propria);
+  if (erro && !leitura.busy) {
+    return <div role="alert" className="space-y-3 rounded-lg border p-4">
+      <p>Não foi possível confirmar os registros de alterações deste empréstimo na sessão atual. A falha de consulta não significa ausência de operações ou de pagamentos.</p>
+      <Button variant="outline" disabled={leitura.busy} onClick={retry}>Tentar novamente</Button>
+    </div>;
+  }
+  if (!leitura.pronta || leitura.busy || !consultaPronta78(query) || !propria || !resposta.success) {
+    return <div role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-12">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <p>Conferindo a sessão e os registros de alterações...</p>
+    </div>;
+  }
+  const historico = resposta.data.itens;
 
   const tipoLabel: Record<string, string> = {
     pagamento: 'Pagamento',
@@ -422,26 +591,19 @@ function HistoricoAba({ contratoId }: { contratoId: number }) {
     criacao: 'text-green-400',
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (!historico || historico.length === 0) {
+  if (historico.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <History className="h-12 w-12 text-muted-foreground/30 mb-3" />
         <p className="text-muted-foreground text-sm">{t('emprestimos.noHistory')}</p>
-        <p className="text-muted-foreground/60 text-xs mt-1">{t('loanDetails.futureActionsWillAppear')}</p>
+        <p className="text-muted-foreground text-xs mt-1">{avisoHistorico78}</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">{avisoHistorico78}</p>
       <p className="text-sm font-semibold text-foreground mb-3">Histórico de Alterações ({historico.length})</p>
       <div className="space-y-2">
         {historico.map((h) => (
@@ -459,10 +621,10 @@ function HistoricoAba({ contratoId }: { contratoId: number }) {
                 </span>
               </div>
               <p className="text-sm text-foreground mt-0.5">{h.descricao}</p>
-              {(h.valorAnterior || h.valorNovo) && (
+              {(h.valorAnterior !== null || h.valorNovo !== null) && (
                 <div className="flex gap-3 mt-1 text-xs text-muted-foreground">
-                  {h.valorAnterior && <span>Antes: <span className="text-foreground">{h.valorAnterior}</span></span>}
-                  {h.valorNovo && <span>Depois: <span className="text-foreground">{h.valorNovo}</span></span>}
+                  {h.valorAnterior !== null && <span>Antes: <span className="text-foreground">{h.valorAnterior}</span></span>}
+                  {h.valorNovo !== null && <span>Depois: <span className="text-foreground">{h.valorNovo}</span></span>}
                 </div>
               )}
             </div>

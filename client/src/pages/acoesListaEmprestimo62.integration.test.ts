@@ -5,7 +5,10 @@ import { compile, code, declaration, Hooks, nodes, source, text, treeNodes } fro
 import * as presentation from '../lib/obrigacoes51Apresentacao';
 import { badgeContrato, badgeParcela } from '../lib/statusEmprestimoBadge';
 import { rotaReparcelamentoAtual } from '../lib/legacyFinanceNavigation';
-import { HASHES_ACOES_LISTA62 } from '../lib/acoesListaEmprestimo62';
+import { HASHES_ACOES_LISTA62, idContratoAcao62 } from '../lib/acoesListaEmprestimo62';
+import { hashKey } from '@tanstack/react-query';
+import { z } from 'zod';
+import { int32_51, hash51 } from '../../../shared/obrigacoes51';
 const runtime = vi.hoisted(() => ({ hooks: null as any }));
 vi.mock('react', async original => ({
   ...await original<any>(),
@@ -36,16 +39,19 @@ function mounted(parcelas: any[] = [], hash = '#receber-conferir') {
   for (const name of ['localStorage', 'sessionStorage', 'crypto', 'fetch', 'setTimeout', 'setInterval']) vi.stubGlobal(name, boundary);
   const bindings: any = {
     ...hooks.bindings(), ...presentation, badgeContrato, badgeParcela, useAcoesListaEmprestimo62,
+    idContratoAcao62, hashKey, z, int32_51, hash51,
     useTranslation: () => ({ t: (key: string) => key }), useLocation: () => [location.pathname, navigate], useParams: () => ({ id }),
     formatarMoeda: (value: number) => `R$ ${Number(value).toFixed(2)}`, formatarData: (value: any) => String(value), rotaReparcelamentoAtual,
     toast: { info: vi.fn(), error: vi.fn() },
     trpc: {
       useUtils: () => ({ client: boundary, contratos: { listComParcelas: { invalidate } }, dashboard: { invalidate }, caixa: { invalidate }, parcelas: { invalidate } }),
-      contratos: { obterDetalhes: { useQuery: query } }, configuracoes: { get: { useQuery: config } },
+      auth: { me: { useQuery: () => ({ ...settled, data: { id: 41 }, refetch: async () => ({ ...settled, data: { id: 41 } }) }) } },
+      contratos: { obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ ...settled, data: undefined, refetch: async () => ({ ...settled, data: undefined }) }) }, historicoSessao: { useQuery: () => ({ ...settled, data: { ownerId: 41, sessionScope: 'a'.repeat(64) }, refetch: async () => ({ ...settled, data: { ownerId: 41, sessionScope: 'a'.repeat(64) } }) }) } }, configuracoes: { get: { useQuery: config } },
     },
   };
   for (const name of ['Button', 'Badge', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar', 'HistoricoAba', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock']) bindings[name] = name;
-  const component = compile(code(ast, 'EmprestimoDetalhes') + '\nreturn EmprestimoDetalhes;', bindings);
+  const locals = ast.statements.filter(n => ts.isVariableStatement(n) || (ts.isFunctionDeclaration(n) && !['EmprestimoDetalhes', 'HistoricoAba'].includes(n.name?.text ?? ''))).map(n => n.getText(ast)).join('\n');
+  const component = compile(locals + '\n' + code(ast, 'EmprestimoDetalhes') + '\nreturn EmprestimoDetalhes;', bindings);
   const api = {
     hooks, navigate, refetch, invalidate, financial, targets, listeners, query, config, lookup, location,
     render() { runtime.hooks = hooks; const tree = hooks.render(component); hooks.flush(); return tree; },

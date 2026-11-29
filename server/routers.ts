@@ -74,6 +74,9 @@ import { lerCotacoesApresentacaoMulta } from "./services/multaManualApresentacao
 import { lerProjecaoVinculada51 } from "./services/obrigacoes51Leitura";
 import { listarParcelasEfetivas51 } from "./services/parcelas51Leitura";
 import { listarCarteiraEfetivaDashboard51 } from "./dashboardQueries";
+import { int32_51, hash51 } from "../shared/obrigacoes51";
+import { sessionScope51 } from "./services/obrigacoes51Rpc";
+import { lerContratoHistorico78, type FonteHistorico78 } from "./services/contratoHistoricoLeitura78";
 
 function contaPagarPodeSerProcessada(status: string | null | undefined): boolean {
   return status === "pendente" || status === "atrasada";
@@ -1640,27 +1643,43 @@ const contratosRouter = router({
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A alteração de juros exige recálculo transacional certificado; indisponível neste incremento." });
     }),
 
+  historicoSessao: protectedProcedure
+    .input(z.undefined())
+    .query(({ ctx }) => {
+      const ownerId = ctx.user.id;
+      let sessionScope: string;
+      try {
+        int32_51.parse(ownerId);
+        sessionScope = sessionScope51(ownerId, ctx.req.headers.cookie);
+      } catch {
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sessão indisponível para consultar os registros de alterações.' });
+      }
+      return { ownerId, sessionScope };
+    }),
+
   historico: protectedProcedure
-    .input(z.object({ contratoId: z.number() }))
+    .input(z.object({ contratoId: int32_51, ownerId: int32_51, sessionScope: hash51 }).strict())
     .query(async ({ ctx, input }) => {
-      const sb = await getSupabaseClientAsync();
-      if (!sb) return [];
-      const { data, error } = await sb
-        .from('contrato_historico')
-        .select('*')
-        .eq('contrato_id', input.contratoId)
-        .eq('user_id', ctx.user.id)
-        .order('created_at', { ascending: false })
-        .limit(100);
-      if (error) return [];
-      return (data ?? []).map((h: any) => ({
-        id: h.id,
-        tipo: h.tipo as string,
-        descricao: h.descricao as string,
-        valorAnterior: h.valor_anterior as string | null,
-        valorNovo: h.valor_novo as string | null,
-        createdAt: h.created_at as string,
-      }));
+      const ownerId = ctx.user.id;
+      let sessionScope: string;
+      try {
+        int32_51.parse(ownerId);
+        sessionScope = sessionScope51(ownerId, ctx.req.headers.cookie);
+      } catch {
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sessão indisponível para consultar os registros de alterações.' });
+      }
+      if (input.ownerId !== ownerId || input.sessionScope !== sessionScope) {
+        throw new TRPCError({ code: 'CONFLICT', message: 'Empresa ou sessão mudou. Revalide a sessão antes de consultar os registros de alterações.' });
+      }
+      let fonte;
+      try {
+        fonte = await getSupabaseClientAsync();
+      } catch {
+        throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar os registros de alterações. Tente novamente.' });
+      }
+      // Limita a inferência genérica do SDK; o leitor valida fonte e respostas em runtime.
+      const itens = await lerContratoHistorico78(fonte as unknown as FonteHistorico78 | null, ownerId, input.contratoId);
+      return { ownerId, sessionScope, contratoId: input.contratoId, itens };
     }),
 
   aplicarMulta: protectedProcedure
