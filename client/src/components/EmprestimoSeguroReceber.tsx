@@ -9,7 +9,7 @@ import type { CotacaoEmprestimoProspectivo, EntradaRecebimentoProspectivo, Resul
 import { assertRecoveryEvidence, canCloseRejectedIntent, recoveryRequest, type RecoveryEvidence } from "../../../shared/financialIntentRecovery";
 
 export function EmprestimoSeguroReceber({ contratoId, parcelaId, onSuccess }: { contratoId: number; parcelaId: number; onSuccess: () => void }) {
-  const { data: user } = trpc.auth.me.useQuery();
+  const { data: user } = trpc.auth.me.useQuery(undefined, { refetchOnMount: false });
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
   const [cotacao, setCotacao] = useState<CotacaoEmprestimoProspectivo | null>(null);
   const [valor, setValor] = useState(""); const [modo, setModo] = useState<"integral" | "parcial">("integral");

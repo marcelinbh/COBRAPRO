@@ -7,7 +7,7 @@ import { multimodalRpc, useIntencaoMultimodal } from "./EmprestimoMultimodalRpc"
 import { dinheiroIntencao } from "./EmprestimoSeguroRpc";
 import {
   dataMultimodalValida, normalizarCotacaoMultimodal, normalizarCotacaoRenovacaoMultimodal,
-  recebimentoMultimodalSchema, renovacaoMultimodalSchema,
+  recebimentoMultimodalSchema, renovacaoMultimodalSchema, normalizarRecebimentoMultimodal,
   type EntradaRecebimentoMultimodal, type EntradaRenovacaoMultimodal,
 } from "../../../shared/emprestimosMultimodalCalculo";
 
@@ -68,7 +68,22 @@ export function EmprestimoMultimodalReceber({ contratoId, parcelaId, origemUserI
   const source = trpc.emprestimosMultimodal.cotar.useQuery({ contratoId, parcelaId }, { enabled: false, retry: false, staleTime: 0 });
   const query = useCotacaoAtual(intent.geracao, atual && aberta && intent.pronta && !intent.pendente && !intent.erro, `${contratoId}:${parcelaId}`, source, value => normalizarCotacaoMultimodal(value, { contratoId, parcelaId }));
   const q = query.data;
-  const form = useRef({ aberta, q, modo, valor }); form.current = { aberta, q, modo, valor };
+  const form = useRef({ aberta, q, modo, valor, pendente: intent.pendente }); form.current = { aberta, q, modo, valor, pendente: intent.pendente };
+  const parcialAnterior = intent.pendente;
+  let parcialConfirmado = false;
+  try {
+    if (parcialAnterior?.confirmacao) parcialConfirmado = normalizarRecebimentoMultimodal(parcialAnterior.confirmacao, parcialAnterior.payload).status === "parcial";
+  } catch { /* Prova malformada não libera outra intenção. */ }
+  function prepararResidual() {
+    if (!intent.atual() || intent.busy || intent.erro || !form.current.aberta || !parcialAnterior || form.current.pendente !== parcialAnterior) return;
+    try {
+      if (normalizarRecebimentoMultimodal(parcialAnterior.confirmacao, parcialAnterior.payload).status !== "parcial") return;
+      // O hook revalida geração, payload, prova e storage antes de fechar só esta intenção local.
+      intent.concluirOuCorrigir();
+      if (intent.encerrada()) { setModo("integral"); setValor(""); }
+      // Sem UUID/POST: remover a pendência reabre a cotação fresca, não repete dinheiro.
+    } catch { /* Não descarte intenção incerta nem recote a partir de prova inválida. */ }
+  }
   useEffect(() => { setModo("integral"); setValor(""); }, [user?.id, contratoId, parcelaId, origemUserId]);
   if (!atual || !intent.pronta) return <p role="status">Aguardando a origem e sessão atuais.</p>;
   if (!aberta && !intent.pendente) return <p>Parcela encerrada. Nenhum novo recebimento será enviado.</p>;
@@ -86,6 +101,7 @@ export function EmprestimoMultimodalReceber({ contratoId, parcelaId, origemUserI
       <p>Intenção preservada: <code>{intent.pendente.payload.idempotencyKey}</code></p>
       <p>{intent.pendente.confirmacao ? "Recebimento confirmado. Não será recebido novamente." : "Resultado pendente: confira a mesma intenção; não inicie outro pagamento."}</p>
       {!intent.pendente.confirmacao && <Button variant="outline" disabled={intent.busy} onClick={intent.reconciliar}>Conferir recebimento no servidor</Button>}
+      {aberta && parcialConfirmado && !intent.erro && <><p>O pagamento anterior está comprovado. Para receber outro valor, encerre essa confirmação e confira uma nova cotação do saldo residual; o gesto abaixo não registra pagamento.</p><Button variant="outline" disabled={intent.busy} onClick={prepararResidual}>Receber residual após confirmação</Button></>}
       {intent.recovery?.status === "not_executed" && <Button variant="outline" disabled={intent.busy} onClick={() => { if (intent.concluirOuCorrigir()) setValor(""); }}>Corrigir após não execução comprovada</Button>}
     </> : <>
       {query.isLoading && <p role="status">Conferindo a cotação financeira...</p>}

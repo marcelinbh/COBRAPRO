@@ -18,7 +18,7 @@ export function lerIntencaoLegada(text: string, contratoId: number, parcelaId: n
 }
 /** Conta escolhida explicitamente. Não infere, adota ou altera vínculos legados. */
 export function ParcelaLegadaReceber({ contratoId, parcelaId, contaCaixaId, onSuccess }: { contratoId: number; parcelaId: number; contaCaixaId: number; onSuccess: () => void }) {
-  const { data: user } = trpc.auth.me.useQuery();
+  const { data: user } = trpc.auth.me.useQuery(undefined, { refetchOnMount: false });
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [erro, setErro] = useState("");
   const [q, setQ] = useState<CotacaoRecebimentoLegado | null>(null), [intencao, setIntencao] = useState<IntencaoLegada | null>(null);
   const [aceite, setAceite] = useState(false), [valor, setValor] = useState("");

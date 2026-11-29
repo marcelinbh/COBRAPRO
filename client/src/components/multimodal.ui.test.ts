@@ -390,6 +390,92 @@ describe("sessão sem refetch circular da montagem dos filhos", () => {
   });
 });
 
+describe("destrava77 — próximo recebimento só após parcial comprovado", () => {
+  const label = "Receber residual após confirmação";
+  const partial = () => receipt({ modo: "parcial", valorRecebido: "100.00" });
+  const partialResult = () => received(partial());
+  const remaining = () => ({ ...receiptQuote, totalExigido: "450.00", valorPagoAcumulado: "100.00", status: "parcial", estadoHash: "c".repeat(64) });
+  const nextNodes = (r: MemoryUI) => r.nodes("button").filter(n => r.text(n).includes(label));
+  it("parcial confirmado oferece próxima baixa sem POST ou UUID implícitos", async () => {
+    save("receber", partial(), partialResult()); h.cotar.mockResolvedValue(remaining());
+    const r = await receiveUI({ status: "parcial" }); await r.click(label);
+    expect(storage.removeItem).toHaveBeenCalledOnce(); expect(data.has(key("receber"))).toBe(false);
+    expect(h.receber).not.toHaveBeenCalled(); expect(h.rec).not.toHaveBeenCalled(); expect(crypto.randomUUID).not.toHaveBeenCalled();
+    expect(h.cotar).toHaveBeenCalledOnce(); expect(r.text()).toContain("Total exigido 450.00");
+    expect(r.nodes("select")[0].props.value).toBe("integral");
+  });
+  it("dois parciais e integral usam três pedidos explícitos e saldo fresco", async () => {
+    const uuidC = "33333333-3333-4333-8333-333333333333";
+    vi.mocked(crypto.randomUUID).mockReturnValueOnce(uuid).mockReturnValueOnce(uuidB).mockReturnValueOnce(uuidC);
+    let acumulado = 0n;
+    const money = (n: bigint) => `${n / 100n}.${String(n % 100n).padStart(2, "0")}`;
+    h.receber.mockImplementation(async p => {
+      const recebido = BigInt(p.valorRecebido.replace(".", "")), residual = BigInt(p.totalExigido.replace(".", "")) - recebido; acumulado += recebido;
+      h.cotar.mockResolvedValue({ ...receiptQuote, totalExigido: money(residual), valorPagoAcumulado: money(acumulado), status: residual === 0n ? "paga" : "parcial", elegivel: residual > 0n, estadoHash: "c".repeat(64) });
+      return { ...received(p), saldoResidual: money(residual), valorPagoAcumulado: money(acumulado), contratoStatus: residual === 0n ? "quitado" : "ativo" };
+    });
+    const r = await receiveUI(); r.change(r.nodes("select")[0], "parcial"); r.change(r.nodes("input")[0], "100"); await r.click("Confirmar recebimento");
+    await r.click(label); expect(h.receber).toHaveBeenCalledOnce();
+    r.change(r.nodes("select")[0], "parcial"); expect(r.nodes("input")[0].props.value).toBe("");
+    r.change(r.nodes("input")[0], "200"); await r.click("Confirmar recebimento"); await r.click(label);
+    expect(r.text()).toContain("Total exigido 250.00"); await r.click("Confirmar recebimento");
+    expect(h.receber.mock.calls.map(([p]) => [p.idempotencyKey, p.valorRecebido, p.totalExigido, p.modo])).toEqual([
+      [uuid, "100.00", "550.00", "parcial"], [uuidB, "200.00", "450.00", "parcial"], [uuidC, "250.00", "250.00", "integral"],
+    ]);
+    expect(crypto.randomUUID).toHaveBeenCalledTimes(3); expect(nextNodes(r)).toHaveLength(0);
+    expect(JSON.parse(data.get(key("receber"))!).confirmacao).toMatchObject({ status: "paga", saldoResidual: "0.00", valorPagoAcumulado: "550.00" });
+  });
+  it("handler antigo não encerra o novo parcial confirmado da mesma parcela", async () => {
+    save("receber", partial(), partialResult()); h.cotar.mockResolvedValue(remaining());
+    const r = await receiveUI({ status: "parcial" }), old = r.button(label).props.onClick;
+    await r.click(label); vi.mocked(crypto.randomUUID).mockReturnValueOnce(uuidB);
+    h.receber.mockImplementation(async p => ({ ...received(p), saldoResidual: "250.00", valorPagoAcumulado: "300.00" }));
+    r.change(r.nodes("select")[0], "parcial"); r.change(r.nodes("input")[0], "200"); await r.click("Confirmar recebimento");
+    const saved = data.get(key("receber")); storage.removeItem.mockClear(); h.cotar.mockClear();
+    old(); await r.flush();
+    expect(data.get(key("receber"))).toBe(saved); expect(storage.removeItem).not.toHaveBeenCalled(); expect(h.cotar).not.toHaveBeenCalled();
+    expect(h.receber).toHaveBeenCalledOnce(); expect(crypto.randomUUID).toHaveBeenCalledOnce(); expect(nextNodes(r)).toHaveLength(1);
+    h.cotar.mockResolvedValue({ ...remaining(), totalExigido: "250.00", valorPagoAcumulado: "300.00" });
+    await r.click(label); expect(storage.removeItem).toHaveBeenCalledOnce(); expect(r.text()).toContain("Total exigido 250.00");
+    expect(h.receber).toHaveBeenCalledOnce(); expect(crypto.randomUUID).toHaveBeenCalledOnce();
+  });
+  it("recovery confirmado de parcial permite cotação residual sem repetir pagamento", async () => {
+    save("receber", partial()); h.cotar.mockResolvedValue(remaining());
+    h.rec.mockImplementation(async req => proof(req, { status: "confirmed", fenceId: null, result: partialResult() }));
+    const r = await receiveUI({ status: "parcial" }); await r.click("Conferir recebimento");
+    expect(JSON.parse(data.get(key("receber"))!).confirmacao).toEqual(partialResult()); expect(nextNodes(r)).toHaveLength(1);
+    expect(h.cotar).not.toHaveBeenCalled(); await r.click(label);
+    expect(r.text()).toContain("Total exigido 450.00"); expect(h.cotar).toHaveBeenCalledOnce(); expect(h.rec).toHaveBeenCalledOnce();
+    expect(h.receber).not.toHaveBeenCalled(); expect(crypto.randomUUID).not.toHaveBeenCalled(); expect(storage.removeItem).toHaveBeenCalledOnce();
+  });
+  it.each(["pendente", "timeout", "not_executed", "invalida", "integral"])("%s não oferece reset de parcial", async mode => {
+    if (mode === "integral") save("receber", receipt(), received()); else save("receber", partial(), mode === "invalida" ? { ...partialResult(), saldoResidual: "999.00" } : undefined);
+    const r = await receiveUI({ status: "parcial" });
+    if (mode === "timeout") await r.click("Repetir a mesma"); if (mode === "not_executed") await r.click("Conferir recebimento");
+    expect(nextNodes(r)).toHaveLength(0); expect(storage.removeItem).not.toHaveBeenCalled();
+  });
+  it.each(["paga", "cancelada", "renovada"])("parcial antigo não libera nova baixa em %s", async status => {
+    save("receber", partial(), partialResult()); const r = await receiveUI({ status });
+    expect(nextNodes(r)).toHaveLength(0); expect(storage.removeItem).not.toHaveBeenCalled(); expect(h.cotar).not.toHaveBeenCalled();
+  });
+  it.each(["throw", "no-op", "substituido"])("storage %s não habilita próximo pedido", async mode => {
+    save("receber", partial(), partialResult()); const r = await receiveUI({ status: "parcial" });
+    if (mode === "substituido") save("receber", partial(), { ...partialResult(), operationId: uuid });
+    else storage.removeItem.mockImplementation(() => { if (mode === "throw") throw Error("remove indisponível"); });
+    const saved = data.get(key("receber")); await r.click(label);
+    expect(data.get(key("receber"))).toBe(saved); expect(h.cotar).not.toHaveBeenCalled(); expect(h.receber).not.toHaveBeenCalled(); expect(crypto.randomUUID).not.toHaveBeenCalled();
+  });
+  it.each(["sessao", "contrato", "parcela", "status", "unmount"])("handler de conclusão não atravessa %s nem ABA", async kind => {
+    save("receber", partial(), partialResult()); const r = await receiveUI({ status: "parcial" });
+    const old = r.button(label).props.onClick, original = { ...r.props }, saved = data.get(key("receber"));
+    if (kind === "unmount") r.unmount(); else {
+      if (kind === "sessao") h.user = { id: 902 }; else r.props[kind === "contrato" ? "contratoId" : kind === "parcela" ? "parcelaId" : "status"] = kind === "status" ? "paga" : 9;
+      r.render(); h.user = { id: 901 }; r.props = original; r.render(); await r.flush();
+    }
+    old(); await r.flush(); expect(data.get(key("receber"))).toBe(saved); expect(storage.removeItem).not.toHaveBeenCalled(); expect(h.receber).not.toHaveBeenCalled();
+  });
+});
+
 describe("regressões do vídeo — preenchimento preservado e erros de formulário", () => {
   it.each(["clientes", "contas"])("refetch de %s preserva a seleção própria até concluir", async tipo => {
     const r = await createUI(); fill(r);

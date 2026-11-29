@@ -21,7 +21,7 @@ export function EmprestimoSeguroRenovar({ contratoId, parcelaId, onSuccess, orig
   contratoId: number; parcelaId: number; onSuccess: (r: ResultadoRenovacaoProspectiva) => void;
   origemUserId: number; somenteConferencia?: boolean;
 }) {
-  const auth = trpc.auth.me.useQuery();
+  const auth = trpc.auth.me.useQuery(undefined, { refetchOnMount: false });
   const user = !auth.isError && !auth.isLoading && !auth.isFetching ? auth.data : undefined;
   const key = user && origemUserId === user.id ? `cobrapro:renovacao:v1:${user.id}:${contratoId}:${parcelaId}` : "";
   const context = key ? `${key}:${somenteConferencia ? "conferencia" : "primeira"}` : "";
