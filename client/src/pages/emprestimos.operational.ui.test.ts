@@ -9,7 +9,7 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock("wouter", () => ({ useLocation: () => ["/emprestimos", h.navigate], useParams: () => ({ id: '31' }) }));
 vi.mock("@/lib/trpc", () => ({ trpc: {
   useUtils: () => new Proxy({}, { get: () => ({ invalidate: vi.fn() }) }),
-  auth: { me: { useQuery: () => ({ data: { id: 41 }, isFetching: false, isLoading: false, isPending: false, isError: false }) } },
+  recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) } }, auth: { me: { useQuery: () => ({ data: { id: 41 }, isFetching: false, isLoading: false, isPending: false, isError: false }) } },
   contratos: { listLeituraSegura: { useQuery: () => h.query }, listComParcelas: { useQuery: () => h.query }, obterDetalhes: { useQuery: () => h.query }, historico: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }) }, historicoSessao: { useQuery: () => ({ data: { ownerId: 41, sessionScope: '4'.repeat(64) }, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: h.sessionReadRefetch }) }, editarJuros: { useMutation: () => ({ mutate: h.mutate }) }, aplicarMulta: { useMutation: () => ({ mutate: h.mutate }) } },
   parcelas: new Proxy({}, { get: () => ({ useMutation: () => ({ mutate: h.mutate }) }) }),
   configuracoes: { get: { useQuery: () => ({ data: {} }) } },

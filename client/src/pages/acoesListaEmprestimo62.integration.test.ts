@@ -45,7 +45,7 @@ function mounted(parcelas: any[] = [], hash = '#receber-conferir') {
     toast: { info: vi.fn(), error: vi.fn() },
     trpc: {
       useUtils: () => ({ client: boundary, contratos: { listComParcelas: { invalidate } }, dashboard: { invalidate }, caixa: { invalidate }, parcelas: { invalidate } }),
-      auth: { me: { useQuery: () => ({ ...settled, data: { id: 41 }, refetch: async () => ({ ...settled, data: { id: 41 } }) }) } },
+      recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) } }, auth: { me: { useQuery: () => ({ ...settled, data: { id: 41 }, refetch: async () => ({ ...settled, data: { id: 41 } }) }) } },
       contratos: { obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ ...settled, data: undefined, refetch: async () => ({ ...settled, data: undefined }) }) }, historicoSessao: { useQuery: () => ({ ...settled, data: { ownerId: 41, sessionScope: 'a'.repeat(64) }, refetch: async () => ({ ...settled, data: { ownerId: 41, sessionScope: 'a'.repeat(64) } }) }) } }, configuracoes: { get: { useQuery: config } },
     },
   };
@@ -172,7 +172,11 @@ describe('Ficha62: quatro destinos inertes exclusivamente no rodapé atual', () 
     expect(tags('DeleteEmprestimoDialog')).toHaveLength(1);
     expect(props(tags('DeleteEmprestimoDialog')[0], { ...bindings, emprestimo: { id: 31, clienteNome: 'Nome' } })).toMatchObject({ emprestimoId: 31, clienteNome: 'Nome', open: false, onOpenChange: bindings.setModalDeletar });
     expect((ast as any).parseDiagnostics).toEqual([]);
-    const sourceText = ast.getText();
+    // O novo recorte79 lê apenas a chave selecionada; a asserção antiga continua
+    // examinando todo o resto da página, inclusive qualquer outra referência/storage.
+    const storage79 = nodes(ast, n => ts.isCallExpression(n) && n.expression.getText(ast).startsWith('sessionStorage.'));
+    expect(storage79.map(n => n.getText(ast))).toEqual(['sessionStorage.getItem(chave79)']);
+    const sourceText = ast.getText().replace('sessionStorage.getItem(chave79)', 'undefined');
     expect(sourceText).not.toMatch(/\.click\(|location\.hash.*setAba|useMutation|randomUUID|localStorage|sessionStorage/);
     expect(sourceText).toContain("const parcela = emprestimo.todasParcelas?.find((p: any) => ['pendente', 'atrasada', 'vencendo_hoje', 'parcial'].includes(p.status)) ?? emprestimo.todasParcelas?.find((p: any) => ['paga', 'pago'].includes(p.status));");
     const buttons = nodes(ast, n => ts.isJsxElement(n) && n.openingElement.tagName.getText(ast) === 'Button') as ts.JsxElement[];

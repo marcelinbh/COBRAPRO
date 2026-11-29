@@ -7,7 +7,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }
 vi.mock('wouter', () => ({ useLocation: () => ['/emprestimos/462', vi.fn()], useParams: () => ({ id: '462' }) }));
 vi.mock('@/lib/trpc', () => ({ trpc: {
   useUtils: () => ({}),
-  auth: { me: { useQuery: () => ({ data: { id: 41 }, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }) } },
+  recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) } }, auth: { me: { useQuery: () => ({ data: { id: 41 }, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }) } },
   caixa: { contas: { useQuery: () => ({ data: [] }) } },
   configuracoes: { get: { useQuery: () => ({ data: {} }) } },
   contratos: {

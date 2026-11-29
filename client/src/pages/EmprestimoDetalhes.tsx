@@ -26,6 +26,9 @@ import { MultaManualAplicar } from '@/components/MultaManualOperacoes';
 import { rotaReparcelamentoAtual } from '@/lib/legacyFinanceNavigation';
 import { useAcoesListaEmprestimo62 } from '@/lib/useAcoesListaEmprestimo62';
 import { idContratoAcao62 } from '@/lib/acoesListaEmprestimo62';
+import { gerarComprovanteRecebimentoPDF79 } from '@/lib/gerarComprovante';
+import type { EntradaRecebimentoProspectivo, ResultadoRecebimentoProspectivo } from '../../../server/services/cicloEmprestimosRpc';
+import type { EntradaRecebimentoLegado, ResultadoRecebimentoLegado } from '../../../server/services/recebimentosLegadosRpc';
 
 type Consulta78 = {
   data?: unknown; error?: unknown; isError?: boolean; isPending?: boolean;
@@ -166,6 +169,230 @@ function useHistoricoConsulta78(contratoId: number, leitura: ReturnType<typeof u
   return { query, retry };
 }
 
+// Equivalentes puros dos schemas/normalizadores22 e0034 lidos: os módulos server
+// importam TRPCError (22 também emprestimosRpc). Somente seus tipos são importados.
+function dataCivilLocal79(value: string, permitirAnoZero = false): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ano = Number(value.slice(0, 4)), mes = Number(value.slice(5, 7)), dia = Number(value.slice(8, 10));
+  if (ano < (permitirAnoZero ? 0 : 1) || ano > 9999 || mes < 1 || mes > 12 || dia < 1) return false;
+  const bissexto = ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0);
+  return dia <= [31, bissexto ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mes - 1]!;
+}
+const idLocal79 = z.number().int().positive().max(2147483647);
+const dinheiroLocal79 = z.string().regex(/^(0|[1-9]\d{0,9})\.\d{2}$/);
+const hashLocal79 = z.string().regex(/^[0-9a-f]{64}$/);
+const dateLegadoLocal79 = z.string().refine(value => dataCivilLocal79(value, true));
+const date22Local79 = dateLegadoLocal79.refine(value => value >= '1900-01-01');
+const entrada22Local79 = z.object({
+  contratoId: idLocal79, parcelaId: idLocal79, idempotencyKey: z.string().uuid(),
+  valorRecebido: dinheiroLocal79, totalExigido: dinheiroLocal79, dataPagamento: date22Local79,
+  estadoHash: hashLocal79, modo: z.enum(['integral', 'parcial']), observacoes: z.string().max(1000).optional(),
+}).strict().superRefine((v, ctx) => {
+  if (!dinheiroLocal79.safeParse(v.valorRecebido).success || !dinheiroLocal79.safeParse(v.totalExigido).success) return;
+  const pago = BigInt(v.valorRecebido.replace('.', '')), total = BigInt(v.totalExigido.replace('.', ''));
+  if (pago <= BigInt(0) || total <= BigInt(0) || (v.modo === 'integral' ? pago !== total : pago >= total))
+    ctx.addIssue({ code: 'custom', message: 'Intenção inválida' });
+});
+const entradaLegadoLocal79 = z.object({
+  contratoId: idLocal79, parcelaId: idLocal79, contaCaixaId: idLocal79, idempotencyKey: z.string().uuid(),
+  estadoHash: hashLocal79, regra: z.literal('recebimento_legado_sem_recalculo_v1'),
+  totalExigido: dinheiroLocal79, valorRecebido: dinheiroLocal79, dataPagamento: dateLegadoLocal79,
+  observacoes: z.string().max(1000).optional(),
+}).strict().superRefine((v, ctx) => {
+  if (v.totalExigido === '0.00' || v.valorRecebido !== v.totalExigido)
+    ctx.addIssue({ code: 'custom', message: 'Intenção inválida' });
+});
+const resultado22Local79 = z.object({
+  success: z.literal(true), repetida: z.boolean(), operationId: z.string().uuid(),
+  contratoId: idLocal79, parcelaId: idLocal79, transacaoCaixaId: z.string().regex(/^[1-9]\d{0,18}$/),
+  contaCaixaId: idLocal79, valorRecebido: dinheiroLocal79, totalExigido: dinheiroLocal79,
+  saldoResidual: dinheiroLocal79, valorPagoAcumulado: dinheiroLocal79,
+  status: z.enum(['paga', 'parcial']), contratoStatus: z.enum(['ativo', 'quitado']),
+  dataPagamento: date22Local79, regra: z.literal('recebimento_defaults_brt_v1'),
+}).strict();
+const resultadoLegadoLocal79 = z.object({
+  contratoId: idLocal79, parcelaId: idLocal79, contaCaixaId: idLocal79,
+  success: z.literal(true), repetida: z.boolean(), operationId: z.string().uuid(),
+  transacaoCaixaId: z.string().regex(/^[1-9]\d{0,9}$/), valorRecebido: dinheiroLocal79,
+  totalExigido: dinheiroLocal79, valorPagoAcumulado: dinheiroLocal79,
+  saldoResidual: z.literal('0.00'), status: z.literal('paga'), contratoStatus: z.enum(['ativo', 'atrasado', 'quitado']),
+  dataPagamento: dateLegadoLocal79, regra: z.literal('recebimento_legado_sem_recalculo_v1'),
+}).strict();
+function normalizar22Local79(value: unknown, input: EntradaRecebimentoProspectivo): ResultadoRecebimentoProspectivo {
+  const r = resultado22Local79.parse(value), cents = (v: string) => BigInt(v.replace('.', ''));
+  if (r.contratoId !== input.contratoId || r.parcelaId !== input.parcelaId || r.dataPagamento !== input.dataPagamento ||
+    r.valorRecebido !== input.valorRecebido || r.totalExigido !== input.totalExigido ||
+    cents(r.saldoResidual) !== cents(input.totalExigido) - cents(input.valorRecebido) ||
+    (r.status === 'paga') !== (cents(r.saldoResidual) === BigInt(0)) ||
+    (input.modo === 'integral') !== (r.status === 'paga') || cents(r.valorPagoAcumulado) < cents(r.valorRecebido) ||
+    (r.contratoStatus === 'quitado' && r.status !== 'paga') || BigInt(r.transacaoCaixaId) > BigInt('9223372036854775807'))
+    throw Error('Referência inválida');
+  return r;
+}
+function normalizarLegadoLocal79(value: unknown, i: EntradaRecebimentoLegado): ResultadoRecebimentoLegado {
+  const r = resultadoLegadoLocal79.parse(value);
+  if (r.contratoId !== i.contratoId || r.parcelaId !== i.parcelaId || r.contaCaixaId !== i.contaCaixaId ||
+    r.valorRecebido !== i.valorRecebido || r.totalExigido !== i.totalExigido || r.valorPagoAcumulado !== i.valorRecebido ||
+    r.dataPagamento !== i.dataPagamento || BigInt(r.transacaoCaixaId) > BigInt(2147483647)) throw Error('Referência inválida');
+  return r;
+}
+const referenciaLocal79 = z.object({
+  familia: z.enum(['prospectivo', 'legado']), operationId: z.string().uuid(),
+  contratoId: idLocal79, parcelaId: idLocal79, clienteId: idLocal79, ownerId: idLocal79, sessionScope: hashLocal79,
+}).strict();
+type Referencia79 = Readonly<z.infer<typeof referenciaLocal79>>;
+// Espelho exato do braço comprovado do DTO79. Não importa service/notificações.
+  const comprovadoLocal79 = referenciaLocal79.extend({
+  version: z.literal('comprovante_recebimento_v1'), status: z.literal('comprovado'),
+  valorRecebido: z.string().regex(/^(0|[1-9][0-9]{0,12})\.[0-9]{2}$/).refine(value => value !== '0.00'),
+  dataPagamento: z.string().refine(value => dataCivilLocal79(value)),
+}).strict();
+
+function lerReferenciaPreservada79(input: {
+  familia: unknown; chave: string; texto: string | null; ownerId: number; sessionScope: string;
+  contratoId: number; parcelaId: number; clienteId: number;
+}): Referencia79 | null {
+  try {
+    const contexto = referenciaLocal79.omit({ operationId: true }).parse({
+      familia: input.familia, contratoId: input.contratoId, parcelaId: input.parcelaId,
+      clienteId: input.clienteId, ownerId: input.ownerId, sessionScope: input.sessionScope,
+    });
+    const chave = contexto.familia === 'prospectivo'
+      ? `cobrapro:ciclo:v1:${contexto.ownerId}:receber:${contexto.parcelaId}`
+      : `cobrapro:legado:v1:${contexto.ownerId}:${contexto.contratoId}:${contexto.parcelaId}`;
+    if (input.chave !== chave || typeof input.texto !== 'string' || !input.texto) return null;
+    const value = JSON.parse(input.texto);
+    if (!value || typeof value !== 'object' || Array.isArray(value) || value.versao !== 1 || value.confirmacao == null) return null;
+    const payload = contexto.familia === 'prospectivo' ? entrada22Local79.parse(value.payload) : entradaLegadoLocal79.parse(value.payload);
+    if (payload.contratoId !== contexto.contratoId || payload.parcelaId !== contexto.parcelaId) return null;
+    const confirmacao = contexto.familia === 'prospectivo'
+      ? normalizar22Local79(value.confirmacao, payload as EntradaRecebimentoProspectivo)
+      : normalizarLegadoLocal79(value.confirmacao, payload as EntradaRecebimentoLegado);
+    return Object.freeze(referenciaLocal79.parse({ ...contexto, operationId: confirmacao.operationId }));
+  } catch { return null; }
+}
+
+let epochComprovante79 = 0;
+type TicketComprovante79 = Readonly<{ key: string; epoch: number; card: unknown }>;
+function fichaContextual79(ficha: Consulta78, ref: Referencia79 | null, contratoId: number, clienteId: number): boolean {
+  if (!ref || !consultaPronta78(ficha) || !fichaPropria78(ficha.data, ref.ownerId, contratoId)) return false;
+  const data = ficha.data as Record<string, unknown>;
+  if (data.clienteId !== clienteId || ref.clienteId !== clienteId || ref.contratoId !== contratoId ||
+    ('sessionScope' in data && data.sessionScope !== ref.sessionScope) || !Array.isArray(data.todasParcelas)) return false;
+  const parcelas = data.todasParcelas as Record<string, unknown>[];
+  return parcelas.every(p => p && typeof p === 'object' && idLocal79.safeParse(p.id).success &&
+    ['contratoId', 'contrato_id', 'emprestimo_id'].every(k => !(k in p) || p[k] === contratoId) &&
+    ['ownerId', 'userId', 'user_id'].every(k => !(k in p) || p[k] === ref.ownerId)) &&
+    new Set(parcelas.map(p => p.id)).size === parcelas.length && parcelas.some(p => p.id === ref.parcelaId);
+}
+
+/** Flight79 usa a conferência78 byte-preservada, sem reconsultar ficha/cotação. */
+function useComprovante79(input: {
+  contratoId: number; clienteId: number; leitura: ReturnType<typeof useLeituraHistorico78>;
+  ficha: Consulta78; ativa: boolean; referencia: Referencia79 | null | undefined;
+}) {
+  const { contratoId, clienteId, leitura, ficha, ativa } = input;
+  const parsed = referenciaLocal79.safeParse(input.referencia);
+  const ref = parsed.success ? Object.freeze(parsed.data) : null;
+  const flight = useRef<{ ticket: TicketComprovante79; etapa: 'auth' | 'sessao' | 'prova' | 'pdf';
+    authObservada?: Consulta78; sessaoObservada?: Consulta78 } | null>(null);
+  const ticketRef = useRef<TicketComprovante79 | null>(null);
+  const live = useRef<TicketComprovante79 | null>(null);
+  const latest = useRef(input); latest.current = input;
+  const proprioFlight = !!flight.current && flight.current.ticket === ticketRef.current;
+  // conferirLeitura78 mantém o seu ticket durante estes dois refetchs. A sessão
+  // só pertence ao flight79 depois que o observer de auth voltou a pronto.
+  if (proprioFlight && flight.current?.etapa === 'auth' && consultaPronta78(leitura.auth) &&
+    (leitura.session.isFetching || leitura.session.fetchStatus === 'fetching')) flight.current.etapa = 'sessao';
+  const fetchingProprio = (q: Consulta78, etapa: 'auth' | 'sessao') => proprioFlight && flight.current?.etapa === etapa &&
+    consultaPronta78({ ...q, isFetching: false, fetchStatus: q.fetchStatus === 'fetching' ? 'idle' : q.fetchStatus });
+  const authPronta = consultaPronta78(leitura.auth) || fetchingProprio(leitura.auth, 'auth');
+  const sessaoPronta = consultaPronta78(leitura.session) || fetchingProprio(leitura.session, 'sessao');
+  if (flight.current && fetchingProprio(leitura.auth, 'auth') && !consultaPronta78(leitura.auth))
+    flight.current.authObservada = leitura.auth;
+  if (flight.current && fetchingProprio(leitura.session, 'sessao') && !consultaPronta78(leitura.session))
+    flight.current.sessaoObservada = leitura.session;
+  const session = sessaoHistorico78.safeParse(leitura.session.data);
+  const contextual = !!ref && ref.ownerId === leitura.ownerId && leitura.auth.data?.id === ref.ownerId &&
+    session.success && session.data.ownerId === ref.ownerId && session.data.sessionScope === ref.sessionScope &&
+    leitura.scope?.sessionScope === ref.sessionScope && fichaContextual79(ficha, ref, contratoId, clienteId);
+  let cardKey = 'invalida';
+  try { cardKey = JSON.stringify(ficha.data); } catch { /* fecha snapshot não serializável */ }
+  const pronta = cardKey !== 'invalida' && ativa && contextual && authPronta && sessaoPronta && !leitura.erro && (!leitura.busy || proprioFlight);
+  const key = JSON.stringify([leitura.geracao.epoch, contratoId, clienteId, ativa, ref, pronta, cardKey]);
+  if (!ticketRef.current || ticketRef.current.key !== key || ticketRef.current.card !== ficha.data)
+    ticketRef.current = Object.freeze({ key, epoch: ++epochComprovante79, card: ficha.data });
+  const ticket = ticketRef.current!;
+  live.current = ticket; // Revogação no render, inclusive ABA, antes dos effects.
+  const [ocupada, setOcupada] = useState<TicketComprovante79 | null>(null);
+  const [falha, setFalha] = useState<TicketComprovante79 | null>(null);
+  useEffect(() => {
+    if (ticketRef.current === ticket) live.current = ticket;
+    return () => { if (live.current === ticket) live.current = null; };
+  }, [ticket]);
+  const query = trpc.recebimentosLegados.comprovante.useQuery(
+    ref ?? { familia: 'prospectivo', operationId: '', contratoId, parcelaId: 0, clienteId, ownerId: 0, sessionScope: '' },
+    { enabled: false, retry: false, staleTime: 0, gcTime: 0, refetchOnMount: false, refetchOnWindowFocus: false,
+      queryKeyHashFn: key => hashKey(['comprovante79', ticket.epoch, ref, contratoId, clienteId, key]),
+      trpc: { abortOnUnmount: true } }
+  );
+  async function gerar() {
+    const vigente = () => {
+      if (live.current !== ticket || ticketRef.current !== ticket || !pronta || !ref) return false;
+      const atual = latest.current;
+      // Reconfere também mutações in-place da ficha, não só identidade do objeto.
+      let snapshotAtual: string; try { snapshotAtual = JSON.stringify(atual.ficha.data); } catch { return false; }
+      const selecao = referenciaLocal79.safeParse(atual.referencia);
+      const identidade = sessaoHistorico78.safeParse(atual.leitura.session.data);
+      const tolerarFetching = (q: Consulta78, etapa: 'auth' | 'sessao') => flight.current?.ticket === ticket &&
+        (flight.current.etapa === etapa || q === (etapa === 'auth' ? flight.current.authObservada : flight.current.sessaoObservada)) &&
+        consultaPronta78({ ...q, isFetching: false,
+          fetchStatus: q.fetchStatus === 'fetching' ? 'idle' : q.fetchStatus });
+      return atual.ativa && atual.contratoId === contratoId && atual.clienteId === clienteId &&
+        selecao.success && Object.entries(ref).every(([k, v]) => selecao.data[k as keyof Referencia79] === v) &&
+        atual.leitura.auth.data?.id === ref.ownerId && atual.leitura.ownerId === ref.ownerId && identidade.success &&
+        identidade.data.ownerId === ref.ownerId && identidade.data.sessionScope === ref.sessionScope && !atual.leitura.erro &&
+        (consultaPronta78(atual.leitura.auth) || tolerarFetching(atual.leitura.auth, 'auth')) &&
+        (consultaPronta78(atual.leitura.session) || tolerarFetching(atual.leitura.session, 'sessao')) &&
+        atual.leitura.geracao === leitura.geracao && snapshotAtual === cardKey && atual.ficha.data === ticket.card &&
+        fichaContextual79(atual.ficha, ref, contratoId, clienteId);
+    };
+    if (!vigente() || flight.current || leitura.busy || !leitura.pronta || !ref) return;
+    const trabalho = { ticket, etapa: 'auth' as 'auth' | 'sessao' | 'prova' | 'pdf' };
+    flight.current = trabalho; setOcupada(ticket); setFalha(null);
+    let resposta: Consulta78 | undefined;
+    try {
+      // Refetchs78 já validam auth e scope frescos entre awaits, sem wrappers,
+      // sem alterar o controller78 e sem buscar a ficha financeira.
+      // O source só é alcançado depois da confirmação78 das duas identidades.
+      const source = { refetch: async () => {
+        trabalho.etapa = 'prova';
+        if (!vigente()) throw Error('Leitura não confirmada');
+        const r = await query.refetch();
+        if (!vigente()) throw Error('Leitura não confirmada');
+        resposta = r; return r;
+      } };
+      await leitura.conferirLeitura(source, vigente)();
+      if (!vigente()) return;
+      if (!resposta || !consultaPronta78(resposta)) throw Error('Leitura não confirmada');
+      const prova = comprovadoLocal79.parse(resposta.data);
+      if (!Object.entries(ref).every(([k, v]) => prova[k as keyof typeof prova] === v)) throw Error('Leitura não confirmada');
+      trabalho.etapa = 'pdf';
+      if (!vigente()) return;
+      const gerado = await gerarComprovanteRecebimentoPDF79(Object.freeze(prova), { vigente });
+      if (!vigente()) return;
+      if (gerado !== true) throw Error('PDF não confirmado');
+      toast.success('Comprovante de recebimento gerado para a operação selecionada.');
+    } catch {
+      if (vigente()) { setFalha(ticket); toast.error('Comprovante indisponível: a referência e a prova precisam ser confirmadas na sessão atual. Nenhuma operação financeira foi executada.'); }
+    } finally {
+      if (flight.current === trabalho) flight.current = null;
+      if (live.current === ticket) setOcupada(null);
+    }
+  }
+  return { gerar, pronta: pronta && !!ref, ocupada: ocupada === ticket || proprioFlight, erro: falha === ticket };
+}
+
 // Calendário46 posterior à manutenção48 preserva valores atuais, somente após prova fechada criação25→46/48.
 export default function EmprestimoDetalhes() {
   const { t } = useTranslation();
@@ -176,7 +403,8 @@ export default function EmprestimoDetalhes() {
 
   const [modalDeletar, setModalDeletar] = useState(false);
   const [loadingWpp, setLoadingWpp] = useState(false);
-  const [gerandoPDF] = useState(false);
+  const [selecao79, setSelecao79] = useState({ contexto: '', familia: '', parcela: '', operationId: '' });
+  const [preservada79, setPreservada79] = useState<{ contexto: string; chave: string; referencia: Referencia79 | null } | null>(null);
   const [filtroStatus, setFiltroStatus] = useState<'todas' | 'pendente' | 'paga' | 'atrasada' | 'cancelada' | 'arquivada'>('todas');
 
   const utils = trpc.useUtils();
@@ -194,6 +422,33 @@ export default function EmprestimoDetalhes() {
   const historico78 = useHistoricoConsulta78(emprestimoId, leitura78, aba === 'historico', consultaPronta78(ficha78) && propria78 && ficha78.data !== null);
   const repetirFicha78 = leitura78.conferirLeitura(ficha78);
   useAcoesListaEmprestimo62({ id, emprestimo, isPending, isLoading, isError, isFetching });
+  const cliente79 = idLocal79.safeParse(ficha78.data?.clienteId);
+  const clienteId79 = cliente79.success ? cliente79.data : 0;
+  const contexto79 = JSON.stringify([leitura78.geracao.epoch, leitura78.ownerId, leitura78.scope?.sessionScope, emprestimoId, clienteId79]);
+  const selecionada79 = selecao79.contexto === contexto79 ? selecao79 : { contexto: contexto79, familia: '', parcela: '', operationId: '' };
+  const parcelas79 = consultaPronta78(ficha78) && propria78 && Array.isArray(ficha78.data?.todasParcelas)
+    ? ficha78.data.todasParcelas.filter((p: { id: number }) => idLocal79.safeParse(p.id).success) : [];
+  const parcelaId79 = idContratoAcao62(selecionada79.parcela) ?? 0;
+  const chave79 = emprestimoId > 0 && clienteId79 > 0 && leitura78.ownerId !== null && leitura78.scope &&
+    parcelas79.some((p: { id: number }) => p.id === parcelaId79)
+    ? selecionada79.familia === 'prospectivo' ? `cobrapro:ciclo:v1:${leitura78.ownerId}:receber:${parcelaId79}`
+      : selecionada79.familia === 'legado' ? `cobrapro:legado:v1:${leitura78.ownerId}:${emprestimoId}:${parcelaId79}` : '' : '';
+  useEffect(() => {
+    if (chave79 && aba === 'comprovante') {
+      let referencia: Referencia79 | null = null;
+      try {
+        referencia = lerReferenciaPreservada79({ familia: selecionada79.familia, chave: chave79,
+          texto: sessionStorage.getItem(chave79), ownerId: leitura78.ownerId!, sessionScope: leitura78.scope!.sessionScope,
+          contratoId: emprestimoId, parcelaId: parcelaId79, clienteId: clienteId79 });
+      } catch { /* Storage é só pista; indisponível não autoriza fallback. */ }
+      setPreservada79({ contexto: contexto79, chave: chave79, referencia });
+    }
+  }, [contexto79, chave79, aba]);
+  const disponivel79 = preservada79?.contexto === contexto79 && preservada79.chave === chave79 ? preservada79.referencia : null;
+  const referencia79 = disponivel79?.operationId === selecionada79.operationId ? disponivel79 : null;
+  const comprovante79 = useComprovante79({ contratoId: emprestimoId, clienteId: clienteId79,
+    leitura: leitura78, ficha: ficha78, ativa: aba === 'comprovante', referencia: referencia79 });
+  const gerandoPDF = comprovante79.ocupada;
 
   // Pending/paused e ausência de resposta não comprovam exclusão do contrato.
   const leituraEmAndamento = emprestimoId > 0 && !isError && (
@@ -274,9 +529,9 @@ export default function EmprestimoDetalhes() {
   };
 
   const handleGerarComprovante = async () => {
-    // A ficha não carrega prova de recebimento durável por operação. Status
-    // ou primeiro registro não permitem inventar valor, data ou pagamento.
-    toast.info('Comprovante indisponível nesta ficha sem prova financeira por operação. Consulte a confirmação da operação em Receber / conferir.');
+    if (aba !== 'comprovante') { setAba('comprovante'); return; }
+    if (!referencia79 || !comprovante79.pronta || gerandoPDF) return;
+    await comprovante79.gerar();
   };
 
   return (
@@ -483,15 +738,30 @@ export default function EmprestimoDetalhes() {
         )}
         {aba === 'comprovante' && (
           <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Gera o comprovante de pagamento com os dados da empresa configurados em Configurações.</p>
-            {config?.nomeEmpresa && (
-              <div className="p-3 rounded-lg bg-muted/50 border border-border text-sm">
-                <p className="font-medium text-foreground">{config.nomeEmpresa}</p>
-                {config.enderecoEmpresa && <p className="text-muted-foreground text-xs mt-1">{config.enderecoEmpresa}</p>}
-                {config.telefoneEmpresa && <p className="text-muted-foreground text-xs">{config.telefoneEmpresa}</p>}
-              </div>
-            )}
-            <Button className="gap-2 w-full" size="lg" onClick={handleGerarComprovante} disabled={gerandoPDF}>
+            <p className="text-sm text-muted-foreground">Selecione uma referência já preservada. A confirmação local é apenas uma pista; o PDF mínimo depende de prova relida na sessão atual e não certifica saldo ou encerramento do contrato.</p>
+            <label className="block text-sm">Família do recebimento preservado
+              <select aria-label="Família do recebimento preservado" className="w-full border rounded p-2 bg-background" value={selecionada79.familia}
+                onChange={e => setSelecao79({ contexto: contexto79, familia: e.target.value, parcela: '', operationId: '' })}>
+                <option value="">Selecione a família</option><option value="prospectivo">prospectivo (22)</option><option value="legado">legado (0034)</option>
+              </select>
+            </label>
+            <label className="block text-sm">Parcela do recebimento preservado
+              <select aria-label="Parcela do recebimento preservado" className="w-full border rounded p-2 bg-background" value={selecionada79.parcela}
+                onChange={e => setSelecao79({ ...selecionada79, contexto: contexto79, parcela: e.target.value, operationId: '' })}>
+                <option value="">Selecione a parcela por ID</option>
+                {parcelas79.map((p: { id: number }) => <option key={p.id} value={String(p.id)}>Parcela (ID) {p.id}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm">Referência preservada do recebimento
+              <select aria-label="Referência preservada do recebimento" className="w-full border rounded p-2 bg-background" value={referencia79 ? selecionada79.operationId : ''}
+                onChange={e => setSelecao79({ ...selecionada79, contexto: contexto79, operationId: e.target.value })}>
+                <option value="">Selecione a operação preservada</option>
+                {disponivel79 && <option value={disponivel79.operationId}>{disponivel79.operationId}</option>}
+              </select>
+            </label>
+            {!referencia79 && <p role="status" className="text-sm text-muted-foreground">Sem referência válida selecionada, o comprovante permanece indisponível. Storage perdido ou só chave idempotente não permitem recuperar a prova aqui. Família35 não possui leitor aprovado neste recorte; sem fallback.</p>}
+            {comprovante79.erro && <p role="alert" className="text-sm">Não foi possível confirmar a prova. A falha não significa ausência de pagamento; a intenção preservada não foi alterada.</p>}
+            <Button className="gap-2 w-full" size="lg" onClick={handleGerarComprovante} disabled={gerandoPDF || !referencia79 || !comprovante79.pronta}>
               <Download className="h-4 w-4" />
               {gerandoPDF ? 'Gerando PDF...' : 'Gerar Comprovante em PDF'}
             </Button>

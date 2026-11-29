@@ -65,6 +65,12 @@ function ui(root: 'HistoricoAba' | 'EmprestimoDetalhes' = 'HistoricoAba') {
   const allowed = new Set(Object.keys(states));
   function record(path: string, input: any, options: any) { return { path, input, options: options ?? {} }; }
   function query(path: string, input: any, options: any) {
+    // Observer79 montado, mas nenhuma leitura da prova é autorizada neste harness78.
+    if (path === 'recebimentosLegados.comprovante') {
+      if (options?.enabled !== false) return forbidden(path);
+      calls.push(record(path, input, options));
+      return { ...snapshot(undefined), refetch: () => forbidden(path) };
+    }
     if (!allowed.has(path)) return forbidden(path);
     const call = record(path, input, options); calls.push(call);
     const result = states[path];

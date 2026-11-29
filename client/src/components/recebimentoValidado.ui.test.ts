@@ -37,7 +37,7 @@ vi.mock('@/lib/trpc', () => {
   const mutation = { useMutation: () => ({ mutate: h.oldMutation, mutateAsync: h.oldMutation }) };
   return { trpc: {
     auth: { me: { useQuery: () => q(h.user) } }, useUtils: () => utils,
-    recebimentosLegados: { origem: { useQuery: (i: any, o: any) => { h.origemQuery(i, o); return h.origem; } } },
+    recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) }, origem: { useQuery: (i: any, o: any) => { h.origemQuery(i, o); return h.origem; } } },
     caixa: { contas: { useQuery: (i: any, o: any) => { h.contasQuery(i, o); return h.contas; } } },
     configuracoes: { get: { useQuery: () => q({}) } },
     contratos: { obterDetalhes: { useQuery: () => q(h.detalhes) }, historico: { useQuery: () => q([]) }, historicoSessao: { useQuery: () => ({ data: { ownerId: h.user?.id, sessionScope: '9'.repeat(64) }, isError: false, isLoading: false, isPending: false, isFetching: false, refetch: h.sessionReadRefetch }) }, editarJuros: mutation, aplicarMulta: mutation, deletar: mutation },

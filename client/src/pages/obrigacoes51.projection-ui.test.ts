@@ -66,7 +66,7 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
     db: financial, sql: trap, getDb: trap, getSupabaseClientAsync: trap, ENV: financial,
     protegerValorDePlanilha: (v: any) => v,
     trpc: { useUtils: () => utils,
-      auth: { me: { useQuery: () => ({ data: { id: 8 }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { id: 8 } }) }) } },
+      recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) } }, auth: { me: { useQuery: () => ({ data: { id: 8 }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { id: 8 } }) }) } },
       contratos: { listComParcelas: { useQuery: query }, obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => ({ data: undefined }) }) }, historicoSessao: { useQuery: () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) } }) }) } },
       parcelas: { list: { useQuery: query } },
       caixa: { contas: { useQuery: inertQuery } }, configuracoes: { get: { useQuery: () => ({ data: {} }) } }, cobradores: { list: { useQuery: inertQuery } },

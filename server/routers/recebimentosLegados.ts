@@ -5,6 +5,8 @@ import { getSupabaseClientAsync } from "../db";
 import { consultaRecebimentoLegadoSchema, entradaRecebimentoLegadoSchema, exigirRecebimentosLegados, cotarRecebimentoLegado, receberLegadoAtomico, REGRA_RECEBIMENTO_LEGADO } from "../services/recebimentosLegadosRpc";
 import { recebimentoComConfirmacao } from "../services/recebimentoNotificacao";
 import { normalizarOrigemMulta } from "../../shared/multaManual";
+import { sessionScope51, checkSession51 } from "../services/obrigacoes51Rpc";
+import { comprovanteEntrada79, comprovanteResultado79, lerComprovanteRecebimento79, type ClienteComprovante79 } from "../services/comprovanteRecebimentoLeitura79";
 const id = z.number().int().positive().max(2147483647);
 const origemEntrada = z.object({ contratoId: id, parcelaId: id, escopoUserId: id }).strict();
 const origemResultado = z.object({ userId: id, contratoId: id, parcelaId: id, trilho: z.enum(["prospectivo", "legado", "multimodal", "multa36"]), status: z.enum(["pendente", "paga", "pago", "atrasada", "atrasado", "cancelada", "cancelado", "parcial", "vencendo_hoje", "renovada"]) }).strict();
@@ -15,6 +17,16 @@ async function cliente() {
   return c;
 }
 export const recebimentosLegadosRouter = router({
+  comprovante: protectedProcedure.input(comprovanteEntrada79).output(comprovanteResultado79).query(async ({ ctx, input }) => {
+    const ownerReal = ctx.user.id;
+    const scopeReal = sessionScope51(ownerReal, ctx.req.headers.cookie);
+    checkSession51(ownerReal, scopeReal, input);
+    let c;
+    try { c = await getSupabaseClientAsync(); }
+    catch { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Fonte de prova de recebimento indisponível; sem fallback." }); }
+    if (!c) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Fonte de prova de recebimento indisponível; sem fallback." });
+    return lerComprovanteRecebimento79(c as unknown as ClienteComprovante79, ownerReal, scopeReal, input);
+  }),
   disponibilidade: protectedProcedure.query(() => ({ disponivel: process.env.ENABLE_RPC_RECEBIMENTO_LEGADO_VALIDADO === "true", regra: REGRA_RECEBIMENTO_LEGADO, modo: "integral" as const })),
   origem: protectedProcedure.input(origemEntrada).query(async ({ ctx, input }) => {
     // O campo só separa o cache de sessões; nunca fornece o tenant da consulta SQL.

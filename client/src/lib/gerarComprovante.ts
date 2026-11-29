@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { z } from 'zod';
 
 export interface DadosComprovante {
   clienteNome: string;
@@ -141,5 +142,85 @@ export async function gerarComprovantePDF(dados: DadosComprovante, nomeArquivo?:
   } catch (error) {
     console.error('Erro ao gerar comprovante:', error);
     return false;
+  }
+}
+
+// Espelho puro do braço estrito comprovado do DTO79; sem import runtime server.
+function dataCivilPdf79(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ano = Number(value.slice(0, 4)), mes = Number(value.slice(5, 7)), dia = Number(value.slice(8, 10));
+  if (ano < 1 || ano > 9999 || mes < 1 || mes > 12 || dia < 1) return false;
+  const bissexto = ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0);
+  return dia <= [31, bissexto ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mes - 1]!;
+}
+const idPdf79 = z.number().int().positive().max(2147483647);
+const comprovadoSchemaPdf79 = z.object({
+  version: z.literal('comprovante_recebimento_v1'), status: z.literal('comprovado'),
+  familia: z.enum(['prospectivo', 'legado']), operationId: z.string().uuid(),
+  contratoId: idPdf79, parcelaId: idPdf79, clienteId: idPdf79, ownerId: idPdf79,
+  sessionScope: z.string().regex(/^[a-f0-9]{64}$/),
+  valorRecebido: z.string().regex(/^(0|[1-9][0-9]{0,12})\.[0-9]{2}$/).refine(value => value !== '0.00'),
+  dataPagamento: z.string().refine(dataCivilPdf79),
+}).strict();
+export type Comprovado79 = Readonly<z.infer<typeof comprovadoSchemaPdf79>>;
+
+/** Somente a prova da operação: não adapta DadosComprovante nem completa campos. */
+export async function gerarComprovanteRecebimentoHTML79(dados: Comprovado79): Promise<string> {
+  const prova = Object.freeze(comprovadoSchemaPdf79.parse(dados));
+  const [ano, mes, dia] = prova.dataPagamento.split('-');
+  const linhas = [
+    ['Família do recebimento', prova.familia], ['Operação', prova.operationId],
+    ['Contrato (ID)', prova.contratoId], ['Parcela (ID)', prova.parcelaId], ['Cliente (ID)', prova.clienteId],
+    ['Data civil do pagamento', `${dia}/${mes}/${ano}`],
+    ['Valor recebido nesta operação', `R$ ${prova.valorRecebido.replace('.', ',')}`],
+  ];
+  return `<div style="font-family:Arial,sans-serif;width:600px;padding:24px;background:white;color:#222;box-sizing:border-box;">
+    <h1 style="font-size:22px;">COMPROVANTE DE RECEBIMENTO</h1>
+    <p style="font-size:12px;">Recebimento por operação conferida. Este documento não certifica a situação global do contrato.</p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">${linhas.map(([rotulo, valor]) =>
+      `<tr><th style="text-align:left;padding:10px;border:1px solid #ddd;">${escapeHtml(rotulo)}</th><td style="padding:10px;border:1px solid #ddd;overflow-wrap:anywhere;">${escapeHtml(valor)}</td></tr>`).join('')}</table>
+    <footer style="margin-top:24px;font-size:11px;color:#666;">Sistema CobraPro · Data e hora de geração: ${escapeHtml(new Date().toLocaleString('pt-BR'))}</footer>
+  </div>`;
+}
+
+/** O guard pertence à seleção/sessão do caller e é relido em todas as fronteiras. */
+export async function gerarComprovanteRecebimentoPDF79(
+  dados: Comprovado79, options: { vigente: () => boolean; nomeArquivo?: string },
+): Promise<boolean> {
+  let container: HTMLDivElement | null = null;
+  try {
+    const guard = options?.vigente;
+    const vigente = () => { try { return typeof guard === 'function' && guard() === true; } catch { return false; } };
+    if (!vigente()) return false;
+    const prova = Object.freeze(comprovadoSchemaPdf79.parse(dados));
+    // Também congela a escolha de nome antes dos awaits; nunca adota DTO adulterado.
+    const nome = options.nomeArquivo;
+    if (nome !== undefined && (typeof nome !== 'string' || !/^[A-Za-z0-9._-]{1,180}\.pdf$/i.test(nome))) return false;
+    const filename = nome || `recebimento_${prova.familia}_${prova.contratoId}_${prova.parcelaId}_${prova.operationId}.pdf`;
+    if (!vigente()) return false;
+    const html = await gerarComprovanteRecebimentoHTML79(prova);
+    if (!vigente()) return false;
+    container = document.createElement('div');
+    container.innerHTML = html;
+    container.style.position = 'absolute'; container.style.left = '-9999px';
+    document.body.appendChild(container);
+    if (!vigente()) return false;
+    const canvas = await html2canvas(container, { scale: 2, useCORS: false, logging: false });
+    if (!vigente()) return false;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const image = canvas.toDataURL('image/png');
+    if (!vigente()) return false;
+    const width = 190, height = canvas.height * width / canvas.width;
+    if (!Number.isFinite(height) || height <= 0) return false;
+    pdf.addImage(image, 'PNG', 10, 10, width, height);
+    // addImage pode executar código síncrono: o guard anterior não autoriza save.
+    if (!vigente()) return false;
+    pdf.save(filename);
+    return vigente();
+  } catch {
+    return false;
+  } finally {
+    try { if (container?.parentNode) container.parentNode.removeChild(container); }
+    catch { /* Somente o container próprio; nenhuma limpeza de storage. */ }
   }
 }
