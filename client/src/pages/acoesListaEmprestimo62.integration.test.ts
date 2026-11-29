@@ -162,8 +162,8 @@ describe('Ficha62: quatro destinos inertes exclusivamente no rodapé atual', () 
       { contratoId: 31, alvoInicial: { tipo: 'contrato' }, acaoInicial: 'editar', label: 'Adicionar parcela / editar obrigação / quitar', onSuccess: cb },
     ]);
     expect(tags('RecebimentoValidado').map(n => props(n, bindings))).toEqual([
-      { contratoId: 31, parcelaId: 45, permitirRenovacao: true, onSuccess: cb },
-      { contratoId: 31, parcelaId: 44, permitirRenovacao: true, onSuccess: cb },
+      { contratoId: 31, parcelaId: 45, permitirRenovacao: true, revalidarSessaoAoMontar: false, onSuccess: cb },
+      { contratoId: 31, parcelaId: 44, permitirRenovacao: true, revalidarSessaoAoMontar: false, onSuccess: cb },
     ]);
     expect(props(tags('ManutencaoJuros48')[0], bindings)).toEqual({ contratoId: 31, parcelasIds: [44, 45], onSuccess: cb });
     for (const tag of ['ManutencaoCalendario', 'MultaManualAplicar', 'ManutencaoSucessor53']) {

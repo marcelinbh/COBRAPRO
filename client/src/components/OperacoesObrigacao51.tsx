@@ -36,7 +36,7 @@ const labels: Record<Proposta51['acao'], string> = {
 
 /** Identidade vem exclusivamente de auth.me + query sessao; alvoInicial é só prefill, nunca autorização. */
 export function OperacoesObrigacao51(props: OperacoesObrigacao51Props) {
-  const auth = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: true });
+  const auth = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: true, refetchOnMount: false });
   const owner = !auth.isError && !auth.isLoading && !auth.isFetching ? auth.data?.id : undefined;
   const identity = useRef({ owner, epoch: ++cacheEpoch51 });
   if (identity.current.owner !== owner) identity.current = { owner, epoch: ++cacheEpoch51 };

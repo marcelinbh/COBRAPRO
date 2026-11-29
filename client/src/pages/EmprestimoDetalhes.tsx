@@ -720,7 +720,7 @@ export default function EmprestimoDetalhes() {
                               <OperacoesObrigacao51 contratoId={emprestimo.id} alvoInicial={{ tipo: 'parcela', parcelaId: p.id }} acaoInicial="editar" label="Editar / cancelar / arquivar parcela" onSuccess={atualizarFinanceiro} />
                             </td>
                             <td className="px-3 py-2 text-center">
-                              <RecebimentoValidado contratoId={emprestimo.id} parcelaId={p.id} permitirRenovacao onSuccess={atualizarFinanceiro} />
+                              <RecebimentoValidado contratoId={emprestimo.id} parcelaId={p.id} permitirRenovacao revalidarSessaoAoMontar={false} onSuccess={atualizarFinanceiro} />
                             </td>
                           </tr>
                     ))}
@@ -772,7 +772,7 @@ export default function EmprestimoDetalhes() {
       {/* Botões de Ação */}
       <div id="manutencao-financeira" className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-6 border-t border-border">
         <div id="receber-conferir" tabIndex={-1} className="rounded-lg border border-border p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {parcela ? <RecebimentoValidado contratoId={emprestimo.id} parcelaId={parcela.id} permitirRenovacao onSuccess={atualizarFinanceiro} /> :
+          {parcela ? <RecebimentoValidado contratoId={emprestimo.id} parcelaId={parcela.id} permitirRenovacao revalidarSessaoAoMontar={false} onSuccess={atualizarFinanceiro} /> :
             <p className="text-sm text-muted-foreground">Nenhuma parcela disponível para receber nesta ficha. Abra a aba Detalhes para conferir as parcelas; nenhuma parcela será escolhida pelo atalho.</p>}
         </div>
         <ManutencaoJuros48 contratoId={emprestimo.id} parcelasIds={(emprestimo.todasParcelas??[]).map((p: {id:number})=>p.id)} onSuccess={atualizarFinanceiro} />

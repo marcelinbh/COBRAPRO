@@ -10,7 +10,7 @@ import { encerrarJournal44 } from "../../../shared/calendario44Journal";
 
 /** Sem reaproveitar o editor legado que também altera principal/juros. */
 export function ManutencaoCalendario({ contratoId, onSuccess }: { contratoId: number; onSuccess?: () => void }) {
-  const auth = trpc.auth.me.useQuery(undefined, { refetchOnMount: true });
+  const auth = trpc.auth.me.useQuery(undefined, { refetchOnMount: false });
   const userId = !auth.isFetching && !auth.isError ? auth.data?.id : undefined;
   const scope = trpc.manutencaoEmprestimos.sessao46.useQuery(undefined, { enabled: !!userId, retry: false, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true });
   const sessionScope = !scope.isFetching && !scope.isError && scope.data && scope.data.userId === userId ? scope.data.sessionScope : undefined;
