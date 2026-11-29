@@ -1076,7 +1076,7 @@ const contratosRouter = router({
             koletorId: contratos.koletorId,
           }).from(contratos)
             .innerJoin(clientes, eq(contratos.clienteId, clientes.id))
-            .where(eq(contratos.userId, ctx.user.id))
+            .where(and(eq(contratos.userId, ctx.user.id), eq(clientes.userId, ctx.user.id)))
             .orderBy(desc(contratos.createdAt));
           // Buscar perfil do cobrador (se for cobrador, filtrar apenas seus contratos)
           let myKoletorId: number | null = null;
@@ -1101,7 +1101,7 @@ const contratosRouter = router({
 
       // Fallback: Supabase REST
       const supabase = await getSupabaseClientAsync();
-      if (!supabase) return [];
+      if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta de contratos indisponível. Não representa uma lista vazia.' });
       // Buscar perfil do cobrador
       let myKoletorId: number | null = null;
       try {
@@ -1112,14 +1112,15 @@ const contratosRouter = router({
         .from('contratos')
         .select('id, cliente_id, modalidade, status, valor_principal, valor_parcela, numero_parcelas, taxa_juros, tipo_taxa, data_inicio, koletor_id, "createdAt", clientes!inner(nome)')
         .order('createdAt', { ascending: false })
-        .eq('user_id', ctx.user.id);
+        .eq('user_id', ctx.user.id)
+        .eq('clientes.user_id', ctx.user.id);
       if (input?.status) query = query.eq('status', input.status);
       if (input?.modalidade) query = query.eq('modalidade', input.modalidade);
       if (input?.clienteId) query = query.eq('cliente_id', input.clienteId);
       if (myKoletorId !== null) query = query.eq('koletor_id', myKoletorId);
       const { data, error } = await query;
-      if (error) { console.error('[contratos.list] REST error:', error.message); return []; }
-      return (data ?? []).map((r: any) => ({
+      if (error || !Array.isArray(data)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta de contratos indisponível. Não representa uma lista vazia.' });
+      return data.map((r: any) => ({
         id: r.id,
         clienteId: r.cliente_id,
         clienteNome: r.clientes?.nome ?? '',
@@ -3458,23 +3459,25 @@ const chequesRouter = router({
 const vendasTelefoneRouter = router({
   listar: protectedProcedure.query(async ({ ctx }) => {
     const supabase = await getSupabaseClientAsync();
-    if (!supabase) return [];
+    if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta de vendas de telefone indisponível. Não representa uma carteira vazia.' });
     try {
       const { data, error } = await supabase
         .from('vendas_telefone')
         .select('id,user_id,marca,modelo,imei,cor,armazenamento,custo,preco_venda,entrada_percentual,entrada_valor,num_parcelas,juros_mensal,valor_parcela,total_juros,total_a_receber,lucro_bruto,roi,payback_meses,comprador_nome,comprador_cpf,comprador_rg,comprador_telefone,comprador_email,comprador_estado_civil,comprador_profissao,comprador_instagram,comprador_cep,comprador_cidade,comprador_estado,comprador_endereco,comprador_local_trabalho,status,data_venda,createdAt')
         .order('createdAt', { ascending: false })
         .eq('user_id', ctx.user.id);
-      if (error) { console.error('[vendasTelefone.listar]', error); return []; }
-      return data ?? [];
-    } catch (e) { console.error('[vendasTelefone.listar]', e); return []; }
+      if (error || !Array.isArray(data)) throw new Error('Leitura não confirmada');
+      return data;
+    } catch {
+      throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta de vendas de telefone indisponível. Não representa uma carteira vazia.' });
+    }
   }),
 
   buscarPorId: protectedProcedure
-    .input(z.object({ id: z.number() }))
+    .input(z.object({ id: z.number().int().positive().max(2147483647) }).strict())
     .query(async ({ ctx, input }) => {
       const supabase = await getSupabaseClientAsync();
-      if (!supabase) return null;
+      if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta da venda de telefone indisponível. Tente novamente sem recriar a venda.' });
       try {
         const { data, error } = await supabase
           .from('vendas_telefone')
@@ -3482,29 +3485,34 @@ const vendasTelefoneRouter = router({
           .eq('id', input.id)
           .eq('user_id', ctx.user.id)
           .maybeSingle();
-        if (error) return null;
-        return data ?? null;
-      } catch (e) { return null; }
+        if (error || data === undefined) throw new Error('Leitura não confirmada');
+        return data;
+      } catch {
+        throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta da venda de telefone indisponível. Tente novamente sem recriar a venda.' });
+      }
     }),
 
   parcelas: protectedProcedure
-    .input(z.object({ vendaId: z.number() }))
+    .input(z.object({ vendaId: z.number().int().positive().max(2147483647) }).strict())
     .query(async ({ ctx, input }) => {
       const supabase = await getSupabaseClientAsync();
-      if (!supabase) return [];
+      if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta de parcelas de telefone indisponível. Nenhuma parcela será presumida ausente.' });
       try {
-        const { data: venda } = await supabase.from('vendas_telefone').select('id')
+        const { data: venda, error: vendaError } = await supabase.from('vendas_telefone').select('id')
           .eq('id', input.vendaId).eq('user_id', ctx.user.id).maybeSingle();
-        if (!venda) return [];
+        if (vendaError || venda === undefined) throw new Error('Venda não conferida');
+        if (venda === null) return [];
         const { data, error } = await supabase
           .from('parcelas_venda_telefone')
           .select('id,user_id,venda_id,numero,valor,vencimento,status,pago_em,valor_pago,createdAt')
           .eq('venda_id', input.vendaId)
           .eq('user_id', ctx.user.id)
           .order('numero', { ascending: true });
-        if (error) return [];
-        return data ?? [];
-      } catch (e) { return []; }
+        if (error || !Array.isArray(data)) throw new Error('Parcelas não conferidas');
+        return data;
+      } catch {
+        throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta de parcelas de telefone indisponível. Nenhuma parcela será presumida ausente.' });
+      }
     }),
 
   ...telefone41Writers,

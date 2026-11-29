@@ -12,7 +12,6 @@ import { Plus, Search, FileText, ChevronRight, Download } from "lucide-react";
 import { toast } from "sonner";
 import { formatarMoeda, formatarData, MODALIDADE_LABELS, STATUS_CONTRATO_LABELS } from "../../../shared/finance";
 import { gerarPdfContrato } from "@/lib/gerarPdfContrato";
-import { EmprestimoSeguroCriar } from "@/components/EmprestimoSeguroCriar";
 
 function BotaoPDF({ contratoId }: { contratoId: number }) {
   const { t } = useTranslation();
@@ -90,14 +89,13 @@ export default function Contratos() {
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("todos");
   const [filtroModalidade, setFiltroModalidade] = useState("todas");
-  const [criarSeguro, setCriarSeguro] = useState(false);
 
-  const { data: contratos, isLoading } = trpc.contratos.list.useQuery({
+  const { data: contratos, isLoading, isError, refetch } = trpc.contratos.list.useQuery({
     status: filtroStatus !== "todos" ? filtroStatus : undefined,
     modalidade: filtroModalidade !== "todas" ? filtroModalidade : undefined,
   });
 
-  const filtrados = contratos?.filter(c =>
+  const filtrados = isError ? undefined : contratos?.filter(c =>
     !busca || c.clienteNome.toLowerCase().includes(busca.toLowerCase())
   );
 
@@ -113,15 +111,14 @@ export default function Contratos() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-3xl text-foreground tracking-wide">CONTRATOS</h1>
-          <p className="text-sm text-muted-foreground mt-1">{filtrados?.length ?? 0} contratos</p>
+          <p className="text-sm text-muted-foreground mt-1">{isLoading ? 'Carregando contratos...' : isError ? 'Consulta de contratos indisponível' : `${filtrados?.length ?? 0} contratos`}</p>
         </div>
-        <Button className="gap-2" onClick={() => setCriarSeguro(v => !v)}>
+        <Button className="gap-2" onClick={() => setLocation('/contratos/novo')}>
           <Plus className="h-4 w-4" />{t('common.newContract')}
         </Button>
       </div>
 
-      {criarSeguro && <EmprestimoSeguroCriar onSuccess={id => setLocation(`/parcelas?contratoId=${id}`)} />}
-      <p className="text-sm text-muted-foreground">Novos empréstimos: ciclo seguro mensal simples. Outras modalidades e renovação seguem explicitamente indisponíveis neste ciclo, não são substituídas silenciosamente. <button className="underline" onClick={() => setLocation('/contratos/novo')}>Consultar formulário anterior (criação financeira legada bloqueada)</button>.</p>
+      <p className="text-sm text-muted-foreground">Use Novo Contrato para selecionar a modalidade disponível para sua empresa. Abra o contrato para receber, editar, cancelar, arquivar ou conferir as opções de renovação. Cada operação confirma seus valores e preserva o histórico financeiro.</p>
       {/* Filtros */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -142,14 +139,19 @@ export default function Contratos() {
           <SelectTrigger className="w-full sm:w-52"><SelectValue placeholder={t('contratos.type')} /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todas">{t('parcelas.allModalities')}</SelectItem>
-            <SelectItem value="emprestimo_padrao">{t('common.loans')}</SelectItem>
-            <SelectItem value="emprestimo_diario">{t('common.daily')}</SelectItem>
-            <SelectItem value="tabela_price">{t('parcelas.priceTable')}</SelectItem>
-            <SelectItem value="venda_produto">{t('common.sales')}</SelectItem>
-            <SelectItem value="desconto_cheque">{t('common.checks')}</SelectItem>
+            {Object.entries(MODALIDADE_LABELS).map(([modalidade, label]) => (
+              <SelectItem key={modalidade} value={modalidade}>{label}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
+
+      {isError && (
+        <div role="alert" className="rounded-lg border border-destructive/30 p-4 space-y-3">
+          <p>Não foi possível carregar os contratos. Nenhuma lista vazia será presumida.</p>
+          <Button variant="outline" onClick={() => refetch()}>Tentar novamente</Button>
+        </div>
+      )}
 
       {isLoading && (
         <div className="space-y-3">
@@ -161,7 +163,7 @@ export default function Contratos() {
         </div>
       )}
 
-      {!isLoading && filtrados?.length === 0 && (
+      {!isLoading && !isError && filtrados?.length === 0 && (
         <div className="text-center py-16">
           <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <p className="text-muted-foreground">{t('contratos.noContracts')}</p>
@@ -173,7 +175,7 @@ export default function Contratos() {
           <Card
             key={contrato.id}
             className="border-border hover:border-primary/30 transition-all cursor-pointer"
-            onClick={() => setLocation(`/parcelas?contratoId=${contrato.id}`)}
+            onClick={() => setLocation(`/emprestimos/${contrato.id}`)}
           >
             <CardContent className="p-4">
               <div className="flex items-center justify-between">

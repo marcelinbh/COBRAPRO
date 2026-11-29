@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import * as model from './telefone41ReadModel';
+import { formatarData } from '../../shared/finance';
 const target = fileURLToPath(new URL('../../', import.meta.url));
 const deps = createRequire(import.meta.url);
 const routerSource = readFileSync(path.join(target, 'server/routers.ts'), 'utf8');
@@ -180,6 +181,7 @@ function renderList(kpisState, sales = [sale({ marca: 'Fixture', modelo: 'Telefo
       caixa: { contasParaOperacao37: { useQuery: () => ({ data: { contas: [] } }) } },
     } },
     '../../../shared/telefone41': { decimalTelefone41: () => { throw Error('Escrita fora de escopo'); } },
+    '../../../shared/finance': { formatarData },
     '../lib/telefone41Journal': { criarEscopo41: id => ({ owner: id, ativo: true }) },
     jspdf: { default: function () { throw Error('PDF fora de escopo'); } },
     sonner: { toast: {} },

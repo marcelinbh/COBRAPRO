@@ -49,7 +49,8 @@ describe("intenção UI durável", () => {
     const contratos=readFileSync(new URL("../pages/Contratos.tsx",import.meta.url),"utf8");
     const parcelas=readFileSync(new URL("../pages/Parcelas.tsx",import.meta.url),"utf8");
     const seletor=readFileSync(new URL("RecebimentoValidado.tsx",import.meta.url),"utf8");
-    expect(contratos).toContain("<EmprestimoSeguroCriar"); expect(parcelas).toContain("<RecebimentoValidado");expect(parcelas).not.toContain("<PagamentoDialog");
+    const novoContrato=readFileSync(new URL("../pages/NovoContrato.tsx",import.meta.url),"utf8");
+    expect(contratos).toContain("setLocation('/contratos/novo')"); expect(novoContrato).toContain("<EmprestimoSeguroCriar"); expect(novoContrato).toContain("<EmprestimoMultimodalCriar"); expect(parcelas).toContain("<RecebimentoValidado");expect(parcelas).not.toContain("<PagamentoDialog");
     expect(seletor).toContain("recebimentosLegados.origem.useQuery");expect(seletor).toContain("value.trilho === \"prospectivo\"");expect(seletor).toContain("<EmprestimoSeguroReceber");expect(seletor).toContain("<ParcelaLegadaReceber");
   });
 });

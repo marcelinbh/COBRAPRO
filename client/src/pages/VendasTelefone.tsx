@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import jsPDF from "jspdf";
 import { trpc } from "@/lib/trpc";
+import { formatarData } from "../../../shared/finance";
 import { decimalTelefone41, type IntencaoTelefone41 } from "../../../shared/telefone41";
 import { prepararJournal41, limparJournal41, listarJournal41, criarEscopo41, escopoAtual41, type Journal41 } from '../lib/telefone41Journal';
 import { Button } from "@/components/ui/button";
@@ -163,7 +164,7 @@ function gerarPDFContrato(venda: any, parcelas: any[]) {
         doc.setFillColor(249, 250, 251);
         doc.rect(margin, y - 3, W - margin * 2, 6, "F");
       }
-      const venc = new Date(p.vencimento).toLocaleDateString(i18n.language === "es" ? "es-ES" : "pt-BR");
+      const venc = formatarData(p.vencimento);
       const statusLabel = p.status === "paga" ? "PAGA" : p.status === "atrasada" ? "ATRASADA" : "PENDENTE";
       const statusColor: [number,number,number] = p.status === "paga" ? [5,150,105] : p.status === "atrasada" ? [220,38,38] : [107,114,128];
       line(`${p.numero}`, margin + 3, y + 1, 8, false, [30,30,30]);
@@ -352,6 +353,7 @@ export default function VendasTelefone() {
   const utils41 = trpc.useUtils();
   const [chavePendente41, setChavePendente41] = useState<string | null>(null);
   const envioAtivo41 = useRef<object | null>(null);
+  const pdfAtivo41 = useRef<object | null>(null);
   const escopo41 = useRef(criarEscopo41(usuarioTelefone41?.id ?? null));
   if (escopo41.current.owner !== (usuarioTelefone41?.id ?? null)) {
     escopo41.current.ativo = false;
@@ -425,14 +427,35 @@ export default function VendasTelefone() {
   const [filtroStatus, setFiltroStatus] = useState("todos");
 
   // ── Queries & Mutations ──
-  const { data: vendas = [], refetch } = trpc.vendasTelefone.listar.useQuery();
+  const { data: vendasRaw, isLoading: vendasCarregando, isError: vendasFalhou, refetch } = trpc.vendasTelefone.listar.useQuery();
+  const vendas = vendasFalhou ? [] : vendasRaw ?? [];
   const { data: kpis, isLoading: kpisCarregando, isError: kpisFalhou } = trpc.vendasTelefone.kpis.useQuery();
   const { data: contasMetadata41 } = trpc.caixa.contasParaOperacao37.useQuery();
   const contasCaixa = contasMetadata41?.contas ?? [];
-  const { data: parcelasVenda = [] } = trpc.vendasTelefone.parcelas.useQuery(
+  const { data: parcelasVendaRaw, isLoading: parcelasCarregando, isError: parcelasFalhou, refetch: refetchParcelas } = trpc.vendasTelefone.parcelas.useQuery(
     { vendaId: vendaSelecionada?.id ?? 0 },
     { enabled: !!vendaSelecionada?.id }
   );
+  const parcelasVenda = parcelasFalhou ? [] : parcelasVendaRaw ?? [];
+
+  async function baixarPDFTelefone(venda: { id: number }) {
+    const scope = escopo41.current;
+    if (!escopoAtual41(scope, escopo41.current) || pdfAtivo41.current) return;
+    const ticket = {}; pdfAtivo41.current = ticket;
+    try {
+      const atual = await utils41.vendasTelefone.buscarPorId.fetch({ id: venda.id });
+      if (!escopoAtual41(scope, escopo41.current)) return;
+      if (!atual) throw new Error('Venda não encontrada na sua empresa.');
+      const parcelas = await utils41.vendasTelefone.parcelas.fetch({ vendaId: venda.id });
+      if (!escopoAtual41(scope, escopo41.current)) return;
+      gerarPDFContrato(atual, parcelas);
+      toast.success(t('toast_success.pdf_do_contrato_gerado'));
+    } catch {
+      if (escopoAtual41(scope, escopo41.current)) toast.error('Não foi possível conferir a venda e as parcelas para gerar o PDF. Tente novamente.');
+    } finally {
+      if (pdfAtivo41.current === ticket) pdfAtivo41.current = null;
+    }
+  }
 
   // Efeitos de conclusão ficam no fluxo aguardado, sempre vinculados ao owner/mount.
   const criarMutation = trpc.vendasTelefone.criar.useMutation();
@@ -616,7 +639,7 @@ export default function VendasTelefone() {
           </div>
 
           {/* Barra de filtros */}
-          {(vendas as any[]).length > 0 && (
+          {!vendasFalhou && !vendasCarregando && (vendas as any[]).length > 0 && (
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">
@@ -660,7 +683,14 @@ export default function VendasTelefone() {
           )}
 
           {/* Lista de vendas */}
-          {vendas.length === 0 ? (
+          {vendasFalhou ? (
+            <div role="alert" className="bg-white rounded-xl border border-amber-200 p-5 space-y-3">
+              <p>Não foi possível carregar as vendas de telefone. Nenhuma carteira vazia será presumida; não recrie uma venda existente.</p>
+              <Button variant="outline" onClick={() => refetch()}>Tentar novamente</Button>
+            </div>
+          ) : vendasCarregando || vendasRaw === undefined ? (
+            <p role="status">Carregando vendas de telefone...</p>
+          ) : vendas.length === 0 ? (
             <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-16 text-center">
               <Smartphone className="w-12 h-12 text-gray-300 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-gray-600 mb-2">{t('vendaTelefone.noSales')}</h3>
@@ -735,12 +765,7 @@ export default function VendasTelefone() {
                     <Button
                       size="sm" variant="outline"
                       className="text-xs gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 border-emerald-200"
-                      onClick={() => {
-                        // Buscar parcelas via query para o PDF
-                        const parcelasDoCard = parcelasVenda.length > 0 && vendaSelecionada?.id === v.id ? parcelasVenda : [];
-                        gerarPDFContrato(v, parcelasDoCard);
-                        toast.success(t('toast_success.pdf_gerado_com_sucesso'));
-                      }}
+                      onClick={() => void baixarPDFTelefone(v)}
                     >
                       <FileText className="w-3 h-3" /> PDF
                     </Button>
@@ -777,10 +802,8 @@ export default function VendasTelefone() {
                 size="sm"
                 variant="outline"
                 className="gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 border-emerald-200"
-                onClick={() => {
-                  gerarPDFContrato(vendaSelecionada, parcelasVenda);
-                  toast.success(t('toast_success.pdf_do_contrato_gerado'));
-                }}
+                disabled={!vendaSelecionada?.id}
+                onClick={() => void baixarPDFTelefone(vendaSelecionada)}
               >
                 <FileText className="w-3.5 h-3.5" /> Baixar Contrato PDF
               </Button>
@@ -795,11 +818,14 @@ export default function VendasTelefone() {
             {avisoPendente41}
             <p className="text-xs text-amber-700 mb-2">Em caso de erro ou timeout, clique novamente para recuperar a mesma intenção. Não crie uma nova venda. Valores finais são calculados no PostgreSQL; a última parcela ajusta centavos.</p>
             <div className="space-y-2">
+              {parcelasFalhou ? <div role="alert" className="space-y-2"><p>Não foi possível carregar as parcelas. Nenhuma parcela será presumida ausente.</p><Button variant="outline" onClick={() => refetchParcelas()}>Tentar novamente as parcelas</Button></div>
+                : parcelasCarregando || parcelasVendaRaw === undefined ? <p role="status">Carregando parcelas...</p>
+                : parcelasVenda.length === 0 ? <p>Nenhuma parcela encontrada para esta venda.</p> : null}
               {parcelasVenda.map((p: any) => (
                 <div key={p.id} className={`flex items-center justify-between p-3 rounded-lg border ${p.status === 'paga' ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-gray-200'}`}>
                   <div>
                     <p className="font-medium text-sm">Parcela {p.numero}/{vendaSelecionada?.num_parcelas}</p>
-                    <p className="text-xs text-gray-500">{new Date(p.vencimento).toLocaleDateString(i18n.language === "es" ? "es-ES" : "pt-BR")}</p>
+                    <p className="text-xs text-gray-500">{formatarData(p.vencimento)}</p>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-sm">{fmt(parseFloat(p.valor))}</span>
