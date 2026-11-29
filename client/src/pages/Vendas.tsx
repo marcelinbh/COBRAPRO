@@ -6,12 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { ShoppingBag, Plus, Package, TrendingUp, AlertCircle } from 'lucide-react';
 import { formatarMoeda } from '../../../shared/finance';
 import { catalogoPertenceAoOwner, validarProdutoForm, type ProdutoForm, type ProdutoInput } from '../lib/vendasProdutoForm';
+import VendasFinanceiro73 from '@/components/VendasFinanceiro73';
 
 const EMPTY_FORM: ProdutoForm = Object.freeze({ nome: '', descricao: '', preco: '', estoque: '0' });
 type PedidoProduto = { form: ProdutoForm; input: ProdutoInput; status: 'pending' | 'uncertain' };
@@ -159,10 +160,10 @@ export default function Vendas() {
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-purple-500/10"><ShoppingBag className="h-6 w-6 text-purple-400" /></div>
-          <div>
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="shrink-0 p-2 rounded-lg bg-purple-500/10"><ShoppingBag className="h-6 w-6 text-purple-400" /></div>
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-foreground">{t('sales.productSales')}</h1>
             <p className="text-sm text-muted-foreground">Catálogo de produtos e estoque cadastrado</p>
           </div>
@@ -174,7 +175,10 @@ export default function Vendas() {
             </Button>
           </DialogTrigger>
           <DialogContent className="bg-card border-border max-w-md">
-            <DialogHeader><DialogTitle>Cadastrar Produto</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Cadastrar Produto</DialogTitle>
+              <DialogDescription>Cadastro de produto do catálogo. Não cria venda nem movimenta caixa ou estoque financeiro.</DialogDescription>
+            </DialogHeader>
             {pedido?.status === 'uncertain' && <p role="alert" className="text-sm">{INCERTO}</p>}
             {!pedido && historico.length > 0 && <p role="alert" className="text-sm">Há cadastro anterior com resultado incerto. Repetir o mesmo produto pode duplicar. Este formulário é uma nova ação e não reenvia o pedido anterior.</p>}
             <div className="space-y-4 py-2">
@@ -210,11 +214,12 @@ export default function Vendas() {
           <AlertCircle className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-medium text-blue-300">Como funciona</p>
-            <p className="text-sm text-muted-foreground mt-1">Cadastre produtos com preço e estoque inicial. O fluxo financeiro de venda a prazo ainda está em implementação; este catálogo não cria empréstimo, contrato ou movimentação financeira.</p>
+            <p className="text-sm text-muted-foreground mt-1">Cadastro de produto não cria venda, empréstimo ou caixa. Estoque cadastrado não abre estoque financeiro: use a abertura explícita abaixo, somente com capacidade confirmada.</p>
           </div>
         </CardContent>
       </Card>
-      {currentUi.financeiro && <p role="alert" className="rounded-lg border p-4">Venda a prazo: fluxo financeiro ainda em implementação. Nenhuma venda ou empréstimo foi criado. Aguarde um fluxo próprio de Vendas; não use Novo empréstimo como substituto.</p>}
+      <VendasFinanceiro73 owner={owner} />
+      {currentUi.financeiro && <p role="alert" className="rounded-lg border p-4">Use o financeiro próprio acima para cotar e confirmar uma intenção explícita. Consultar este produto não emite venda nem abre estoque automaticamente.</p>}
       {pedido?.status === 'uncertain' && <div role="alert" className="rounded-lg border p-4 space-y-3">
         <p>{INCERTO}</p>
         <Button disabled={!isCurrent() || owner === null || catalogo.isFetching} onClick={conferirCatalogo}>Conferir catálogo (somente leitura)</Button>
