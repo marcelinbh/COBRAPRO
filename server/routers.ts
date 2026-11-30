@@ -2974,13 +2974,15 @@ const cobradoresRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
     const db = await getDb();
     if (db) {
-      try { return db.select().from(koletores).where(eq(koletores.userId, ctx.user.id)).orderBy(desc(koletores.createdAt)); }
+      try { return await db.select().from(koletores).where(eq(koletores.userId, ctx.user.id)).orderBy(desc(koletores.createdAt)); }
       catch (err) { console.warn('[koletores.list] Drizzle failed, trying REST:', (err as Error).message); resetDb(); }
     }
     const supabase = await getSupabaseClientAsync();
-    if (!supabase) return [];
-    const { data } = await supabase.from('koletores').select('*').order('createdAt', { ascending: false }).eq('user_id', ctx.user.id);
-    return data ?? [];
+    if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar os cobradores.' });
+    const { data, error } = await supabase.from('koletores').select('*').order('createdAt', { ascending: false }).eq('user_id', ctx.user.id);
+    if (error) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar os cobradores.' });
+    if (!Array.isArray(data)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar os cobradores.' });
+    return data;
   }),
   me: protectedProcedure.query(async ({ ctx }) => {
     if (!ctx.user) return null;
@@ -3076,23 +3078,31 @@ const cobradoresRouter = router({
     .input(z.object({ mes: z.number().optional(), ano: z.number().optional() }))
     .query(async ({ ctx, input }) => {
       const supabase = await getSupabaseClientAsync();
-      if (!supabase) return [];
+      if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
       const ano = input.ano ?? new Date().getFullYear();
       const mes = input.mes ?? new Date().getMonth() + 1;
       const inicioMes = new Date(ano, mes - 1, 1).toISOString();
       const fimMes = new Date(ano, mes, 0, 23, 59, 59).toISOString();
 
-      const { data: todosKoletores } = await supabase.from('koletores').select('*').eq('ativo', true).eq('user_id', ctx.user.id);
+      const { data: todosKoletores, error: todosKoletoresError } = await supabase.from('koletores').select('*').eq('ativo', true).eq('user_id', ctx.user.id);
+      if (todosKoletoresError) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
+      if (!Array.isArray(todosKoletores)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
 
       const resultado = await Promise.all((todosKoletores ?? []).map(async (k: any) => {
-        const { data: contratosKoletor } = await supabase.from('contratos').select('valor_principal')
+        const { data: contratosKoletor, error: contratosKoletorError } = await supabase.from('contratos').select('valor_principal')
           .eq('koletor_id', k.id).eq('user_id', ctx.user.id).gte('createdAt', inicioMes).lte('createdAt', fimMes);
+        if (contratosKoletorError) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
+        if (!Array.isArray(contratosKoletor)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
 
-        const { data: recebidoKoletor } = await supabase.from('parcelas').select('valor_pago')
+        const { data: recebidoKoletor, error: recebidoKoletorError } = await supabase.from('parcelas').select('valor_pago')
           .eq('koletor_id', k.id).eq('user_id', ctx.user.id).eq('status', 'paga').gte('data_pagamento', inicioMes).lte('data_pagamento', fimMes);
+        if (recebidoKoletorError) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
+        if (!Array.isArray(recebidoKoletor)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
 
-        const { data: inadimplentesKoletor } = await supabase.from('parcelas').select('valor_original')
+        const { data: inadimplentesKoletor, error: inadimplentesKoletorError } = await supabase.from('parcelas').select('valor_original')
           .eq('koletor_id', k.id).eq('user_id', ctx.user.id).eq('status', 'atrasada');
+        if (inadimplentesKoletorError) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
+        if (!Array.isArray(inadimplentesKoletor)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar a performance dos cobradores.' });
 
         const totalEmprestado = (contratosKoletor ?? []).reduce((s: number, r: any) => s + parseFloat(r.valor_principal ?? '0'), 0);
         const totalRecebido = (recebidoKoletor ?? []).reduce((s: number, r: any) => s + parseFloat(r.valor_pago ?? '0'), 0);

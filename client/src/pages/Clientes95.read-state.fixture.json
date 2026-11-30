@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "page": "client/src/pages/Clientes.tsx",
+  "original": {
+    "headInformed": "4dd4218ab08efcdab30bd1cf9aa78e44b5b3d1fd",
+    "sha256": "b606d7359cf12082e233d963c073d45a88248a1f0c6b9934ae2c919ae65f96aa",
+    "bytes": 51102
+  },
+  "candidate": {
+    "sha256": "a537509a881ca440872b22b77eec39940786e83caa15b0ba04694281e8a8de36",
+    "bytes": 51276
+  },
+  "regions": [
+    {
+      "id": "query-list",
+      "original": "  const { data: clientesData, isLoading, isError, isFetching, refetch } = trpc.clientes.list.useQuery();\n",
+      "candidate": "  const { data: clientesData, isPending, isError, isFetching, refetch } = trpc.clientes.list.useQuery();\n  const carregandoClientes = isPending || isFetching;\n"
+    },
+    {
+      "id": "export-read-state",
+      "original": "          <Button variant=\"outline\" className=\"gap-2\" onClick={exportarCSV} disabled={isError || isLoading}>\n",
+      "candidate": "          <Button variant=\"outline\" className=\"gap-2\" onClick={exportarCSV} disabled={isError || carregandoClientes}>\n"
+    },
+    {
+      "id": "count-read-state",
+      "original": "          {isError ? \"Consulta indisponível\" : isLoading ? t('common.loading') : `${filteredClientes.length} clientes`}\n",
+      "candidate": "          {carregandoClientes ? t('common.loading') : isError ? \"Consulta indisponível\" : `${filteredClientes.length} clientes`}\n"
+    },
+    {
+      "id": "table-read-prefix",
+      "original": "              {isLoading && (\n                <tr>\n                  <td colSpan={7} className=\"px-6 py-4 text-center text-muted-foreground\">{t('clients.loadingClients')}</td>\n                </tr>\n              )}\n              {isError && (\n                <tr>\n                  <td colSpan={7} className=\"px-6 py-8 text-center\" role=\"alert\">\n                    <AlertCircle className=\"h-10 w-10 text-destructive mx-auto mb-3\" />\n                    <p className=\"text-muted-foreground\">Não foi possível carregar os clientes. Tente novamente.</p>\n                    <Button variant=\"outline\" className=\"mt-4\" onClick={() => void refetch()} disabled={isFetching}>\n                      {isFetching ? \"Tentando novamente...\" : \"Tentar novamente\"}\n                    </Button>\n                  </td>\n                </tr>\n              )}\n              {!isLoading && !isError && filteredClientes.length === 0 && (\n                <tr>\n                  <td colSpan={7} className=\"px-6 py-8 text-center\">\n                    <User className=\"h-12 w-12 text-muted-foreground mx-auto mb-2\" />\n                    <p className=\"text-muted-foreground\">{t('clients.noClientsFound')}</p>\n                    <Button className=\"mt-4 gap-2 bg-green-600 hover:bg-green-700\" onClick={() => { setClienteEditar(null); setShowNovoModal(true); }}>\n                      <Plus className=\"h-4 w-4\" /> {t('clients.registerFirstClient')}\n                    </Button>\n                  </td>\n                </tr>\n              )}\n              {!isError && filteredClientes.map((cliente: any) => (\n",
+      "candidate": "              {carregandoClientes && (\n                <tr>\n                  <td colSpan={7} className=\"px-6 py-4 text-center text-muted-foreground\" role=\"status\">{t('clients.loadingClients')}</td>\n                </tr>\n              )}\n              {isError && !carregandoClientes && (\n                <tr>\n                  <td colSpan={7} className=\"px-6 py-8 text-center\" role=\"alert\">\n                    <AlertCircle className=\"h-10 w-10 text-destructive mx-auto mb-3\" />\n                    <p className=\"text-muted-foreground\">Não foi possível carregar os clientes. Tente novamente.</p>\n                    <Button variant=\"outline\" className=\"mt-4\" onClick={() => void refetch({ cancelRefetch: false })} disabled={isFetching}>\n                      {isFetching ? \"Tentando novamente...\" : \"Tentar novamente\"}\n                    </Button>\n                  </td>\n                </tr>\n              )}\n              {!carregandoClientes && !isError && filteredClientes.length === 0 && (\n                <tr>\n                  <td colSpan={7} className=\"px-6 py-8 text-center\">\n                    <User className=\"h-12 w-12 text-muted-foreground mx-auto mb-2\" />\n                    <p className=\"text-muted-foreground\">{t('clients.noClientsFound')}</p>\n                    <Button className=\"mt-4 gap-2 bg-green-600 hover:bg-green-700\" onClick={() => { setClienteEditar(null); setShowNovoModal(true); }}>\n                      <Plus className=\"h-4 w-4\" /> {t('clients.registerFirstClient')}\n                    </Button>\n                  </td>\n                </tr>\n              )}\n              {!carregandoClientes && !isError && filteredClientes.map((cliente: any) => (\n"
+    }
+  ]
+}

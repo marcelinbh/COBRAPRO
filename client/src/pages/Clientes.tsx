@@ -687,7 +687,8 @@ export default function Clientes() {
   const [showNovoModal, setShowNovoModal] = useState(false);
   const [clienteEditar, setClienteEditar] = useState<any>(null);
 
-  const { data: clientesData, isLoading, isError, isFetching, refetch } = trpc.clientes.list.useQuery();
+  const { data: clientesData, isPending, isError, isFetching, refetch } = trpc.clientes.list.useQuery();
+  const carregandoClientes = isPending || isFetching;
   const clientes = Array.isArray(clientesData) ? clientesData : (clientesData as any)?.clientes ?? [];
   const utils = trpc.useUtils();
 
@@ -759,7 +760,7 @@ export default function Clientes() {
           <p className="text-sm text-muted-foreground mt-1">{t('clientes.subtitle')}</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" className="gap-2" onClick={exportarCSV} disabled={isError || isLoading}>
+          <Button variant="outline" className="gap-2" onClick={exportarCSV} disabled={isError || carregandoClientes}>
             <Download className="h-4 w-4" />
             {t('clients.exportCSV')}
           </Button>
@@ -807,7 +808,7 @@ export default function Clientes() {
           </SelectContent>
         </Select>
         <div className="flex items-center text-xs text-muted-foreground whitespace-nowrap">
-          {isError ? "Consulta indisponível" : isLoading ? t('common.loading') : `${filteredClientes.length} clientes`}
+          {carregandoClientes ? t('common.loading') : isError ? "Consulta indisponível" : `${filteredClientes.length} clientes`}
         </div>
       </div>
 
@@ -827,23 +828,23 @@ export default function Clientes() {
               </tr>
             </thead>
             <tbody>
-              {isLoading && (
+              {carregandoClientes && (
                 <tr>
-                  <td colSpan={7} className="px-6 py-4 text-center text-muted-foreground">{t('clients.loadingClients')}</td>
+                  <td colSpan={7} className="px-6 py-4 text-center text-muted-foreground" role="status">{t('clients.loadingClients')}</td>
                 </tr>
               )}
-              {isError && (
+              {isError && !carregandoClientes && (
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center" role="alert">
                     <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
                     <p className="text-muted-foreground">Não foi possível carregar os clientes. Tente novamente.</p>
-                    <Button variant="outline" className="mt-4" onClick={() => void refetch()} disabled={isFetching}>
+                    <Button variant="outline" className="mt-4" onClick={() => void refetch({ cancelRefetch: false })} disabled={isFetching}>
                       {isFetching ? "Tentando novamente..." : "Tentar novamente"}
                     </Button>
                   </td>
                 </tr>
               )}
-              {!isLoading && !isError && filteredClientes.length === 0 && (
+              {!carregandoClientes && !isError && filteredClientes.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center">
                     <User className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
@@ -854,7 +855,7 @@ export default function Clientes() {
                   </td>
                 </tr>
               )}
-              {!isError && filteredClientes.map((cliente: any) => (
+              {!carregandoClientes && !isError && filteredClientes.map((cliente: any) => (
                 <tr
                   key={cliente.id}
                   className="border-b border-border hover:bg-muted/30 transition-colors cursor-pointer"
