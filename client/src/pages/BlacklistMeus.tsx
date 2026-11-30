@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { getQueryKey } from "@trpc/react-query";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
@@ -43,12 +45,85 @@ function formatCurrency(v: string | null) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(parseFloat(v));
 }
 
+// Estado exclusivo desta remoção, fora do mount da rota e somente neste JS.
+// Não é journal financeiro, storage, autenticação ou deduplicação no backend.
+type ContextoFoto89 = {
+  sessao: string | null;
+  pares: Map<string, "pendente" | "incerta">;
+  conferindo: boolean;
+  exigeLeitura: boolean;
+};
+type RegistroFoto89 = {
+  atual: ContextoFoto89;
+  avisar: () => void;
+  subscribe: (listener: () => void) => () => void;
+  snapshot: () => number;
+};
+const registrosFoto89 = new WeakMap<QueryClient, RegistroFoto89>();
+
+function sessaoFoto89(client: QueryClient) {
+  const estado = client.getQueryState<{ id: number; lastSignedIn?: Date | null }>(
+    getQueryKey(trpc.auth.me, undefined, "query"),
+  );
+  if (estado?.status !== "success" || !estado.data || !Number.isSafeInteger(estado.data.id) || estado.data.id <= 0) return null;
+  // Identidade pública observável, nunca cookie/token. Null/erro/clear também muda o contexto.
+  return JSON.stringify([estado.data.id, estado.data.lastSignedIn ?? null]);
+}
+
+function registroFoto89(client: QueryClient): RegistroFoto89 {
+  const existente = registrosFoto89.get(client);
+  if (existente) return existente;
+  let revisao = 0;
+  const ouvintes = new Set<() => void>();
+  const paresPorSessao = new Map<string, ContextoFoto89["pares"]>();
+  const novo = (sessao: string | null, exigeLeitura: boolean): ContextoFoto89 => {
+    const pares = sessao === null ? new Map<string, "pendente" | "incerta">()
+      : paresPorSessao.get(sessao) ?? new Map<string, "pendente" | "incerta">();
+    if (sessao !== null) paresPorSessao.set(sessao, pares);
+    return { sessao, pares, conferindo: false, exigeLeitura };
+  };
+  const registro: RegistroFoto89 = {
+    atual: novo(sessaoFoto89(client), false),
+    avisar: () => { revisao++; ouvintes.forEach(listener => listener()); },
+    subscribe: listener => { ouvintes.add(listener); return () => { ouvintes.delete(listener); }; },
+    snapshot: () => revisao,
+  };
+  registrosFoto89.set(client, registro);
+  // Observa apenas o contexto deste registry inclusive com a rota desmontada.
+  // Uma nova época não reaproveita confirmação, seleção ou leitura da anterior.
+  client.getQueryCache().subscribe(() => {
+    const sessao = sessaoFoto89(client);
+    if (sessao === registro.atual.sessao) return;
+    registro.atual = novo(sessao, true);
+    registro.avisar();
+  });
+  return registro;
+}
+
 export default function BlacklistMeus() {
   const [deletarId, setDeletarId] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState("todos");
+  const [fotoSelecionada, setFotoSelecionada] = useState<{ blacklistId: number; fotoId: number; contexto: ContextoFoto89 } | null>(null);
+  const client = useQueryClient();
+  const auth = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnMount: false, refetchOnWindowFocus: false });
+  const registroFotos = registroFoto89(client);
+  useSyncExternalStore(registroFotos.subscribe, registroFotos.snapshot, registroFotos.snapshot);
+  const contexto = registroFotos.atual;
+  const montada = useRef(false);
+  useEffect(() => {
+    montada.current = true;
+    return () => { montada.current = false; };
+  }, []);
+  const fotoPendente = contexto.conferindo || [...contexto.pares.values()].includes("pendente");
+  const fotoIncerta = contexto.exigeLeitura || [...contexto.pares.values()].includes("incerta");
+  const contextoAtual = () => montada.current && auth.isSuccess && !auth.isLoading && !auth.isError
+    && registroFotos.atual === contexto
+    && contexto.sessao !== null && sessaoFoto89(client) === contexto.sessao;
+  const fotosBloqueadas = () => contexto.conferindo || contexto.exigeLeitura || contexto.pares.size > 0;
 
   const utils = trpc.useUtils();
-  const { data: registros, isLoading } = trpc.blacklist.listarMeus.useQuery();
+  const listagem = trpc.blacklist.listarMeus.useQuery(undefined, { retry: false });
+  const { data: registros, isLoading } = listagem;
   const deletar = trpc.blacklist.deletar.useMutation({
     onSuccess: () => {
       toast.success("Registro removido da blacklist");
@@ -69,6 +144,70 @@ export default function BlacklistMeus() {
     },
     onError: (err) => toast.error("Erro", { description: err.message }),
   });
+
+  // listarMeus fornece somente registros próprios; o backend revalida sessão,
+  // entitlement e vínculo pai/foto a cada envio. Consulta compartilhada não é writer.
+  const removerFoto = trpc.blacklist.removerFoto.useMutation({ retry: false });
+  const podeRemoverFoto = auth.isSuccess && !auth.isLoading && !auth.isError && contexto.sessao !== null
+    && listagem.isSuccess && !listagem.isError && !listagem.isFetching
+    && !fotoPendente && !fotoIncerta;
+
+  async function confirmarRemocaoFoto() {
+    if (!contextoAtual() || fotosBloqueadas() || !podeRemoverFoto || !fotoSelecionada
+      || fotoSelecionada.contexto !== contexto) return;
+    const alvo = { blacklistId: fotoSelecionada.blacklistId, fotoId: fotoSelecionada.fotoId };
+    if (!registros?.some((r) => r.id === alvo.blacklistId && r.fotos.some((foto) => foto.id === alvo.fotoId))) return;
+    const par = `${alvo.blacklistId}:${alvo.fotoId}`;
+    // Lock síncrono compartilhado por mounts, antes do primeiro await.
+    contexto.pares.set(par, "pendente");
+    registroFotos.avisar();
+    setFotoSelecionada(null);
+    let confirmado = false;
+    try {
+      const resultado = await removerFoto.mutateAsync(alvo);
+      if (resultado?.sucesso !== true) throw new Error("Remoção não confirmada");
+      // Recibo de outra época/instância não confirma nem libera a tela atual.
+      if (!contextoAtual()) return;
+      confirmado = true;
+      toast.success("Foto removida. O registro foi preservado.");
+      // Somente leitura própria; nunca encadear deletar nem remover outras fotos.
+      void utils.blacklist.listarMeus.invalidate().catch(() => undefined);
+    } catch {
+      if (contextoAtual()) toast.error("Remoção da foto não confirmada", {
+        description: "Não reenvie sem conferir as fotos. Se a dúvida persistir, contate o responsável.",
+      });
+    } finally {
+      if (confirmado) contexto.pares.delete(par);
+      else contexto.pares.set(par, "incerta");
+      if (registroFotos.atual.pares === contexto.pares) registroFotos.avisar();
+    }
+  }
+
+  async function conferirFotos() {
+    if (!contextoAtual() || contexto.conferindo || [...contexto.pares.values()].includes("pendente") || listagem.isFetching) return;
+    contexto.conferindo = true;
+    // Snapshot só de incertezas já concluídas; RO concorrente a writer não libera nada.
+    const incertas = new Map(contexto.pares);
+    registroFotos.avisar();
+    setFotoSelecionada(null);
+    try {
+      const resultado = await listagem.refetch({ cancelRefetch: true });
+      if (!contextoAtual()) return;
+      if (!resultado.isSuccess || resultado.isError || resultado.isFetching || !Array.isArray(resultado.data)) {
+        throw new Error("Leitura não confirmada");
+      }
+      incertas.forEach((fase, par) => {
+        if (fase === "incerta" && contexto.pares.get(par) === fase) contexto.pares.delete(par);
+      });
+      contexto.exigeLeitura = false;
+      toast.info("Lista de fotos atualizada. Confira o registro antes de uma nova ação.");
+    } catch {
+      if (contextoAtual()) toast.error("Não foi possível conferir as fotos. Nenhuma remoção foi reenviada.");
+    } finally {
+      contexto.conferindo = false;
+      if (registroFotos.atual === contexto) registroFotos.avisar();
+    }
+  }
 
   const filtrados = registros?.filter((r) =>
     statusFilter === "todos" ? true : r.status === statusFilter
@@ -119,6 +258,19 @@ export default function BlacklistMeus() {
         </Select>
         <span className="text-sm text-muted-foreground">{filtrados.length} resultado(s)</span>
       </div>
+
+      <p className="text-sm text-muted-foreground">
+        Excluir o registro não remove suas fotos automaticamente. Remova cada foto explicitamente antes de excluir o registro.
+      </p>
+      {(fotoIncerta || listagem.isError) && (
+        <div role="alert" className="rounded-lg border border-yellow-500/30 p-4 space-y-2">
+          <p>Fotos não confirmadas. Confira a lista antes de uma nova remoção; nenhuma tentativa será repetida automaticamente.</p>
+          <Button variant="outline" disabled={fotoPendente || listagem.isFetching || contexto.sessao === null} onClick={conferirFotos}>
+            Conferir fotos
+          </Button>
+        </div>
+      )}
+      {fotoPendente && <p role="status">Aguardando confirmação das fotos...</p>}
 
       {/* Lista */}
       {isLoading ? (
@@ -248,20 +400,28 @@ export default function BlacklistMeus() {
                 {/* Fotos em miniatura */}
                 {r.fotos && r.fotos.length > 0 && (
                   <div className="flex gap-2 mt-3 flex-wrap">
-                    {r.fotos.slice(0, 4).map((foto) => (
-                      <a key={foto.id} href={foto.url} target="_blank" rel="noopener noreferrer">
-                        <img
-                          src={foto.url}
-                          alt="Foto"
-                          className="w-12 h-12 object-cover rounded-lg border border-border hover:opacity-80 transition-opacity"
-                        />
-                      </a>
-                    ))}
-                    {r.fotos.length > 4 && (
-                      <div className="w-12 h-12 rounded-lg border border-border bg-muted flex items-center justify-center text-xs text-muted-foreground">
-                        +{r.fotos.length - 4}
+                    {r.fotos.map((foto, index) => (
+                      <div key={foto.id} className="flex flex-col items-start gap-1">
+                        <a href={foto.url} target="_blank" rel="noopener noreferrer">
+                          <img
+                            src={foto.url}
+                            alt={`Foto ${index + 1}`}
+                            className="w-12 h-12 object-cover rounded-lg border border-border hover:opacity-80 transition-opacity"
+                          />
+                        </a>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Remover foto ${index + 1} de ${r.nome}`}
+                          disabled={!podeRemoverFoto}
+                          onClick={() => {
+                            if (podeRemoverFoto && contextoAtual() && !fotosBloqueadas()) setFotoSelecionada({ blacklistId: r.id, fotoId: foto.id, contexto });
+                          }}
+                        >
+                          Remover foto
+                        </Button>
                       </div>
-                    )}
+                    ))}
                   </div>
                 )}
               </div>
@@ -269,6 +429,24 @@ export default function BlacklistMeus() {
           })}
         </div>
       )}
+
+      <AlertDialog open={fotoSelecionada !== null && fotoSelecionada.contexto === contexto} onOpenChange={(open) => !open && setFotoSelecionada(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover esta foto?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Apenas a foto selecionada do seu registro será removida. O registro e as outras fotos serão preservados.
+              A exclusão do registro exige outra confirmação, depois de remover todas as fotos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction disabled={!podeRemoverFoto} onClick={confirmarRemocaoFoto}>
+              Confirmar remoção da foto
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Dialog de confirmação de exclusão */}
       <AlertDialog open={deletarId !== null} onOpenChange={(open) => !open && setDeletarId(null)}>

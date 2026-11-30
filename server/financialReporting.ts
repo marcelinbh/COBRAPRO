@@ -144,28 +144,38 @@ export async function lerRelatorioFinancialReporting(fonte: any, userId: number,
     }
     return { contratos, clientes };
   });
-  const enriquecer = async (ler: () => ReturnType<typeof lerDividasFinancialReporting>) => {
+  const enriquecer = async (configurar: (q: any) => any) => {
     const vinculos = await contratosLeitura;
     if (!leituraValidada(vinculos)) throw new Error("Vínculos da carteira indisponíveis; revisão necessária.");
-    const dados = await ler();
+    const selecionados = input.modalidade
+      ? new Set(vinculos.dados.contratos.filter(c => c.modalidade === input.modalidade).map(c => c.id))
+      : undefined;
+    // Vazio confirmado após validar os vínculos globais; nunca abrir a carteira com in([]).
+    const dados = selecionados?.size === 0
+      ? { ...resumirDividasRelatorio([], hoje), parcelas: [] }
+      : await lerDividasFinancialReporting(fonte, userId, hoje, q => {
+        q = configurar(q);
+        return selecionados ? q.in("contrato_id", [...selecionados]) : q;
+      });
     const contratos = new Map(vinculos.dados.contratos.map(c => [c.id, c]));
     const clientes = new Map(vinculos.dados.clientes.map(c => [c.id, c]));
     const parcelas = dados.parcelas.map(p => {
       const contrato = contratos.get(p.contratoId);
       const cliente = clientes.get(p.clienteId);
       if (!contrato || !cliente || contrato.cliente_id !== p.clienteId) throw new Error("Parcela sem vínculo validado; revisão necessária.");
+      if (selecionados && !selecionados.has(p.contratoId)) throw new Error("Parcela fora da modalidade selecionada; revisão necessária.");
       return { ...p, modalidade: contrato.modalidade as string, clienteNome: cliente.nome as string };
-    }).filter(p => !input.modalidade || p.modalidade === input.modalidade);
+    });
     return { ...resumirDividasRelatorio(parcelas, hoje), parcelas };
   };
   const [ledger, fluxo, dividas, projecao, extrato, vinculos] = await Promise.all([
     seguro(() => lerLedgerFinancialReporting(fonte, userId, input.inicio, input.fim)),
     seguro(() => lerLedgerFinancialReporting(fonte, userId, adicionarDiasRelatorio(hoje, -6), hoje)),
-    seguro(() => enriquecer(() => lerDividasFinancialReporting(fonte, userId, hoje, q => q.gte("data_vencimento", input.inicio).lte("data_vencimento", input.fim)))),
-    seguro(() => enriquecer(() => lerDividasFinancialReporting(fonte, userId, hoje, q => q.in("status", [...STATUS_ABERTOS_RELATORIO]).gte("data_vencimento", hoje).lte("data_vencimento", adicionarDiasRelatorio(hoje, 30))))),
+    seguro(() => enriquecer(q => q.gte("data_vencimento", input.inicio).lte("data_vencimento", input.fim))),
+    seguro(() => enriquecer(q => q.in("status", [...STATUS_ABERTOS_RELATORIO]).gte("data_vencimento", hoje).lte("data_vencimento", adicionarDiasRelatorio(hoje, 30)))),
     input.clienteId ? seguro(async () => {
       const [divida, caixa] = await Promise.all([
-        enriquecer(() => lerDividasFinancialReporting(fonte, userId, hoje, q => q.eq("cliente_id", input.clienteId))),
+        enriquecer(q => q.eq("cliente_id", input.clienteId)),
         lerLedgerFinancialReporting(fonte, userId, input.inicio, input.fim),
       ]);
       const vinculos = await contratosLeitura;
