@@ -35,6 +35,7 @@ import { caixa37Procedures } from "./routers/caixa37";
 import { caixaManutencao45Procedures } from "./routers/caixaManutencao45";
 import { listarContasParaCadastro } from "./services/contasCadastro";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
+import { publicAuthUser84 } from "./services/publicAuthUser84";
 import { z } from "zod";
 import { getDb, getSupabaseClientAsync, resetDb } from "./db";
 import { TRPCError } from "@trpc/server";
@@ -3689,7 +3690,7 @@ const adminRouter = router({
 export const appRouter = router({
   system: systemRouter,
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    me: publicProcedure.query(opts => publicAuthUser84(opts.ctx.user)),
     salvarIdioma: protectedProcedure
       .input(z.object({ idioma: z.enum(['pt-BR', 'es']) }))
       .mutation(async ({ ctx, input }) => {
