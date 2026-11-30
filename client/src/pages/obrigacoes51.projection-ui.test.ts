@@ -8,6 +8,7 @@ import { hashKey } from '@tanstack/react-query';
 import { z } from 'zod';
 import { int32_51, hash51 } from '../../../shared/obrigacoes51';
 import { idContratoAcao62 } from '../lib/acoesListaEmprestimo62';
+import { loader90 } from '../lib/parcelasCobertura90.harness';
 
 /** Executa corpos/handlers REAIS, não strings nem import da aplicação/backend.
  * VM sem require/process/ENV/network/SQL/storage; todas as fronteiras de escrita
@@ -23,6 +24,8 @@ function pureModule(src: string) {
 }
 const presentation = pureModule(read('../lib/obrigacoes51Apresentacao.ts'));
 const badges = pureModule(read('../lib/statusEmprestimoBadge.ts'));
+// Fixture90 usa originais integrais pinados; o helper dedicado90 é real, não um oracle mock.
+const fixtureUnit90 = loader90(true);
 const trap = () => { throw Error('PROHIBITED: financial/network/browser boundary'); };
 const money = (v: any) => `R$ ${Number(v).toFixed(2)}`;
 const paid = { id: 1, contratoId: 462, clienteId: 7, clienteNome: 'Pago real', numeroParcela: 1, numero_parcela: 1,
@@ -46,12 +49,23 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
   if (!fn) throw Error(`Function absent: ${name}`);
   const hooks = new Hooks(), queries: any[] = [], navigations: any[] = [];
   const query = (input?: any) => { queries.push(input); return { data, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: () => {} }; };
+  // Apenas o envelope de transporte muda: rows é o MESMO dataset literal old51, sem fórmula financeira.
+  const scopedContracts90 = name === 'Parcelas' && Array.isArray(data) ? new Set(data.map(p => p.contratoId)).size : 0;
+  const coverageData90 = name === 'Parcelas' && data !== undefined ? {
+    version: 'parcelas_read_coverage90_v1', userId: 8, dataReferencia: '2026-11-26', rows: data,
+    unavailableContracts: [],
+    coverage: { scopedContracts: scopedContracts90, validatedContracts: scopedContracts90, unavailableContracts: 0,
+      scopedParcelas: data.length, validatedParcelas: data.length, returnedParcelas: data.length, complete: true, filterMembership: 'known' },
+    totals: { scope: 'carteira_autorizada', state: 'not_calculated', global: null }, warning: null,
+  } : undefined;
+  const coverageQuery90 = (input?: any) => ({ ...query(input), data: coverageData90 });
   const inertQuery = () => ({ data: [] });
   const utils = new Proxy({}, { get: () => new Proxy({}, { get: () => ({ invalidate: () => {}, query: trap }) }) });
   const financial = new Proxy({}, { get: trap });
   const bindings: any = {
     ...hooks.bindings(), ...presentation, ...badges, ...controles67, EmprestimoCardCobra: 'EmprestimoCardCobra', HistoricoAba: 'HistoricoAba',
     z, int32_51, hash51, hashKey, idContratoAcao62,
+    ...(name === 'Parcelas' ? fixtureUnit90('client/src/lib/parcelasCobertura90Boundary.ts') : {}),
     useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt' } }),
     useLocation: () => ['/emprestimos', (v: string) => navigations.push(v)], useParams: () => ({ id: '462' }),
     formatarMoeda: money, formatarData: (v: any) => v == null ? 'Sem data' : String(v),
@@ -68,7 +82,7 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
     trpc: { useUtils: () => utils,
       recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) } }, auth: { me: { useQuery: () => ({ data: { id: 8 }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { id: 8 } }) }) } },
       contratos: { listComParcelas: { useQuery: query }, obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => ({ data: undefined }) }) }, historicoSessao: { useQuery: () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) } }) }) } },
-      parcelas: { list: { useQuery: query } },
+      parcelas: { list: { useQuery: query }, listCobertura90: { useQuery: coverageQuery90 } },
       caixa: { contas: { useQuery: inertQuery } }, configuracoes: { get: { useQuery: () => ({ data: {} }) } }, cobradores: { list: { useQuery: inertQuery } },
       etiquetas: { listar: { useQuery: inertQuery }, criar: { useMutation: () => ({ mutate: trap }) }, remover: { useMutation: () => ({ mutate: trap }) }, aplicarContrato: { useMutation: () => ({ mutate: trap }) } },
       whatsapp: { recebimentos: { useQuery: () => ({ data: undefined }) }, cobrarLote: { useMutation: () => ({ mutate: trap }) } },
@@ -214,7 +228,12 @@ describe('Projeção51 UI: números reais, histórico imutável e fronteiras con
     const name = path.includes('Parcelas') ? 'Parcelas' : 'Calendario';
     for (const flags of [{ isError: true }, { isPending: true }, { data: undefined }]) {
       const m = mounted(path, name, [additional]);
+      if (name === 'Parcelas') {
+        const coverageQuery90 = (m.ctx as any).trpc.parcelas.listCobertura90.useQuery;
+        (m.ctx as any).trpc.parcelas.listCobertura90.useQuery = (input?: any) => ({ ...coverageQuery90(input), ...flags });
+      } else {
       (m.ctx as any).trpc.parcelas.list.useQuery = () => ({ data: [additional], isPending: false, isLoading: false, isError: false, isFetching: false, ...flags, refetch: () => {} });
+      }
       const tree = m.render(); expect(text(tree)).not.toContain('R$'); expect(text(tree)).not.toContain('Obrigação A');
       expect(text(tree)).toMatch(/Confirmando|Consulta indisponível/);
     }

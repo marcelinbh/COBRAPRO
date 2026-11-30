@@ -139,3 +139,45 @@ export async function lerCobrancaExigivel51(client: FonteLeitura51, uid: number,
   if (!row) return falhar51();
   return { exigivel: exigivel51(p, parcelaId), obrigacaoAtual: row.obrigacaoAtual };
 }
+
+/** ADIÇÃO90: única recusa tolerada na leitura de cobertura. Não altera nenhum
+ * export51 anterior nem usa lerProjecaoLista51 (sua allowlist é mais ampla).
+ * O parser privado original fecha envelope/erro e rejeita accessors/extras. */
+export type LeituraResidual90 =
+  | { kind: 'validated'; projection: Projection51 }
+  | { kind: 'unavailable'; reason: 'residual_parcial_ambiguo51' };
+export async function lerProjecaoListaResidual90(
+  client: ClienteLeitura51, uid: number, cid: number,
+  metadados: readonly MetadadoParcela51[], reler: () => Promise<readonly MetadadoParcela51[]>,
+): Promise<LeituraResidual90> {
+  let ids: number[];
+  let selection: readonly MetadadoParcela51[];
+  try {
+    ids = validarMetadados51(metadados, uid, cid);
+    // Snapshot próprio ANTES do primeiro await, inclusive para a unidade recusada.
+    selection = Object.freeze(metadados.map(row => Object.freeze({
+      id: row.id, user_id: row.user_id, contrato_id: row.contrato_id, cliente_id: row.cliente_id,
+    })));
+  } catch { return falhar51(); }
+  const read = async (): Promise<LeituraResidual90> => {
+    const state = await estadoCompleto51(client, uid, cid, ids, true);
+    if ('recusaLista51' in state) {
+      if (state.code !== '23514' || state.message !== '51 residual parcial ambíguo') return falhar51();
+      return { kind: 'unavailable', reason: 'residual_parcial_ambiguo51' };
+    }
+    return { kind: 'validated', projection: state };
+  };
+  const first = await read();
+  try {
+    const reviewed = await reler();
+    const after = validarMetadados51(reviewed, uid, cid);
+    const byId = new Map(reviewed.map(row => [row.id, row]));
+    if (after.length !== ids.length || after.some(id => !ids.includes(id)) || selection.some(row => {
+      const next = byId.get(row.id);
+      return !next || row.cliente_id !== next.cliente_id;
+    })) return falhar51();
+  } catch { return falhar51(); }
+  const final = await read();
+  if (canonical51(first) !== canonical51(final)) return falhar51();
+  return final;
+}

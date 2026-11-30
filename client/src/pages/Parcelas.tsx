@@ -1,6 +1,11 @@
 import { arquivada51, parcelaAberta51, valorOperacional51, rotuloValorOperacional51, somaOperacional51, contagensParcelas51, referenciaMonetaria51, valorConfirmado51, statusParcela51, REFERENCIA51, type Arquivo51 } from "@/lib/obrigacoes51Apresentacao";
 import { useTranslation } from 'react-i18next';
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { hashKey } from "@tanstack/react-query";
+import { int32_51 } from "../../../shared/obrigacoes51";
+import { AVISO_COBERTURA90 } from "../../../shared/parcelas90Leitura";
+import { idContratoAcao62 } from "@/lib/acoesListaEmprestimo62";
+import { consultaPronta90, sessaoParcelas90, coberturaPropria90, geracaoParcelas90, iniciarExport90, exportVigente90, type Geracao90, type Selecao90, type TicketExport90 } from "@/lib/parcelasCobertura90Boundary";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -161,27 +166,136 @@ export default function Parcelas() {
   const contratoIdFiltro = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
     const val = params.get('contratoId');
-    return val ? parseInt(val, 10) : undefined;
+    return val === null ? undefined : idContratoAcao62(val) ?? 0;
   }, []);
 
-  const { data: parcelas, isLoading, isPending, isError, isFetching, refetch } = trpc.parcelas.list.useQuery({
-    status: filtroStatus !== "todos" ? filtroStatus : undefined,
-    modalidade: filtroModalidade !== "todas" ? filtroModalidade : undefined,
-    contratoId: contratoIdFiltro,
-    arquivo,
+  // Observers locais: nenhum default global de auth ou writer é alterado.
+  const auth = trpc.auth.me.useQuery(undefined, {
+    retry: false, refetchOnMount: false, refetchOnWindowFocus: false,
   });
-  const { data: contas } = trpc.caixa.contas.useQuery();
-  const { data: configData } = trpc.configuracoes.get.useQuery();
+  const parsedOwner = int32_51.safeParse(auth.data?.id);
+  const ownerId = parsedOwner.success ? parsedOwner.data : null;
+  const authPronta = ownerId !== null && consultaPronta90(auth);
+  const sessaoRef = useRef<Geracao90 | null>(null);
+  const identidadeAuth = `${ownerId ?? 'sem-auth'}:${authPronta ? 'pronta' : 'aguardando'}`;
+  if (sessaoRef.current?.key !== identidadeAuth) sessaoRef.current = geracaoParcelas90(identidadeAuth);
+  const sessaoGeracao = sessaoRef.current!;
+  const session = trpc.contratos.historicoSessao.useQuery(undefined, {
+    enabled: authPronta, retry: false, staleTime: 0, gcTime: 0,
+    refetchOnMount: 'always', refetchOnWindowFocus: false,
+    // O fetching DA PRÓPRIA sessão não muda sua key: não cria remount circular.
+    queryKeyHashFn: key => hashKey(['parcelas90-sessao', sessaoGeracao.epoch, ownerId, key]),
+    trpc: { abortOnUnmount: true },
+  });
+  const parsedSession = sessaoParcelas90.safeParse(session.data);
+  const scope = parsedSession.success && parsedSession.data.ownerId === ownerId ? parsedSession.data : null;
+  const identidadePronta = authPronta && consultaPronta90(session) && scope !== null && contratoIdFiltro !== 0;
+  const inputCobertura = useMemo(() => ({
+    ...(filtroStatus !== 'todos' ? { status: filtroStatus } : {}),
+    ...(filtroModalidade !== 'todas' ? { modalidade: filtroModalidade } : {}),
+    ...(contratoIdFiltro !== undefined ? { contratoId: contratoIdFiltro } : {}),
+    arquivo, sessionScope: scope?.sessionScope ?? '',
+  }), [filtroStatus, filtroModalidade, contratoIdFiltro, arquivo, scope?.sessionScope]);
+  // Critério remoto é o input estrito (filtros51/scope); busca só filtra B local.
+  const filtroServidorChave = JSON.stringify(inputCobertura);
+  const filtroChave = JSON.stringify([filtroServidorChave, busca]);
+  const dadosRef = useRef<Geracao90 | null>(null);
+  const identidadeDados = `${sessaoGeracao.epoch}:${scope?.sessionScope ?? ''}:${identidadePronta}:${filtroServidorChave}`;
+  if (dadosRef.current?.key !== identidadeDados) dadosRef.current = geracaoParcelas90(identidadeDados);
+  const geracao = dadosRef.current!;
+  const query = trpc.parcelas.listCobertura90.useQuery(inputCobertura, {
+    enabled: identidadePronta, retry: false, staleTime: 0, gcTime: 0,
+    refetchOnMount: 'always', refetchOnWindowFocus: false,
+    queryKeyHashFn: key => hashKey(['parcelas90-dados', geracao.epoch, ownerId, scope?.sessionScope, filtroServidorChave, key]),
+    trpc: { abortOnUnmount: true },
+  });
+  const cobertura = identidadePronta && consultaPronta90(query) ? coberturaPropria90(query.data, ownerId) : null;
+  const pronta = cobertura !== null;
+  const visualRef = useRef<Geracao90 | null>(null);
+  const identidadeVisual = `${geracao.epoch}:${filtroChave}`;
+  if (visualRef.current?.key !== identidadeVisual) visualRef.current = geracaoParcelas90(identidadeVisual);
+  const geracaoVisual = visualRef.current!; // Busca/ABA revogam tickets sem remontar a query.
+  const live = useRef<Selecao90 | null>(null);
+  const selectionRef = useRef<Selecao90 | null>(null);
+  if (selectionRef.current?.geracao !== geracaoVisual || selectionRef.current?.data !== cobertura || selectionRef.current?.pronta !== pronta) {
+    selectionRef.current = Object.freeze({ geracao: geracaoVisual, data: cobertura, filtro: filtroChave, pronta });
+  }
+  const selecao = selectionRef.current!;
+  live.current = selecao; // Revoga callbacks no render, antes do cleanup (inclusive ABA).
+  useEffect(() => {
+    live.current = selecao;
+    return () => { if (live.current === selecao) live.current = null; };
+  }, [selecao]);
+  const montado = useRef(false);
+  useEffect(() => {
+    montado.current = true;
+    return () => { montado.current = false; };
+  }, []);
+  const exportFlight = useRef<TicketExport90 | null>(null);
+  const [exportOcupado, setExportOcupado] = useState<TicketExport90 | null>(null);
+  const retryFlight = useRef<Readonly<{ selecao: Selecao90 }> | null>(null);
+  const [retryOcupado, setRetryOcupado] = useState<Readonly<{ selecao: Selecao90 }> | null>(null);
+  const atual = () => live.current === selecao && selecao.pronta;
+  const parcial = cobertura?.coverage.complete === false;
+  const parcelas = cobertura?.rows;
+  const filtradas = parcelas?.filter(p => !busca || p.clienteNome.toLowerCase().includes(busca.toLowerCase()));
+  const isLoading = !pronta;
+  const isFetching = auth.isFetching || session.isFetching || query.isFetching;
+  const isError = !!auth.isError || !!auth.error || !!session.isError || !!session.error || !!query.isError || !!query.error ||
+    (authPronta && consultaPronta90(session) && !scope) ||
+    (identidadePronta && consultaPronta90(query) && !cobertura) || contratoIdFiltro === 0;
+  // Retry só queries atuais, nunca listas financeiras antigas. A nova geração
+  // monta o observer de cobertura automaticamente depois da identidade fresca.
+  const refetch = async () => {
+    if (live.current !== selecao || retryFlight.current) return;
+    const ticket = Object.freeze({ selecao });
+    retryFlight.current = ticket; setRetryOcupado(ticket);
+    try {
+      if (!authPronta || !consultaPronta90(session) || !scope) {
+        const a = await auth.refetch();
+        if (live.current !== selecao) return;
+        if (!consultaPronta90(a) || a.data?.id !== ownerId) return;
+        const fresh = await session.refetch();
+        if (live.current !== selecao) return;
+        const parsed = sessaoParcelas90.safeParse(fresh.data);
+        if (!consultaPronta90(fresh) || !parsed.success || parsed.data.ownerId !== ownerId ||
+          (scope && parsed.data.sessionScope !== scope.sessionScope)) return;
+      } else {
+        const fresh = await session.refetch();
+        if (live.current !== selecao) return;
+        const parsed = sessaoParcelas90.safeParse(fresh.data);
+        if (!consultaPronta90(fresh) || !parsed.success || parsed.data.ownerId !== ownerId ||
+          parsed.data.sessionScope !== scope.sessionScope) return;
+        const result = await query.refetch();
+        if (live.current !== selecao) return;
+        if (!consultaPronta90(result) || !coberturaPropria90(result.data, ownerId)) return;
+      }
+    } catch {
+      // Erros dos observers conservam a máscara global; não há fallback financeiro.
+    } finally {
+      if (retryFlight.current === ticket) {
+        retryFlight.current = null;
+        if (montado.current) setRetryOcupado(current => current === ticket ? null : current);
+      }
+    }
+  };
+  const iniciarExport = () => {
+    const ticket = iniciarExport90(live.current, selecao, exportFlight.current);
+    if (!ticket) { if (live.current === selecao && parcial) toast.error(AVISO_COBERTURA90); return null; }
+    exportFlight.current = ticket; setExportOcupado(ticket); return ticket;
+  };
+  const exportAtual = (ticket: TicketExport90) => exportVigente90(live.current, ticket, exportFlight.current);
+  const finalizarExport = (ticket: TicketExport90) => {
+    if (exportFlight.current !== ticket) return;
+    exportFlight.current = null;
+    if (montado.current) setExportOcupado(current => current === ticket ? null : current);
+  };
 
-  const filtradas = parcelas?.filter(p =>
-    !busca || p.clienteNome.toLowerCase().includes(busca.toLowerCase())
-  );
-
-  const contagens = contagensParcelas51(parcelas ?? []);
+  const contagens = contagensParcelas51(filtradas ?? []);
   const statusCount = {
-    atrasada: parcelas?.filter(p => p.status === 'atrasada').length ?? 0,
-    vencendo_hoje: parcelas?.filter(p => p.status === 'vencendo_hoje').length ?? 0,
-    pendente: parcelas?.filter(p => p.status === 'pendente').length ?? 0,
+    atrasada: filtradas?.filter(p => p.status === 'atrasada').length ?? 0,
+    vencendo_hoje: filtradas?.filter(p => p.status === 'vencendo_hoje').length ?? 0,
+    pendente: filtradas?.filter(p => p.status === 'pendente').length ?? 0,
     paga: contagens.pagas,
     cancelada: contagens.canceladas,
     arquivada: contagens.arquivadas,
@@ -196,14 +310,18 @@ export default function Parcelas() {
   ];
   const modalidadeCount = MODALIDADES.map(m => ({
     ...m,
-    qtd: parcelas?.filter(p => p.modalidade === m.key && ['pendente','atrasada','vencendo_hoje','parcial'].includes(p.status)).length ?? 0,
-    valor: parcelas ? somaOperacional51(parcelas.filter(p => p.modalidade === m.key)) : null,
+    qtd: filtradas?.filter(p => p.modalidade === m.key && ['pendente','atrasada','vencendo_hoje','parcial'].includes(p.status)).length ?? 0,
+    valor: filtradas ? somaOperacional51(filtradas.filter(p => p.modalidade === m.key)) : null,
   }));
 
   // Funções de exportação (lazy loading para reduzir bundle inicial em ~1.1MB)
   const exportarExcel = async () => {
+    const ticket = iniciarExport();
+    if (!ticket) return;
+    try {
     if (!filtradas || filtradas.length === 0) { toast.error(t('toast_error.nenhuma_parcela_para_exportar')); return; }
     const { default: ExcelJS } = await import('exceljs');
+    if (!exportAtual(ticket)) return;
     const dados = filtradas.map(p => ({
       cliente: protegerValorDePlanilha(p.clienteNome),
       parcela: `${p.numeroParcela}/${p.numeroParcelas}`,
@@ -238,24 +356,34 @@ export default function Parcelas() {
     worksheet.getColumn('valorPago').numFmt = 'R$ #,##0.00';
 
     const conteudo = await workbook.xlsx.writeBuffer();
+    if (!exportAtual(ticket)) return;
     const blob = new Blob([new Uint8Array(conteudo)], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
+    if (!exportAtual(ticket)) return;
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = `parcelas_${new Date().toISOString().split('T')[0]}.xlsx`;
     document.body.appendChild(link);
+    if (!exportAtual(ticket)) { document.body.removeChild(link); URL.revokeObjectURL(url); return; }
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success(t('toast_success.excel_exportado_com_sucesso'));
+    if (exportAtual(ticket)) toast.success(t('toast_success.excel_exportado_com_sucesso'));
+    } catch { if (exportAtual(ticket)) toast.error('Não foi possível exportar parcelas.'); }
+    finally { finalizarExport(ticket); }
   };
 
   const exportarPDF = async () => {
+    const ticket = iniciarExport();
+    if (!ticket) return;
+    try {
     if (!filtradas || filtradas.length === 0) { toast.error(t('toast_error.nenhuma_parcela_para_exportar')); return; }
     const { default: jsPDF } = await import('jspdf');
+    if (!exportAtual(ticket)) return;
     const { default: autoTable } = await import('jspdf-autotable');
+    if (!exportAtual(ticket)) return;
     const doc = new jsPDF({ orientation: 'landscape' });
     doc.setFontSize(16);
     doc.text('Relatório de Parcelas', 14, 16);
@@ -284,17 +412,35 @@ export default function Parcelas() {
       headStyles: { fillColor: [30, 30, 30] },
       alternateRowStyles: { fillColor: [245, 245, 245] },
     });
+    if (!exportAtual(ticket)) return;
     doc.save(`parcelas_${new Date().toISOString().split('T')[0]}.pdf`);
+    if (!exportAtual(ticket)) return;
     toast.success(t('toast_success.pdf_exportado_com_sucesso'));
+    } catch { if (exportAtual(ticket)) toast.error('Não foi possível exportar parcelas.'); }
+    finally { finalizarExport(ticket); }
   };
 
-  // Nenhum cache/zero/vazio financeiro é certificado durante erro ou ausência.
-  if (isError || isPending || isLoading || parcelas === undefined || (isFetching && parcelas.length === 0)) return <div role={isError ? 'alert' : 'status'} className="space-y-3">
-    <h1>Parcelas</h1><p>{isError ? 'Consulta indisponível; valores não confirmados. Não cadastre novamente uma dívida existente.' : 'Confirmando parcelas...'}</p>
-    <Button disabled={isFetching} onClick={() => refetch()}>Tentar novamente</Button>
-  </div>;
+  // Máscara financeira prevalece sobre stale/erro/pendência; controles não têm DTO.
   return (
     <div className="space-y-6">
+      {/* Cobertura é PRÉ-FILTRO e aparece antes de qualquer controle comercial. */}
+      <div key="cobertura90" aria-live="polite">
+        {!pronta || cobertura === null ? <div role={isError ? 'alert' : 'status'} className="space-y-3">
+          <h1>Parcelas</h1><p>{isError ? 'Consulta indisponível; valores não confirmados. Não cadastre novamente uma dívida existente.' : 'Confirmando parcelas...'}</p>
+          <Button disabled={isFetching || !!retryOcupado || !!retryFlight.current} onClick={() => void refetch()}>Tentar novamente</Button>
+        </div> : (
+      <section aria-label="Cobertura de leitura" className="space-y-2 border rounded-lg p-3">
+        {parcial && <p role="alert">{AVISO_COBERTURA90}</p>}
+        <p>Cobertura antes dos filtros: {cobertura.coverage.scopedContracts} contratos no escopo · {cobertura.coverage.validatedContracts} comprovados · {cobertura.coverage.unavailableContracts} indisponíveis; {cobertura.coverage.validatedParcelas} de {cobertura.coverage.scopedParcelas} parcelas comprovadas.</p>
+        <p>Totais globais da carteira: desconhecidos / não calculados (global null). Subtotal APENAS de B comprovado exibido: {valorConfirmado51(somaOperacional51(filtradas ?? []))} — referência51, não cotação.</p>
+        {parcial && <p>Correspondência dos contratos indisponíveis aos filtros é desconhecida. A busca por nome filtra somente B; não exclui placeholders.</p>}
+        {cobertura.unavailableContracts.map(a => <div key={a.contratoId} role="note">
+          <p>Contrato #{a.contratoId}: {a.message}</p><p>Razão: {a.reason}</p>
+        </div>)}
+      </section>
+        )}
+      </div>
+      {pronta && cobertura !== null && <div key="financeiro-cabecalho90" className="space-y-6">
       {/* Banner de filtro por contrato (Bug #4 corrigido) */}
       {contratoIdFiltro && (
         <div className="flex items-center gap-3 p-3 rounded-lg border border-primary/30 bg-primary/5">
@@ -317,11 +463,11 @@ export default function Parcelas() {
           <p className="text-sm text-muted-foreground mt-1">{filtradas?.length ?? 0} {t('installments.installments')}</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={exportarExcel} className="gap-1.5 text-xs">
+          <Button variant="outline" size="sm" disabled={parcial || !!exportFlight.current || exportOcupado?.selecao === selecao} onClick={exportarExcel} className="gap-1.5 text-xs">
             <FileSpreadsheet className="h-3.5 w-3.5 text-green-500" />
             <span className="hidden sm:inline">Excel</span>
           </Button>
-          <Button variant="outline" size="sm" onClick={exportarPDF} className="gap-1.5 text-xs">
+          <Button variant="outline" size="sm" disabled={parcial || !!exportFlight.current || exportOcupado?.selecao === selecao} onClick={exportarPDF} className="gap-1.5 text-xs">
             <FileText className="h-3.5 w-3.5 text-red-500" />
             <span className="hidden sm:inline">PDF</span>
           </Button>
@@ -333,7 +479,7 @@ export default function Parcelas() {
       <div role="group" aria-label="Arquivo das parcelas" className="flex gap-2">
         {(['operacional', 'historico', 'todos'] as const).map(a => <Button key={a} aria-pressed={arquivo === a} variant={arquivo === a ? 'default' : 'outline'} onClick={() => setArquivo(a)}>{a === 'operacional' ? 'Operacionais' : a === 'historico' ? 'Histórico' : 'Todos'}</Button>)}
       </div>
-      <p>{contagens.pagas} pagas reais · {contagens.canceladas} canceladas · {contagens.arquivadas} arquivadas (atributo separado).</p>
+      <p>Contagens APENAS B exibido: {contagens.pagas} pagas reais · {contagens.canceladas} canceladas · {contagens.arquivadas} arquivadas (atributo separado).</p>
       {/* Contador por Modalidade */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {modalidadeCount.map(m => (
@@ -344,7 +490,7 @@ export default function Parcelas() {
           >
             <div className={`font-display text-2xl ${m.textColor}`}>{m.qtd}</div>
             <div className="text-xs text-muted-foreground">{m.label}</div>
-            {m.qtd > 0 && <div className={`text-xs font-medium ${m.textColor} mt-0.5`}>{valorConfirmado51(m.valor)}</div>}
+            {m.qtd > 0 && <div className={`text-xs font-medium ${m.textColor} mt-0.5`}>Subtotal B exibido: {valorConfirmado51(m.valor)}</div>}
           </button>
         ))}
       </div>
@@ -367,7 +513,8 @@ export default function Parcelas() {
           </button>
         ))}
       </div>
-
+      </div>}
+      <div key="filtros90">
       {/* Filtros */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -403,6 +550,9 @@ export default function Parcelas() {
           </SelectContent>
         </Select>
       </div>
+      </div>
+      {pronta && cobertura !== null && <div key="financeiro-linhas90" className="space-y-6">
+
 
       {isLoading && (
         <div className="space-y-2">
@@ -418,7 +568,7 @@ export default function Parcelas() {
       {!isLoading && parcelas !== undefined && filtradas?.length === 0 && (
         <div className="text-center py-16">
           <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground">{t('parcelas.noParcelas')}</p>
+          <p className="text-muted-foreground">{parcial ? 'Nenhuma parcela B comprovada corresponde aos filtros; há contratos indisponíveis. Não é vazio confirmado.' : cobertura.coverage.scopedParcelas === 0 ? t('parcelas.noParcelas') : 'Nenhuma parcela comprovada corresponde aos filtros.'}</p>
         </div>
       )}
 
@@ -431,7 +581,8 @@ export default function Parcelas() {
 
           return (
             <Card
-              key={parcela.id}
+              key={`${selecao.geracao.epoch}:${parcela.id}`}
+              onClickCapture={event => { if (!atual()) { event.preventDefault(); event.stopPropagation(); } }}
               className={`border transition-all ${
                 parcela.status === 'atrasada' ? 'border-primary/20 bg-primary/3' :
                 parcela.status === 'vencendo_hoje' ? 'border-warning/20 bg-warning/3' :
@@ -467,7 +618,7 @@ export default function Parcelas() {
                       <div className="text-xs text-muted-foreground">A não desembolsada: {referenciaMonetaria51(parcela.componenteAdicional)}</div>
                     </div>
 
-                    {parcela.status === 'paga' && <RecebimentoValidado contratoId={parcela.contratoId} parcelaId={parcela.id} permitirRenovacao onSuccess={() => refetch()} />}
+                    {parcela.status === 'paga' && <RecebimentoValidado contratoId={parcela.contratoId} parcelaId={parcela.id} permitirRenovacao revalidarSessaoAoMontar={false} onSuccess={() => { if (atual()) void refetch(); }} />}
                     {parcela.status !== 'paga' && (
                       <div className="flex gap-2">
                         {temWhatsapp && (
@@ -482,7 +633,8 @@ export default function Parcelas() {
                           contratoId={parcela.contratoId}
                           parcelaId={parcela.id}
                           permitirRenovacao
-                          onSuccess={() => refetch()}
+                          revalidarSessaoAoMontar={false}
+                          onSuccess={() => { if (atual()) void refetch(); }}
                         />
                       </div>
                     )}
@@ -493,6 +645,7 @@ export default function Parcelas() {
           );
         })}
       </div>
+      </div>}
     </div>
   );
 }

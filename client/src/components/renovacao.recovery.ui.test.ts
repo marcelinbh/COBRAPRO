@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   origemQuery: vi.fn(), contasQuery: vi.fn(), refetch: vi.fn(), success: vi.fn(),
   disponibilidade: vi.fn(), cotar: vi.fn(), renovar: vi.fn(), oldMutation: vi.fn(),
   parcelas: [] as any[],
+  cobertura90Cache: null as any, sessionReadRefetch: vi.fn(),
 }));
 vi.mock("react", async importOriginal => {
   const actual = await importOriginal<typeof React>();
@@ -31,6 +32,37 @@ vi.mock("@trpc/client", () => ({ httpBatchLink: vi.fn(() => ({})), createTRPCPro
   renovacaoProspectiva: { disponibilidade: { query: h.disponibilidade }, cotar: { query: h.cotar }, renovar: { mutate: h.renovar } },
 }) }));
 vi.mock("@/lib/trpc", () => {
+  // Harness legacy90: envelope independente; preserva todos os campos/valores
+  // das linhas originais. Não chama reader/projeção nem calcula saldo/obrigação.
+  const snapshot90 = (data: any) => ({ data, error: null, isError: false,
+    isPending: false, isLoading: false, isFetching: false, isSuccess: true,
+    status: 'success', fetchStatus: 'idle' });
+  const session90 = () => snapshot90({ ownerId: h.user?.id, sessionScope: '9'.repeat(64) });
+  const coverage90 = (input: any) => {
+    const key = JSON.stringify([h.user?.id, input, h.parcelas]);
+    if (h.cobertura90Cache?.key !== key) {
+      // clienteId=10 está no dataset original irmão (mesmos IDs 1/2 e nome).
+      // Só a fixture de recuperação o omite; ligação sintética, não dado APP.
+      const rows = h.parcelas.map(row => ({ ...row, clienteId: row.clienteId ?? 10 }));
+      const contracts = new Set(rows.map(row => row.contratoId)).size;
+      h.cobertura90Cache = { key, data: {
+        version: 'parcelas_read_coverage90_v1', userId: h.user?.id,
+        dataReferencia: '2026-11-10', rows, unavailableContracts: [],
+        coverage: { scopedContracts: contracts, validatedContracts: contracts,
+          unavailableContracts: 0, scopedParcelas: rows.length,
+          validatedParcelas: rows.length, returnedParcelas: rows.length,
+          complete: true, filterMembership: 'known' },
+        totals: { scope: 'carteira_autorizada', state: 'not_calculated', global: null },
+        warning: null,
+      } };
+    }
+    return snapshot90(h.cobertura90Cache.data);
+  };
+  const coverageQuery90 = (input: any, options: any) => ({
+    ...(options?.enabled === false ? { ...snapshot90(undefined), isPending: true,
+      isSuccess: false, status: 'pending' } : coverage90(input)),
+    refetch: async () => { h.refetch(); return coverage90(input); },
+  });
   const q = (data: any, extra = {}) => ({ data, isError: false, isLoading: false, isFetching: false, refetch: h.refetch, ...extra });
   const mutation = { useMutation: () => ({ mutate: h.oldMutation }) };
   return { trpc: {
@@ -38,7 +70,8 @@ vi.mock("@/lib/trpc", () => {
     recebimentosLegados: { origem: { useQuery: (input: any, options: any) => { h.origemQuery(input, options); return h.origem; } } },
     caixa: { contas: { useQuery: (input: any, options: any) => { h.contasQuery(input, options); return q([{ id: 3, nome: "Conta sintética", ativo: true }]); } } },
     configuracoes: { get: { useQuery: () => q({}) } },
-    parcelas: { list: { useQuery: () => q(h.parcelas) }, registrarPagamento: mutation, pagarJuros: mutation },
+    contratos: { historicoSessao: { useQuery: () => ({ ...session90(), refetch: async () => { h.sessionReadRefetch(); return session90(); } }) } },
+    parcelas: { listCobertura90: { useQuery: coverageQuery90 }, list: { useQuery: () => q(h.parcelas) }, registrarPagamento: mutation, pagarJuros: mutation },
     useUtils: () => ({ dashboard: { kpis: { invalidate: h.refetch } } }),
   } };
 });

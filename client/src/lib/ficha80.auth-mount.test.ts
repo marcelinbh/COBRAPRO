@@ -39,8 +39,12 @@ afterEach(() => {
 
 // Binding aditivo88: as asserções/hashes80 seguem sobre o original53 preservado.
 // O teste loan88.session-recovery fixa os bytes originais e a inversa exata do candidato.
+// Binding histórico90: somente trpc.ts também vem do ORIGINAL88 integral existente.
+// Hash/initializer80 e corpos auth/policies/realIdentity permanecem exatos; isto NÃO
+// certifica o Proxy90 atual. Contraprova separada em parcelasCobertura90.transport.test.ts
+// usa namespace/getQueryKey/Provider/clients reais do candidato atual, sem trocar expects80.
 const ORIGINAL88 = new URL((process.env.APP88_ORIGINAL_ROOT ?? '/home/ubuntu/cobrapro').replace(/\/$/, '') + '/', 'file:');
-function bytes(path: string) { return readFileSync(new URL(path, path === SUCCESSOR ? ORIGINAL88 : APP)); }
+function bytes(path: string) { return readFileSync(new URL(path, path === SUCCESSOR || path === TRPC ? ORIGINAL88 : APP)); }
 function sha(value: string | Uint8Array) { return createHash('sha256').update(value).digest('hex'); }
 function ast(path: string, text = bytes(path).toString('utf8')) {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true,

@@ -74,6 +74,8 @@ import { listarRegistrosEmprestimos, falhaLeituraEmprestimos, falhaVinculoEmpres
 import { lerCotacoesApresentacaoMulta } from "./services/multaManualApresentacao";
 import { lerProjecaoVinculada51 } from "./services/obrigacoes51Leitura";
 import { listarParcelasEfetivas51 } from "./services/parcelas51Leitura";
+import { listarParcelasCobertura90 } from "./services/parcelas90Leitura";
+import { date51 } from "../shared/obrigacoes51";
 import { listarCarteiraEfetivaDashboard51 } from "./dashboardQueries";
 import { int32_51, hash51 } from "../shared/obrigacoes51";
 import { sessionScope51 } from "./services/obrigacoes51Rpc";
@@ -1740,6 +1742,37 @@ const parcelasRouter = router({
       arquivo: z.enum(['operacional', 'historico', 'todos']).default('operacional'),
     }).optional())
     .query(async ({ ctx, input }) => listarParcelasEfetivas51(await getSupabaseClientAsync(), ctx.user.id, input)),
+
+  // Leitura aditiva90. Owner vem EXCLUSIVAMENTE da sessão protegida.
+  listCobertura90: protectedProcedure
+    .input(z.object({
+      status: z.string().optional(), clienteId: int32_51.optional(),
+      contratoId: int32_51.optional(), dataInicio: date51.optional(),
+      dataFim: date51.optional(), modalidade: z.string().optional(),
+      arquivo: z.enum(['operacional', 'historico', 'todos']).default('operacional'),
+      sessionScope: hash51,
+    }).strict())
+    .query(async ({ ctx, input }) => {
+      const ownerId = ctx.user.id;
+      let sessionScope: string;
+      try {
+        int32_51.parse(ownerId);
+        sessionScope = sessionScope51(ownerId, ctx.req.headers.cookie);
+      } catch {
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sessão indisponível para consultar parcelas.' });
+      }
+      if (input.sessionScope !== sessionScope) {
+        throw new TRPCError({ code: 'CONFLICT', message: 'Empresa ou sessão mudou. Revalide a sessão antes de consultar parcelas.' });
+      }
+      // Copiar filtros antes de qualquer I/O; undefined opcional é ausência51.
+      const { sessionScope: _sessionScope, ...filtro } = input;
+      for (const key of Object.keys(filtro) as (keyof typeof filtro)[]) {
+        if (filtro[key] === undefined) delete filtro[key];
+      }
+      Object.freeze(filtro);
+      const fonte = await getSupabaseClientAsync();
+      return listarParcelasCobertura90(fonte, ownerId, filtro);
+    }),
 
   registrarPagamento: protectedProcedure
     .input(z.object({

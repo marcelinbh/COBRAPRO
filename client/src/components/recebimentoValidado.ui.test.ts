@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   origemQuery: vi.fn(), contasQuery: vi.fn(), refetch: vi.fn(), success: vi.fn(),
   cotar: vi.fn(), receber: vi.fn(), prospectCotar: vi.fn(), prospectReceber: vi.fn(),
   renovar: vi.fn(), oldMutation: vi.fn(), toast: vi.fn(), detalhes: {} as any, parcelas: [] as any[],
+  cobertura90Cache: null as any,
 }));
 vi.mock('@/lib/useComprovantes35Ro', () => {
   const forbidden = (..._args: any[]): never => { throw Error('Comprovantes35 RO inerte neste harness antigo'); };
@@ -39,6 +40,37 @@ vi.mock('@trpc/client', async original => ({ ...await original<any>(), httpBatch
   renovacaoProspectiva: { renovar: { mutate: h.renovar } },
 }) }));
 vi.mock('@/lib/trpc', () => {
+  // Harness legacy90: envelope independente; preserva todos os campos/valores
+  // das linhas originais. Não chama reader/projeção nem calcula saldo/obrigação.
+  const snapshot90 = (data: any) => ({ data, error: null, isError: false,
+    isPending: false, isLoading: false, isFetching: false, isSuccess: true,
+    status: 'success', fetchStatus: 'idle' });
+  const session90 = () => snapshot90({ ownerId: h.user?.id, sessionScope: '9'.repeat(64) });
+  const coverage90 = (input: any) => {
+    const key = JSON.stringify([h.user?.id, input, h.parcelas]);
+    if (h.cobertura90Cache?.key !== key) {
+      // clienteId=10 está no dataset original irmão (mesmos IDs 1/2 e nome).
+      // Só a fixture de recuperação o omite; ligação sintética, não dado APP.
+      const rows = h.parcelas.map(row => ({ ...row, clienteId: row.clienteId ?? 10 }));
+      const contracts = new Set(rows.map(row => row.contratoId)).size;
+      h.cobertura90Cache = { key, data: {
+        version: 'parcelas_read_coverage90_v1', userId: h.user?.id,
+        dataReferencia: '2026-11-10', rows, unavailableContracts: [],
+        coverage: { scopedContracts: contracts, validatedContracts: contracts,
+          unavailableContracts: 0, scopedParcelas: rows.length,
+          validatedParcelas: rows.length, returnedParcelas: rows.length,
+          complete: true, filterMembership: 'known' },
+        totals: { scope: 'carteira_autorizada', state: 'not_calculated', global: null },
+        warning: null,
+      } };
+    }
+    return snapshot90(h.cobertura90Cache.data);
+  };
+  const coverageQuery90 = (input: any, options: any) => ({
+    ...(options?.enabled === false ? { ...snapshot90(undefined), isPending: true,
+      isSuccess: false, status: 'pending' } : coverage90(input)),
+    refetch: async () => { h.refetch(); return coverage90(input); },
+  });
   const utils: any = new Proxy(() => {}, { get: (_t, p) => p === 'invalidate' ? h.refetch : utils });
   const q = (data: any) => ({ data, isError: false, isLoading: false, isFetching: false, refetch: h.refetch });
   const mutation = { useMutation: () => ({ mutate: h.oldMutation, mutateAsync: h.oldMutation }) };
@@ -47,8 +79,8 @@ vi.mock('@/lib/trpc', () => {
     recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) }, origem: { useQuery: (i: any, o: any) => { h.origemQuery(i, o); return h.origem; } } },
     caixa: { contas: { useQuery: (i: any, o: any) => { h.contasQuery(i, o); return h.contas; } } },
     configuracoes: { get: { useQuery: () => q({}) } },
-    contratos: { obterDetalhes: { useQuery: () => q(h.detalhes) }, historico: { useQuery: () => q([]) }, historicoSessao: { useQuery: () => ({ data: { ownerId: h.user?.id, sessionScope: '9'.repeat(64) }, isError: false, isLoading: false, isPending: false, isFetching: false, refetch: h.sessionReadRefetch }) }, editarJuros: mutation, aplicarMulta: mutation, deletar: mutation },
-    parcelas: { list: { useQuery: () => q(h.parcelas) }, registrarPagamento: mutation, pagarJuros: mutation, criarParcela: mutation, editarParcela: mutation },
+    contratos: { obterDetalhes: { useQuery: () => q(h.detalhes) }, historico: { useQuery: () => q([]) }, historicoSessao: { useQuery: () => ({ ...session90(), refetch: async () => { h.sessionReadRefetch(); return session90(); } }) }, editarJuros: mutation, aplicarMulta: mutation, deletar: mutation },
+    parcelas: { listCobertura90: { useQuery: coverageQuery90 }, list: { useQuery: () => q(h.parcelas) }, registrarPagamento: mutation, pagarJuros: mutation, criarParcela: mutation, editarParcela: mutation },
   } };
 });
 import { RecebimentoValidado } from './RecebimentoValidado';
