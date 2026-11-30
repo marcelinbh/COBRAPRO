@@ -40,8 +40,12 @@ export default function Relatorios() {
     modalidade: modalidade === "todas" ? undefined : modalidade,
     clienteId: clienteSelecionado === "todos" ? undefined : Number(clienteSelecionado),
   }, { enabled: periodoValido, retry: false });
-  const { data: kpis, isLoading: kpisLoading, isError: kpisFalhou } = trpc.dashboard.kpis.useQuery();
-  const { data: resumoCaixa, isLoading: caixaLoading, isError: caixaFalhou } = trpc.dashboard.resumoCaixa.useQuery(undefined, { enabled: kpisFalhou });
+  const { data: kpisData, isLoading: kpisCarregando, isFetching: kpisFetching, isError: kpisFalhou, refetch: conferirKpis } = trpc.dashboard.kpis.useQuery();
+  const { data: resumoCaixaData, isLoading: caixaCarregando, isFetching: caixaFetching, isError: caixaFalhou, refetch: conferirCaixa } = trpc.dashboard.resumoCaixa.useQuery(undefined, { enabled: kpisFalhou });
+  const kpisLoading = kpisCarregando || kpisFetching;
+  const caixaLoading = caixaCarregando || caixaFetching;
+  const kpis = kpisLoading ? undefined : kpisData;
+  const resumoCaixa = caixaLoading ? undefined : resumoCaixaData;
   const carregando = consulta.isLoading || consulta.isFetching;
   const erro = !periodoValido ? "Informe um período civil válido (Brasília)." : consulta.isError ? consulta.error?.message || "Falha na leitura." : undefined;
   // Nunca reutilizar cache antigo após erro, refetch ou mudança de filtro/período.
@@ -62,6 +66,11 @@ export default function Relatorios() {
     return { dia: formatarDataRelatorio(data).slice(0, 5), entradas: dia.entradas, saidas: dia.saidas };
   }) : undefined;
   const clienteNome = vinculos?.clientes.find(c => String(c.id) === clienteSelecionado)?.nome;
+
+  // Recuperação explícita só de leitura; não exporta, não invalida e não altera filtros.
+  const recuperarRelatorio = periodoValido && (consulta.isError || (consulta.data?.inicio === dataInicio && consulta.data?.fim === dataFim && consulta.data?.completo === false));
+  const recuperarCaixa = kpisFalhou && caixaFalhou;
+  const recuperando = (recuperarRelatorio && consulta.isFetching) || (kpisFalhou && kpisFetching) || (recuperarCaixa && caixaFetching);
 
   function exportarRelatorioPDF() {
     if (!exportavel || !relatorio || !ledger || !dividas || !projecao) { toast.error("PDF indisponível: aguarde leituras completas e validadas."); return; }
@@ -106,6 +115,12 @@ export default function Relatorios() {
       <div><Label>Modalidade da dívida / projeção</Label><Select value={modalidade} onValueChange={setModalidade}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todas">Todas as modalidades</SelectItem>{modalidades.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent></Select></div>
     </CardContent></Card>
     {erro && <p role="alert" className="rounded-lg border border-warning/30 p-3 text-warning">Relatório indisponível: {erro} Nenhum zero é presumido.</p>}
+    {(recuperarRelatorio || kpisFalhou || recuperarCaixa) && <Button variant="outline" disabled={recuperando} onClick={() => {
+      if (recuperando) return;
+      if (recuperarRelatorio && !consulta.isFetching) void consulta.refetch();
+      if (kpisFalhou && !kpisFetching) void conferirKpis();
+      if (recuperarCaixa && !caixaFetching) void conferirCaixa();
+    }}>Tentar leituras indisponíveis</Button>}
     {relatorio && !relatorio.completo && <p role="alert" className="text-sm text-warning">Há seção indisponível para revisão; exportação PDF bloqueada. Leituras válidas do Caixa permanecem visíveis.</p>}
     <p className="text-xs text-muted-foreground">{relatorio?.base || "Entradas e saídas: exclusivamente ledger. Contas pagas já registradas no Caixa não são somadas de novo. Valores desconhecidos não são apresentados como zero."}</p>
 

@@ -9,9 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import {
   Settings, MessageCircle, Bell, Building2, Save, RotateCcw,
-  CheckCircle2, Info, Upload, ImageIcon, X, Clock, Send, Zap, AlertTriangle
+  CheckCircle2, Info, Upload, ImageIcon, X, Clock, Zap, AlertTriangle
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { useLocation } from "wouter";
 
 // Variáveis disponíveis - idênticas ao Cobra Fácil
 const VARIAVEIS = [
@@ -69,6 +70,7 @@ const TEMPLATES_PADRAO = {
 
 export default function Configuracoes() {
   const { t } = useTranslation();
+  const [, setLocation] = useLocation();
   const { data: config } = trpc.configuracoes.get.useQuery();
   const utils = trpc.useUtils();
   const saveConfigMutation = trpc.configuracoes.save.useMutation({
@@ -134,14 +136,8 @@ export default function Configuracoes() {
   const [diasLembrete, setDiasLembrete] = useState(String(config?.diasLembrete ?? "3"));
   const [multaDiaria, setMultaDiaria] = useState(String((config as any)?.multaDiaria ?? "0"));
 
-  // Relatório Diário
-  const [horarioRelatorio, setHorarioRelatorio] = useState((config as any)?.horarioRelatorio ?? "08:00");
-  const [telefoneRelatorio, setTelefoneRelatorio] = useState((config as any)?.telefoneRelatorio ?? "");
-  const [relatorioDiarioAtivo, setRelatorioDiarioAtivo] = useState((config as any)?.relatorioDiarioAtivo ?? false);
   // Cobrança automática de juros/multas
   const [jurosMultaAutomatico, setJurosMultaAutomatico] = useState((config as any)?.jurosMultaAutomatico ?? false);
-
-  const relatorioDiarioMutation = trpc.whatsapp.relatorioDiario.useMutation();
 
    // Inserir variável na posição do cursor
   const inserirVariavel = (variavel: string) => {
@@ -466,87 +462,44 @@ export default function Configuracoes() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-primary">
-            Configure o BREVO para envio de Magic Links de acesso ao portal do cliente e lembretes de pagamento por email.
+            Não é possível salvar configurações do BREVO por esta tela. Nenhuma configuração é salva ou enviada por este cartão.
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>API Key do BREVO</Label>
-              <Input className="mt-1 font-mono text-xs" type="password" placeholder="xkeysib-..." />
+              <Input className="mt-1 font-mono text-xs" type="password" placeholder="xkeysib-..." disabled />
             </div>
             <div>
               <Label>Email Remetente</Label>
-              <Input className="mt-1" type="email" placeholder="cobrancas@suaempresa.com" />
+              <Input className="mt-1" type="email" placeholder="cobrancas@suaempresa.com" disabled />
             </div>
           </div>
           <div>
             <Label>Dias de Antecedência para Lembrete</Label>
-            <Input className="mt-1 w-24" type="number" min="1" max="30" value={diasLembrete} onChange={e => setDiasLembrete(e.target.value)} />
+            <Input className="mt-1 w-24" type="number" min="1" max="30" value={diasLembrete} disabled />
           </div>
-          <Button size="sm" className="gap-2" onClick={() => toast.success(t('toast_success.configurações_do_brevo_salvas'))}>
-            <Save className="h-3 w-3" /> Salvar
+          <Button size="sm" className="gap-2" disabled>
+            <Save className="h-3 w-3" /> Salvar indisponível nesta tela
           </Button>
         </CardContent>
       </Card>
 
       {/* Parâmetros Financeiros */}
-      {/* Relatório Diário Automático */}
+      {/* Atalho para a tela existente de Relatório Diário */}
       <Card className="border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary" />
-            Relatório Diário via WhatsApp
+            Relatório Diário
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-primary">
-            Configure o horário para receber o resumo diário (recebimentos, vencimentos e inadimplentes) via WhatsApp.
+            Confira as configurações na tela de Relatório Diário. Este atalho apenas abre a tela; não salva configurações nem envia relatórios.
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>Horário de Envio</Label>
-              <Input className="mt-1" type="time" value={horarioRelatorio} onChange={e => setHorarioRelatorio(e.target.value)} />
-              <p className="text-xs text-muted-foreground mt-1">Horário preferido para receber o relatório</p>
-            </div>
-            <div>
-              <Label>Número WhatsApp (com DDD)</Label>
-              <Input className="mt-1" type="tel" placeholder="11999999999" value={telefoneRelatorio} onChange={e => setTelefoneRelatorio(e.target.value)} />
-              <p className="text-xs text-muted-foreground mt-1">Número que receberá o relatório diário</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <input type="checkbox" id="relatorioDiarioAtivo" checked={relatorioDiarioAtivo} onChange={e => setRelatorioDiarioAtivo(e.target.checked)} className="w-4 h-4 rounded border-border" />
-            <Label htmlFor="relatorioDiarioAtivo" className="cursor-pointer">{t('settings.enableBrowserReminder')}</Label>
-          </div>
-          <div className="flex gap-2">
-            <Button size="sm" className="gap-2" onClick={() => {
-              const saveData = { horarioRelatorio, telefoneRelatorio, relatorioDiarioAtivo: String(relatorioDiarioAtivo) };
-              Promise.all(Object.entries(saveData).map(([k, v]) =>
-                (trpc as any).configuracoes?.salvar?.mutate?.({ chave: k, valor: v })
-              ));
-              toast.success(t('toast_success.configurações_do_relatório_diário_salvas'));
-            }}>
-              <Save className="h-3 w-3" /> Salvar
-            </Button>
-            <Button size="sm" variant="outline" className="gap-2" onClick={() => {
-              relatorioDiarioMutation.mutate({ telefone: telefoneRelatorio }, {
-                onSuccess: (data) => {
-                  if (data?.whatsappUrl) {
-                    window.open(data.whatsappUrl, '_blank');
-                    toast.success(t('toast_success.relatório_gerado_whatsapp_aberto'));
-                  }
-                },
-                onError: () => toast.error(t('toast_error.erro_ao_gerar_relatório'))
-              });
-            }} disabled={relatorioDiarioMutation.isPending}>
-              <Send className="h-3 w-3" /> Enviar Agora
-            </Button>
-          </div>
-          {relatorioDiarioAtivo && horarioRelatorio && (
-            <div className="p-3 rounded-lg bg-success/10 border border-success/20 text-xs text-success">
-              ✅ Lembrete ativo: acesse o CobraPro às <strong>{horarioRelatorio}</strong> para enviar o relatório diário.
-              {telefoneRelatorio && <> O relatório será enviado para <strong>{telefoneRelatorio}</strong>.</>}
-            </div>
-          )}
+          <Button size="sm" className="gap-2" onClick={() => setLocation("/relatorio-diario")}>
+            <Clock className="h-3 w-3" /> Abrir Relatório Diário
+          </Button>
         </CardContent>
       </Card>
 

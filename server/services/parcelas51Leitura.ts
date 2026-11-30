@@ -6,19 +6,22 @@ import { projetarParcela51, projetarContrato51, type MetadadoParcela51 } from '.
 export type FiltroParcelas51 = { status?: string; clienteId?: number; contratoId?: number; dataInicio?: string; dataFim?: string; modalidade?: string; arquivo?: 'operacional' | 'historico' | 'todos' };
 const fail = (): never => { throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Não foi possível confirmar os vínculos/estado51 das parcelas.' }); };
 /** Leitura real, sem importar db/env/router. A prova de vínculo precede RPC51.
- * Não há filtragem financeira REST antes de conferir o conjunto COMPLETO. */
+ * O contrato selecionado delimita o escopo antes do trabalho; dentro dele,
+ * não há filtragem financeira REST antes de conferir o conjunto COMPLETO. */
 export async function listarParcelasEfetivas51(db: FonteLeitura51 | null, uid: number, filtro: FiltroParcelas51 = {}, hoje = dataHojeBrasilia()) {
   if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Fonte de parcelas indisponível.' });
+  if (filtro.contratoId !== undefined && (!Number.isSafeInteger(filtro.contratoId) || filtro.contratoId <= 0 || filtro.contratoId > 2147483647)) return fail();
   const read = (q: () => any) => listarRegistrosEmprestimos(q, uid);
   const collectors = await read(() => db.from('koletores').select('id, user_id, perfil, ativo', { count: 'exact' }).eq('user_id', uid).eq('ativo', true).order('id'));
   if (collectors.length > 1 || collectors.some(c => c.ativo !== true || !['koletor', 'admin', 'gerente'].includes(c.perfil))) return fail();
   const collectorId = collectors[0]?.perfil === 'koletor' ? collectors[0].id : null;
   const contracts = await read(() => {
     let q = db.from('contratos').select('id, user_id, cliente_id, koletor_id, modalidade, status, numero_parcelas, taxa_juros, tipo_taxa, valor_principal', { count: 'exact' }).eq('user_id', uid).order('id');
+    if (filtro.contratoId !== undefined) q = q.eq('id', filtro.contratoId);
     if (collectorId !== null) q = q.eq('koletor_id', collectorId);
     return q;
   });
-  if (contracts.some(c => !Number.isInteger(c.cliente_id) || c.cliente_id <= 0 || (collectorId !== null && c.koletor_id !== collectorId))) return fail();
+  if (contracts.some(c => (filtro.contratoId !== undefined && c.id !== filtro.contratoId) || !Number.isInteger(c.cliente_id) || c.cliente_id <= 0 || (collectorId !== null && c.koletor_id !== collectorId))) return fail();
   const ids = contracts.map(c => c.id);
   if (!ids.length) return [];
   const customerIds = [...new Set(contracts.map(c => c.cliente_id))];

@@ -110,9 +110,9 @@ export default function ContasPagar() {
   const reconciliacao = despesasTrpc.contasPagar.reconciliar.useMutation({ retry: false });
   const habilitado = !!userId && sessaoUi === sessao && capacidades.data?.prospectivasHabilitadas === true && !capacidades.isError;
   const locked = (action: AcaoDespesa) => busy || intencoes.some(i => i.action === action) || !!store?.blocked(action);
-  const ativas = userId && caixa.data?.empresaId === userId ? caixa.data.contas : undefined;
-  const despesaPagar = userId ? lista.data?.find(d => d.id === pagarId) : undefined;
-  const despesaEstornar = userId ? lista.data?.find(d => d.id === estornarId) : undefined;
+  const ativas = userId && !caixa.isError && !caixa.isLoading && !caixa.isFetching && caixa.data?.empresaId === userId ? caixa.data.contas : undefined;
+  const despesaPagar = userId && !lista.isError && !lista.isLoading && !lista.isFetching ? lista.data?.find(d => d.id === pagarId) : undefined;
+  const despesaEstornar = userId && !lista.isError && !lista.isLoading && !lista.isFetching ? lista.data?.find(d => d.id === estornarId) : undefined;
 
   async function enviar(intent: IntencaoDespesaPersistida, s: DespesasIntentStore) {
     if (!habilitado || recovery[intent.idempotencyKey]?.status === 'not_executed') return;
@@ -205,7 +205,7 @@ export default function ContasPagar() {
     {userId && <ConferenciaDespesasCaixa key={`${userId}:${sessao.cacheId}`} userId={userId} atual={pertenceSessao} />}
     <p className="text-sm border rounded-lg p-3">O saldo do livro é automático; não existe sincronização financeira ao abrir a tela. Legado requer conferência. Edição pendente por sucessão20 (metadados49 ou inclusive valor69) e cancelamento lógico têm disponibilidade independente abaixo. Editar por linha seleciona apenas o painel49, com valor preservado e sem confirmar; para alterar inclusive valor, selecione explicitamente a despesa no painel69. A edição69 altera somente esta ocorrência, não a série futura; exclusão física não está disponível. Séries recorrentes são configuradas no painel68 separado, sem pagamento automático. Estorno acrescenta entrada do mesmo valor na conta original, sem apagar a saída; a obrigação fica encerrada.</p>
     {auth.isError ? <p role="alert">Erro ao identificar a sessão. Nenhuma operação disponível.</p> : auth.isLoading ? <p role="status">Carregando sessão...</p> : !userId ? <p role="alert">Autentique-se para consultar despesas.</p> : null}
-    {userId && (capacidades.isError ? <p role="alert">Não foi possível verificar a disponibilidade do trilho. Escritas bloqueadas.</p> : capacidades.isLoading ? <p role="status">Verificando disponibilidade...</p> : !habilitado ? <p role="alert">Despesas prospectivas desabilitadas; nenhum lançamento será feito no legado.</p> : null)}
+    {userId && (capacidades.isError ? <div role="alert">Não foi possível verificar a disponibilidade do trilho. Escritas bloqueadas. <Button variant="outline" disabled={capacidades.isFetching} onClick={() => { if (userId && pertenceSessao() && !capacidades.isFetching) void capacidades.refetch(); }}>Tentar disponibilidade</Button></div> : capacidades.isLoading ? <p role="status">Verificando disponibilidade...</p> : !habilitado ? <p role="alert">Despesas prospectivas desabilitadas; nenhum lançamento será feito no legado.</p> : null)}
     {avisoStorage && <p role="alert" className="text-amber-500 border p-3 rounded-lg break-words">{avisoStorage}</p>}
     {intencoes.length > 0 && <section aria-label="Intenções a conferir" className="space-y-3 border border-amber-500 rounded-lg p-4">
       <h2 className="font-semibold">Intenções mantidas para conferência/retry</h2>
@@ -218,8 +218,8 @@ export default function ContasPagar() {
       </div>)}
     </section>}
     <section aria-label="Resumo de despesas">
-      {!userId ? <p role="status">Resumo indisponível sem sessão.</p> : resumo.isError ? <div role="alert">Resumo indisponível: {resumo.error.message} <Button variant="outline" onClick={() => void resumo.refetch()}>Tentar consulta</Button></div>
-        : resumo.isLoading || !resumo.data ? <p role="status">{userId ? 'Carregando resumo...' : 'Resumo indisponível sem sessão.'}</p>
+      {!userId ? <p role="status">Resumo indisponível sem sessão.</p> : resumo.isError ? <div role="alert">Resumo indisponível: {resumo.error.message} <Button variant="outline" disabled={resumo.isFetching} onClick={() => { if (userId && pertenceSessao() && !resumo.isFetching) void resumo.refetch(); }}>Tentar consulta</Button></div>
+        : resumo.isLoading || resumo.isFetching || !resumo.data ? <p role="status">{userId ? 'Carregando resumo...' : 'Resumo indisponível sem sessão.'}</p>
           : <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[
             ['A pagar', resumo.data.totalPendente, resumo.data.qtdPendente], ['Em atraso', resumo.data.totalAtrasado, resumo.data.qtdAtrasado], ['Pagas (mês BRT)', resumo.data.totalPago, resumo.data.qtdPago],
           ].map(([label, total, qtd]) => <Card key={String(label)}><CardContent className="p-4"><p className="text-sm">{label}</p><p className="text-xl font-bold">{moedaDespesa(String(total))}</p><p className="text-xs">{qtd} contas</p></CardContent></Card>)}</div>}
@@ -230,8 +230,8 @@ export default function ContasPagar() {
     {userId && <EdicaoDespesa69 key={`valor69:${userId}:${sessao.cacheId}`} userId={userId} itens={!lista.isError && !lista.isLoading && !lista.isFetching && lista.data ? lista.data : []} />}
     {userId && <RecorrenciaDespesas68 key={`recorrencia68:${userId}:${sessao.cacheId}`} userId={userId} refreshToken={lista.dataUpdatedAt} {...callbacksRecorrencia68} />}
     <section aria-label="Lista de despesas" className="space-y-3">
-      {!userId ? <p role="status">Consulta indisponível sem sessão.</p> : lista.isError ? <div role="alert">Não foi possível consultar despesas: {lista.error.message} <Button variant="outline" onClick={() => void lista.refetch()}>Tentar consulta</Button></div>
-        : lista.isLoading || !lista.data ? <p role="status">{userId ? 'Carregando despesas...' : 'Consulta indisponível sem sessão.'}</p>
+      {!userId ? <p role="status">Consulta indisponível sem sessão.</p> : lista.isError ? <div role="alert">Não foi possível consultar despesas: {lista.error.message} <Button variant="outline" disabled={lista.isFetching} onClick={() => { if (userId && pertenceSessao() && !lista.isFetching) void lista.refetch(); }}>Tentar consulta</Button></div>
+        : lista.isLoading || lista.isFetching || !lista.data ? <p role="status">{userId ? 'Carregando despesas...' : 'Consulta indisponível sem sessão.'}</p>
           : lista.data.length === 0 ? <p>Nenhuma conta encontrada para este filtro.</p>
             : lista.data.map(d => <Card key={d.id}><CardContent className="p-4 space-y-2">
               <div className="flex justify-between gap-3"><div><p className="font-semibold">{d.descricao}</p><p className="text-xs text-muted-foreground">#{d.id} · {categorias[d.categoria as keyof typeof categorias] ?? d.categoria} · Vence: {dataLabel(d.dataVencimento)}</p></div><div className="text-right"><p className="font-bold">{moedaDespesa(d.valor)}</p><Badge variant="outline">{d.status === 'cancelada' ? (d.dataPagamento === null ? 'Cancelada sem baixa' : 'Estornada (baixa preservada)') : (statuses[d.status as keyof typeof statuses] ?? d.status)}</Badge></div></div>
@@ -256,8 +256,8 @@ export default function ContasPagar() {
     </DialogContent></Dialog>
     <Dialog open={pagarId !== null} onOpenChange={v => { if (!v && !busy) setPagarId(null); }}><DialogContent><DialogHeader><DialogTitle>Registrar pagamento</DialogTitle></DialogHeader>
       <p>{despesaPagar?.descricao} — {despesaPagar ? moedaDespesa(despesaPagar.valor) : 'Requer conferência'}</p><p className="text-sm">A baixa utiliza o valor original, sem editar saldo-base. Data civil BRT fixada ao confirmar a primeira intenção.</p>
-      {caixa.isError ? <p role="alert">Erro ao consultar contas de Caixa. Não é lista vazia.</p> : caixa.isLoading || !caixa.data ? <p role="status">Carregando contas de Caixa...</p> : !ativas?.length ? <p>Nenhuma conta ativa disponível.</p> : <><Label>Conta de Caixa</Label><Select disabled={locked('pagar')} value={contaCaixaId} onValueChange={setContaCaixaId}><SelectTrigger><SelectValue placeholder="Selecionar conta" /></SelectTrigger><SelectContent>{ativas.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.nome}</SelectItem>)}</SelectContent></Select></>}
-      <Button onClick={baixa} disabled={!habilitado || locked('pagar') || !despesaPagar?.podePagar || lista.isError || caixa.isError || caixa.isLoading || !contaCaixaId}>Confirmar baixa integral</Button>
+      {caixa.isError ? <div role="alert">Erro ao consultar contas de Caixa. Não é lista vazia. <Button variant="outline" disabled={caixa.isFetching} onClick={() => { if (userId && pertenceSessao() && !caixa.isFetching) void caixa.refetch(); }}>Tentar contas de Caixa</Button></div> : caixa.isLoading || caixa.isFetching || !caixa.data ? <p role="status">Carregando contas de Caixa...</p> : !ativas?.length ? <p>Nenhuma conta ativa disponível.</p> : <><Label>Conta de Caixa</Label><Select disabled={locked('pagar')} value={contaCaixaId} onValueChange={setContaCaixaId}><SelectTrigger><SelectValue placeholder="Selecionar conta" /></SelectTrigger><SelectContent>{ativas.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.nome}</SelectItem>)}</SelectContent></Select></>}
+      <Button onClick={baixa} disabled={!habilitado || locked('pagar') || !despesaPagar?.podePagar || lista.isError || caixa.isError || caixa.isLoading || caixa.isFetching || !contaCaixaId}>Confirmar baixa integral</Button>
     </DialogContent></Dialog>
     <Dialog open={estornarId !== null} onOpenChange={v => { if (!v && !busy) setEstornarId(null); }}><DialogContent><DialogHeader><DialogTitle>Estornar baixa original (não excluir)</DialogTitle></DialogHeader>
       <p className="text-sm">Entrada de {despesaEstornar ? moedaDespesa(despesaEstornar.valor) : 'valor requer conferência'} na mesma conta #{despesaEstornar?.contaCaixaId}. A saída original será preservada e não haverá novo pagamento desta obrigação.</p>

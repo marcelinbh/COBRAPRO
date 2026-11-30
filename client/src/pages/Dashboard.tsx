@@ -119,13 +119,20 @@ export default function Dashboard() {
   const [, setLocation] = useLocation();
   const { data: meuKoletor } = trpc.cobradores.me.useQuery();
   const isKoletor = meuKoletor?.perfil === 'koletor';
-  const { data: kpis, isLoading: kpisLoading, isError: kpisFalhou, error: kpisErro, refetch: conferirKpis } = trpc.dashboard.kpis.useQuery(undefined, { retry: false });
-  const { data: parcelasHojeData, isLoading: hojeLoading, isError: hojeFalhou } = trpc.dashboard.parcelasHoje.useQuery();
-  const { data: atrasadasData, isLoading: atrasadasLoading, isError: atrasadasFalhou } = trpc.dashboard.parcelasAtrasadas.useQuery();
-  const { data: fluxoMensal, isLoading: fluxoLoading, isError: fluxoFalhou, refetch: conferirFluxo } = trpc.dashboard.fluxoMensal.useQuery(undefined, { retry: false });
-  const { data: scoreData, isLoading: scoreLoading, isError: scoreFalhou, error: scoreErro, refetch: conferirScore } = trpc.dashboard.scoreNegocio.useQuery(undefined, { retry: false });
-  const { data: atencao, isLoading: atencaoLoading, isError: atencaoFalhou } = trpc.dashboard.precisaAtencao.useQuery();
-  const { data: tendencia, isLoading: tendenciaLoading, isError: tendenciaFalhou, refetch: conferirTendencia } = trpc.dashboard.tendenciaJuros.useQuery(undefined, { retry: false });
+  const { data: kpis, isLoading: kpisCarregando, isFetching: kpisFetching, isError: kpisFalhou, error: kpisErro, refetch: conferirKpis } = trpc.dashboard.kpis.useQuery(undefined, { retry: false });
+  const kpisLoading = kpisCarregando || kpisFetching;
+  const { data: parcelasHojeData, isLoading: hojeCarregando, isFetching: hojeFetching, isError: hojeFalhou, refetch: conferirHoje } = trpc.dashboard.parcelasHoje.useQuery();
+  const hojeLoading = hojeCarregando || hojeFetching;
+  const { data: atrasadasData, isLoading: atrasadasCarregando, isFetching: atrasadasFetching, isError: atrasadasFalhou, refetch: conferirAtrasadas } = trpc.dashboard.parcelasAtrasadas.useQuery();
+  const atrasadasLoading = atrasadasCarregando || atrasadasFetching;
+  const { data: fluxoMensal, isLoading: fluxoCarregando, isFetching: fluxoFetching, isError: fluxoFalhou, refetch: conferirFluxo } = trpc.dashboard.fluxoMensal.useQuery(undefined, { retry: false });
+  const fluxoLoading = fluxoCarregando || fluxoFetching;
+  const { data: scoreData, isLoading: scoreCarregando, isFetching: scoreFetching, isError: scoreFalhou, error: scoreErro, refetch: conferirScore } = trpc.dashboard.scoreNegocio.useQuery(undefined, { retry: false });
+  const scoreLoading = scoreCarregando || scoreFetching;
+  const { data: atencao, isLoading: atencaoCarregando, isFetching: atencaoFetching, isError: atencaoFalhou, refetch: conferirAtencao } = trpc.dashboard.precisaAtencao.useQuery();
+  const atencaoLoading = atencaoCarregando || atencaoFetching;
+  const { data: tendencia, isLoading: tendenciaCarregando, isFetching: tendenciaFetching, isError: tendenciaFalhou, refetch: conferirTendencia } = trpc.dashboard.tendenciaJuros.useQuery(undefined, { retry: false });
+  const tendenciaLoading = tendenciaCarregando || tendenciaFetching;
   const relatorioDiarioMutation = trpc.whatsapp.relatorioDiario.useMutation({
     onSuccess: (data) => {
       window.open(data.whatsappUrl, '_blank');
@@ -136,15 +143,17 @@ export default function Dashboard() {
 
   const chartData = fluxoMensal ?? [];
   const tendenciaData = tendencia ?? [];
-  const parcelasHoje = hojeFalhou ? undefined : parcelasHojeData;
-  const atrasadas = atrasadasFalhou ? undefined : atrasadasData;
-  const saude = kpis && !kpisFalhou ? saudeCarteiraDashboard(kpis.totalReceber, kpis.totalInadimplente) : null;
+  const parcelasHoje = hojeFalhou || hojeLoading ? undefined : parcelasHojeData;
+  const atrasadas = atrasadasFalhou || atrasadasLoading ? undefined : atrasadasData;
+  const saude = kpis && !kpisFalhou && !kpisLoading ? saudeCarteiraDashboard(kpis.totalReceber, kpis.totalInadimplente) : null;
   const taxaInadimplencia = saude ? saude.taxaInadimplencia.toFixed(1) : '—';
-  const kpisIndisponiveis = kpisFalhou || (!kpisLoading && !kpis) || (!!kpis && !saude);
+  const kpisIndisponiveis = kpisFalhou || (!kpisLoading && !kpis) || (!!kpis && !kpisLoading && !saude);
   const fluxoIndisponivel = fluxoFalhou || (!fluxoLoading && !Array.isArray(fluxoMensal));
   const tendenciaIndisponivel = tendenciaFalhou || (!tendenciaLoading && !Array.isArray(tendencia));
-  const { data: resumoCaixa, isLoading: caixaLoading, isError: caixaFalhou, refetch: conferirCaixa } = trpc.dashboard.resumoCaixa.useQuery(undefined, { enabled: kpisIndisponiveis, retry: false });
-  const caixa = kpisIndisponiveis ? (caixaFalhou ? undefined : resumoCaixa) : kpis;
+  const { data: resumoCaixa, isLoading: caixaCarregando, isFetching: caixaFetching, isError: caixaFalhou, refetch: conferirCaixa } = trpc.dashboard.resumoCaixa.useQuery(undefined, { enabled: kpisIndisponiveis, retry: false });
+  const caixaLoading = caixaCarregando || caixaFetching;
+  const caixa = kpisIndisponiveis ? (caixaFalhou || caixaLoading ? undefined : resumoCaixa) : kpisLoading ? undefined : kpis;
+  const consultasEmAndamento = kpisFetching || caixaFetching || fluxoFetching || tendenciaFetching || scoreFetching || hojeFetching || atrasadasFetching || atencaoFetching;
   const moedaCaixa = (valor: number | undefined) => valor !== undefined ? formatarMoeda(valor) : (kpisIndisponiveis ? caixaFalhou ? 'Indisponível' : caixaLoading ? '...' : 'Indisponível' : kpisLoading ? '...' : 'Indisponível');
   const numeroCaixa = (valor: number | undefined) => valor !== undefined ? String(valor) : (kpisIndisponiveis ? caixaFalhou ? 'Indisponível' : caixaLoading ? '...' : 'Indisponível' : kpisLoading ? '...' : 'Indisponível');
   const moedaKpi = (valor: number | undefined) => kpisIndisponiveis ? 'Indisponível' : kpisLoading ? '...' : valor === undefined ? 'Indisponível' : formatarMoeda(valor);
@@ -196,11 +205,15 @@ export default function Dashboard() {
       {!isKoletor && kpisIndisponiveis && (
         <div role="alert" className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning space-y-2">
           <p>{kpisFalhou ? kpisErro?.message : !kpis ? 'Consulta concluída sem dados financeiros; revisão necessária.' : 'Base da carteira inconsistente; revisão necessária.'} Valores e saúde da carteira não apresentados. O Caixa é conferido separadamente, sem recalcular dívidas.</p>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" variant="outline" disabled={consultasEmAndamento} onClick={() => {
+            if (consultasEmAndamento) return;
             void conferirKpis(); void conferirCaixa(); void conferirFluxo(); void conferirTendencia(); void conferirScore();
+            void conferirHoje(); void conferirAtrasadas(); void conferirAtencao();
           }}>Tentar novamente</Button>
         </div>
       )}
+
+      {!isKoletor && kpisIndisponiveis && caixaFalhou && <div role="alert" className="text-sm text-warning">Caixa indisponível para conferência. <Button size="sm" variant="outline" disabled={caixaFetching} onClick={() => { if (!caixaFetching) void conferirCaixa(); }}>Tentar Caixa</Button></div>}
 
       {/* KPI Cards - ocultos para koletores */}
       {!isKoletor && <div className="grid grid-cols-3 md:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-4">
@@ -248,7 +261,7 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col items-center gap-3">
-              {scoreFalhou ? <p role="alert" className="text-sm text-warning">Score indisponível; revisão necessária. {scoreErro?.message}</p>
+              {scoreFalhou ? <div role="alert" className="text-sm text-warning">Score indisponível; revisão necessária. {scoreErro?.message} <Button size="sm" variant="outline" disabled={scoreFetching} onClick={() => { if (!scoreFetching) void conferirScore(); }}>Tentar score</Button></div>
                 : scoreLoading ? <p className="text-sm text-muted-foreground">Carregando score...</p>
                 : !scoreData ? <p className="text-sm text-warning">Score indisponível.</p>
                 : scoreData.score === null ? <p className="text-sm text-muted-foreground">Sem base financeira para score (leitura vazia confirmada).</p>
@@ -282,7 +295,7 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {atencaoFalhou && <p role="alert" className="text-sm text-warning">Não foi possível consultar os alertas financeiros.</p>}
+              {atencaoFalhou && <div role="alert" className="text-sm text-warning">Não foi possível consultar os alertas financeiros. <Button size="sm" variant="outline" disabled={atencaoFetching} onClick={() => { if (!atencaoFetching) void conferirAtencao(); }}>Tentar alertas</Button></div>}
               {/* Vence esta semana */}
               <div
                 className="flex items-center justify-between p-3 rounded-lg bg-warning/5 border border-warning/20 cursor-pointer hover:border-warning/40 transition-colors"
@@ -350,7 +363,7 @@ export default function Dashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {fluxoIndisponivel ? <p role="alert" className="text-sm text-warning">Fluxo indisponível; valores não calculados.</p> : fluxoLoading ? <p className="text-sm text-muted-foreground">Carregando...</p> : (
+            {fluxoIndisponivel ? <div role="alert" className="text-sm text-warning">Fluxo indisponível; valores não calculados. <Button size="sm" variant="outline" disabled={fluxoFetching} onClick={() => { if (!fluxoFetching) void conferirFluxo(); }}>Tentar fluxo</Button></div> : fluxoLoading ? <p className="text-sm text-muted-foreground">Carregando...</p> : (
             <ResponsiveContainer width="100%" height={180}>
               <AreaChart data={chartData}>
                 <defs>
@@ -416,7 +429,7 @@ export default function Dashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {tendenciaIndisponivel ? <p role="alert" className="text-sm text-warning">Tendência indisponível; valores não calculados.</p> : tendenciaLoading ? <p className="text-sm text-muted-foreground">Carregando...</p> : (
+            {tendenciaIndisponivel ? <div role="alert" className="text-sm text-warning">Tendência indisponível; valores não calculados. <Button size="sm" variant="outline" disabled={tendenciaFetching} onClick={() => { if (!tendenciaFetching) void conferirTendencia(); }}>Tentar tendência</Button></div> : tendenciaLoading ? <p className="text-sm text-muted-foreground">Carregando...</p> : (
             <ResponsiveContainer width="100%" height={160}>
               <BarChart data={tendenciaData} barSize={28}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.01 240)" vertical={false} />
@@ -451,7 +464,7 @@ export default function Dashboard() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {hojeFalhou && <p role="alert" className="text-sm text-warning">Consulta de parcelas indisponível.</p>}
+            {hojeFalhou && <div role="alert" className="text-sm text-warning">Consulta de parcelas indisponível. <Button size="sm" variant="outline" disabled={hojeFetching} onClick={() => { if (!hojeFetching) void conferirHoje(); }}>Tentar parcelas de hoje</Button></div>}
             {hojeLoading && <p className="text-sm text-muted-foreground">Carregando...</p>}
             {parcelasHoje?.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-4">{t('common.noData')}</p>
@@ -485,7 +498,7 @@ export default function Dashboard() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {atrasadasFalhou && <p role="alert" className="text-sm text-warning">Consulta de parcelas indisponível.</p>}
+            {atrasadasFalhou && <div role="alert" className="text-sm text-warning">Consulta de parcelas indisponível. <Button size="sm" variant="outline" disabled={atrasadasFetching} onClick={() => { if (!atrasadasFetching) void conferirAtrasadas(); }}>Tentar parcelas atrasadas</Button></div>}
             {atrasadasLoading && <p className="text-sm text-muted-foreground">Carregando...</p>}
             {atrasadas?.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-4">{t('common.noData')}</p>

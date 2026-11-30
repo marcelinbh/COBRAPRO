@@ -6,7 +6,7 @@ import { proposta53,intent53,quote53,estado53,type Intent53,type Proposta53 } fr
 import { canonical51 } from '../../../shared/obrigacoes51';
 import { read53,send53,close53,type Scope53 } from '@/lib/sucessores53Journal';
 export function ManutencaoSucessor53({contratoId,onSuccess}:{contratoId:number;onSuccess?:()=>void|Promise<void>}){
- const auth=trpc.auth.me.useQuery(undefined,{retry:false});const owner=auth.data?.id;
+ const auth=trpc.auth.me.useQuery(undefined,{retry:false,refetchOnMount:false});const owner=auth.data?.id;
  const session=trpc.sucessores53.sessao.useQuery(undefined,{enabled:!!owner,retry:false,staleTime:0,gcTime:0,refetchOnMount:'always',refetchOnWindowFocus:true});
  const scope:Scope53|undefined=session.data&&session.data.userId===owner&&!session.isFetching?{ownerId:owner!,sessionScope:session.data.sessionScope,contratoId}:undefined;
  const stateQuery=trpc.sucessores53.estado.useQuery({contratoId},{enabled:!!scope,retry:false,staleTime:0,gcTime:0});

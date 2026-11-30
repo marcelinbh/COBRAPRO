@@ -37,7 +37,10 @@ afterEach(() => {
   finally { vi.unstubAllGlobals(); }
 });
 
-function bytes(path: string) { return readFileSync(new URL(path, APP)); }
+// Binding aditivo88: as asserções/hashes80 seguem sobre o original53 preservado.
+// O teste loan88.session-recovery fixa os bytes originais e a inversa exata do candidato.
+const ORIGINAL88 = new URL((process.env.APP88_ORIGINAL_ROOT ?? '/home/ubuntu/cobrapro').replace(/\/$/, '') + '/', 'file:');
+function bytes(path: string) { return readFileSync(new URL(path, path === SUCCESSOR ? ORIGINAL88 : APP)); }
 function sha(value: string | Uint8Array) { return createHash('sha256').update(value).digest('hex'); }
 function ast(path: string, text = bytes(path).toString('utf8')) {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true,

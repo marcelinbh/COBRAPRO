@@ -8,7 +8,11 @@ import { normalizarTaxa48,normalizarMoeda48,alteracao48,scopedIntent48,persistir
 type Props48={contratoId:number;parcelasIds:number[];onSuccess?:()=>void};
 export function ManutencaoJuros48({contratoId,parcelasIds,onSuccess}:Props48){
  const session=trpc.manutencaoFinanceira48.sessao.useQuery(undefined,{refetchOnMount:'always',refetchOnWindowFocus:true,retry:false});
- return session.data&&!session.isFetching&&!session.isError?<JurosSessao48 key={`${session.data.sessionScope}:${contratoId}`} contratoId={contratoId} parcelasIds={parcelasIds} userId={session.data.userId} scope={session.data.sessionScope} onSuccess={onSuccess}/>:<Button disabled variant="outline">Conferindo sessão / manutenção...</Button>;
+ const estado={pendente:session.status==='pending',erro:session.status==='error',semSucesso:session.isSuccess===false};
+ if(session.isFetching||session.isPending||session.isLoading||estado.pendente||session.fetchStatus==='fetching'||session.fetchStatus==='paused')return <Button disabled variant="outline">Conferindo sessão / manutenção...</Button>;
+ const dadosAtuais=session.data&&Number.isSafeInteger(session.data.userId)&&session.data.userId>0&&session.data.userId<=2147483647&&typeof session.data.sessionScope==='string'&&/^[a-f0-9]{64}$/.test(session.data.sessionScope);
+ if(session.isError||session.error||estado.semSucesso||estado.erro||!session.data||!dadosAtuais)return <div role="alert"><p>Não foi possível confirmar a sessão de manutenção. Nenhum pedido enviado.</p><Button variant="outline" onClick={()=>void session.refetch().catch(()=>undefined)}>Conferir sessão novamente</Button></div>;
+ return <JurosSessao48 key={`${session.data.sessionScope}:${contratoId}`} contratoId={contratoId} parcelasIds={parcelasIds} userId={session.data.userId} scope={session.data.sessionScope} onSuccess={onSuccess}/>;
 }
 export function JurosSessao48({contratoId,parcelasIds,userId,scope,onSuccess}:Props48&{userId:number;scope:string}){
  const [open,setOpen]=useState(false),[acao,setAcao]=useState<Alteracao48['acao']>('juros'),[valor,setValor]=useState(''),[parcela,setParcela]=useState(''),[motivo,setMotivo]=useState(''),[consent,setConsent]=useState(false),[pending,setPending]=useState<ScopedIntent48|null>(null),[proof,setProof]=useState<Closure48|null>(null),[ready,setReady]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');

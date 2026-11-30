@@ -52,7 +52,7 @@ function mapModalidadeParaContrato(mod: Modalidade): string {
     case "emprestimo_diario": return "diario";
     case "emprestimo_semanal": return "semanal";
     case "emprestimo_quinzenal": return "quinzenal";
-    case "tabela_price": return "mensal";
+    case "tabela_price": return "tabela_price";
     case "desconto_cheque": return "mensal";
     default: return "mensal";
   }
