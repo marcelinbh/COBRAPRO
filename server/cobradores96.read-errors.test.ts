@@ -19,7 +19,17 @@ import { z } from 'zod';
  */
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixture = JSON.parse(readFileSync(new URL('./cobradores96.read-errors.fixture.json', import.meta.url), 'utf8'));
-const candidateSource = readFileSync(resolve(root, 'server/routers.ts'), 'utf8');
+// Harness-only98 binding: undo ONLY the unrelated Clientes callback, retaining
+// the actual installed96 callbacks and EVERY original96 expectation unchanged.
+const installedSource98 = readFileSync(resolve(root, 'server/routers.ts'), 'utf8');
+const fixture98 = JSON.parse(readFileSync(new URL('./clientes98.pagination.fixture.json', import.meta.url), 'utf8'));
+if (sha256(installedSource98) !== fixture98.candidate.sha256 || fixture98.regions.length !== 1
+  || fixture98.regions[0].procedure !== 'list' || fixture98.original.sha256 !== 'f82ad849fa0ffcbc872c4351193221146e4583a0aeed0c34267f0021d738ae4b'
+  || installedSource98.split(fixture98.regions[0].candidate).length !== 2) throw new Error('98 source binding mismatch');
+const candidateSource = installedSource98.replace(fixture98.regions[0].candidate, fixture98.regions[0].original);
+if (candidateSource !== fixture98.original.fullSource || sha256(candidateSource) !== fixture98.original.sha256) {
+  throw new Error('98 inverse is not the exact original97 full source');
+}
 const originalSource: string = fixture.original.fullSource;
 const OWNER: number = fixture.owner;
 const INPUT: { mes: number; ano: number } = fixture.input;

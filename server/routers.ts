@@ -343,13 +343,56 @@ const clientesRouter = router({
       if (rows === undefined) {
         const supabase = await getSupabaseClientAsync();
         if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Banco de dados indisponível' });
-        let query = supabase.from('clientes').select('*').order('createdAt', { ascending: false }).eq('user_id', ctx.user.id);
-        if (input?.ativo !== undefined) query = query.eq('ativo', input.ativo);
-        const { data, error } = await query;
-        if (error || !Array.isArray(data)) {
-          throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar os clientes. Tente novamente.' });
+        const falhaConsulta = () => new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar os clientes. Tente novamente.' });
+        const tamanhoPagina = 200;
+        const maxPaginas = 100;
+        let totalInicial: number | undefined;
+        const ids = new Set<number>();
+        let anterior: { instante: number; fracao: string; id: number } | undefined;
+        rows = [];
+        // Count é filtrado por owner/ativo em cada página; não é um snapshot entre requisições.
+        for (let pagina = 0; pagina < maxPaginas; pagina++) {
+          const inicio = rows.length;
+          let query = supabase.from('clientes').select('*', { count: 'exact' })
+            .order('createdAt', { ascending: false }).order('id', { ascending: false })
+            .eq('user_id', ctx.user.id);
+          if (input?.ativo !== undefined) query = query.eq('ativo', input.ativo);
+          let resultado;
+          try {
+            resultado = await query.range(inicio, inicio + tamanhoPagina - 1);
+          } catch {
+            throw falhaConsulta();
+          }
+          if (!resultado || typeof resultado !== 'object') throw falhaConsulta();
+          const { data, error, count } = resultado;
+          if (error || !Array.isArray(data) || !Number.isSafeInteger(count) || count === null || count < 0) {
+            throw falhaConsulta();
+          }
+          if (totalInicial === undefined) totalInicial = count;
+          if (count !== totalInicial || data.length > tamanhoPagina || inicio + data.length > totalInicial
+            || (data.length === 0 && inicio < totalInicial)) throw falhaConsulta();
+          for (const row of data) {
+            if (!row || !Number.isSafeInteger(row.id) || row.id <= 0 || ids.has(row.id)
+              || row.user_id !== ctx.user.id || (input?.ativo !== undefined && row.ativo !== input.ativo)) {
+              throw falhaConsulta();
+            }
+            const criacao = row.createdAt ?? row.created_at;
+            const instante = typeof criacao === 'string' ? Date.parse(criacao) : NaN;
+            if (!Number.isFinite(instante)) throw falhaConsulta();
+            // PostgreSQL pode preservar microssegundos que Date.parse trunca a milissegundos.
+            const fracao = ((criacao as string).match(/\.(\d+)/)?.[1] ?? '').padEnd(9, '0').slice(3, 9);
+            if (anterior && (instante > anterior.instante || (instante === anterior.instante
+              && (fracao > anterior.fracao || (fracao === anterior.fracao && row.id >= anterior.id))))) {
+              throw falhaConsulta();
+            }
+            ids.add(row.id);
+            anterior = { instante, fracao, id: row.id };
+          }
+          rows.push(...data);
+          if (rows.length === totalInicial) break;
+          // Avançar pelas linhas recebidas, inclusive quando o teto REST é menor que 200.
         }
-        rows = data;
+        if (rows.length !== totalInicial) throw falhaConsulta();
       }
       rows = rows.map(mapClienteFromRest);
       if (input?.busca) rows = rows.filter(c => clienteCorrespondeBusca(c, input.busca!));
