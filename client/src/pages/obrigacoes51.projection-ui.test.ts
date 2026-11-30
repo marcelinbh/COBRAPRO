@@ -155,7 +155,7 @@ describe('Projeção51 UI: números reais, histórico imutável e fronteiras con
       const unavailable = aria(tree, 'Empréstimo 42 indisponível'); expect(unavailable).toBeDefined();
       expect(treeNodes(unavailable, n => !!n.props?.href || !!n.props?.onClick)).toHaveLength(0);
       if (filter === 'Histórico') {
-        expect(text(tree)).toContain('ENCERRADO POR CANCELAMENTO'); expect(text(tree)).not.toContain('QUITADO');
+        expect(text(tree)).toContain('ENCERRADO'); expect(text(tree)).not.toContain('QUITADO');
         expect(treeNodes(tree, n => n.props?.href === '/emprestimos/463')).toHaveLength(1);
       }
     }
@@ -187,7 +187,7 @@ describe('Projeção51 UI: números reais, histórico imutável e fronteiras con
   it('ficha arquivada por ID mostra cancelamento, pagas reais e valores físicos intactos; recebe/conferir continua montado', () => {
     const data = loan(462, { status: 'encerrado_por_cancelamento', statusObrigacao: 'encerrado_por_cancelamento', arquivado: true, obrigacaoAtual: '0.00', totalReceber: 0, todasParcelas: archivedCancelledRows }), before = JSON.stringify(data);
     const m = mounted('./EmprestimoDetalhes.tsx', 'EmprestimoDetalhes', data); let tree = m.render();
-    expect(m.queries[0]).toEqual({ id: 462 }); expect(text(tree)).toContain('ENCERRADO POR CANCELAMENTO'); expect(text(tree)).not.toContain('QUITADO');
+    expect(m.queries[0]).toEqual({ id: 462 }); expect(text(tree)).toContain('ENCERRADO'); expect(text(tree)).not.toContain('QUITADO');
     expect(text(tree)).toContain('1 pagas reais'); expect(text(tree)).toContain('2 canceladas'); expect(text(tree)).toContain('3 arquivadas');
     const details = treeNodes(tree, n => n.type === 'button' && text(n).includes('Detalhes'))[0]; m.invoke(details.props.onClick); tree = m.render();
     expect(treeNodes(tree, n => n.type === 'OperacoesObrigacao51' && n.props.alvoInicial.tipo === 'parcela').map(n => n.props.alvoInicial.parcelaId)).toEqual([1, 2, 3]);

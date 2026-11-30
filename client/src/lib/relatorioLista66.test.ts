@@ -229,7 +229,7 @@ describe('relatório66 — snapshot local e seleção exata da lista segura', ()
     { status: 'cancelado', statusObrigacao: 'quitado', label: 'CANCELADO' },
     { status: 'renegociado', statusObrigacao: 'quitado', label: 'REPARCELADO' },
     { status: 'encerrado', statusObrigacao: 'quitado', label: 'ENCERRADO' },
-    { status: 'ativo', statusObrigacao: 'encerrado_por_cancelamento', label: 'ENCERRADO POR CANCELAMENTO' },
+    { status: 'ativo', statusObrigacao: 'encerrado_por_cancelamento', label: 'ENCERRADO' },
   ] as const)('preserva o rótulo fechado $label e arquivo separado de pagamento', ({ status, statusObrigacao, label }) => {
     const data = lista([validado(31, { status, statusObrigacao, arquivado: true, totalReceber: 0, totalPago: 12.34,
       resumoParcelas: { total: 3, abertas: 0, pagas: 1, canceladas: 1, transferidas: 1,

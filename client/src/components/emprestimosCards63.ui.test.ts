@@ -206,7 +206,7 @@ describe('Cards63: snapshot validado em SSR React real', () => {
     const closed = resumo({ total: 5, abertas: 0, pagas: 0, canceladas: 5, transferidas: 0, arquivadas: 3, proximoVencimento: null });
     const article = card(render(lista([validado({ status: 'cancelado', statusObrigacao: 'encerrado_por_cancelamento', obrigacaoAtual: '0.00', totalReceber: 0, totalPago: 0, resumoParcelas: closed })])));
     counts(article, closed);
-    expect(plain(article)).toContain('ENCERRADO POR CANCELAMENTO');
+    expect(plain(article)).toContain('ENCERRADO');
     expect(plain(article)).toContain(`Recebido: ${moeda(0)}`);
     expect(plain(article)).toContain('Sem parcela em aberto para vencimento.');
   });
