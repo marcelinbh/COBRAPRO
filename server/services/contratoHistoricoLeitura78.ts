@@ -27,7 +27,7 @@ export type FonteHistorico78 = Readonly<{
 const pais78 = z.array(z.object({ id: int32_51, user_id: int32_51 }).strict()).max(1);
 const linhas78 = z.array(z.object({
   id: int32_51,
-  user_id: int32_51,
+  user_id: z.string(),
   contrato_id: int32_51,
   tipo: z.string(),
   descricao: z.string(),
@@ -107,7 +107,7 @@ export async function lerContratoHistorico78(
   }
 
   const linhas = validar78(linhas78, await consultar78(() => leitura.from('contrato_historico')
-    .select('id,user_id,contrato_id,tipo,descricao,valor_anterior,valor_novo,created_at')
+    .select('id,user_id,contrato_id,tipo,descricao,valor_anterior::text,valor_novo::text,created_at')
     .eq('contrato_id', contratoId)
     .eq('user_id', ownerId)
     .order('created_at', { ascending: false })
@@ -116,7 +116,7 @@ export async function lerContratoHistorico78(
 
   const ids = new Set<number>();
   for (const linha of linhas) {
-    if (linha.user_id !== ownerId || linha.contrato_id !== contratoId || ids.has(linha.id)) {
+    if (linha.user_id !== String(ownerId) || linha.contrato_id !== contratoId || ids.has(linha.id)) {
       throw falhaLeitura78();
     }
     ids.add(linha.id);

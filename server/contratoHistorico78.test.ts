@@ -35,7 +35,7 @@ const ROUTER_FILE = new URL('./routers.ts', import.meta.url);
 const HELPER_FILE = new URL('./services/contratoHistoricoLeitura78.ts', import.meta.url);
 const RAW = 'RAW78 segredo-fixture SQL SELECT private_table token=NAO_EXIBIR';
 const OWNER = 71, CID = 12, TOKEN_A = 'cookie-A-fixture78', TOKEN_B = 'cookie-B-fixture78';
-const COLUNAS = 'id,user_id,contrato_id,tipo,descricao,valor_anterior,valor_novo,created_at';
+const COLUNAS = 'id,user_id,contrato_id,tipo,descricao,valor_anterior::text,valor_novo::text,created_at';
 type Item78 = {
   id: number; tipo: string; descricao: string; valorAnterior: string | null;
   valorNovo: string | null; createdAt: string;
@@ -62,7 +62,7 @@ const input78 = (owner = OWNER, token = TOKEN_A, contratoId = CID) => ({ ownerId
 const parentRow = (owner = OWNER, id = CID) => ({ id, user_id: owner });
 function historyRow(extra: Record<string, unknown> = {}) {
   return {
-    id: 81, user_id: OWNER, contrato_id: CID, tipo: 'tipo_legado_desconhecido',
+    id: 81, user_id: String(OWNER), contrato_id: CID, tipo: 'tipo_legado_desconhecido',
     descricao: 'Registro legado literal, não confirmação financeira', valor_anterior: null,
     valor_novo: 'referência textual antiga: 1,00 (sem cálculo)', created_at: '2026-01-01T10:00:00+00:00',
     ...extra,
@@ -549,7 +549,7 @@ describe('78 Supabase SDK real + fetchMemory: prova-pai antes do histórico', ()
     assertQueries(source.urls); expect(source.fetchMemory).toHaveBeenCalledTimes(2);
   });
   it('empresa B com mesmo contrato só recebe identidade/filtros atuais, nunca owner A', async () => {
-    const rows = [historyRow({ user_id: 72 })];
+    const rows = [historyRow({ user_id: '72' })];
     const source = memorySource(httpOK(rows), httpOK([parentRow(72)])); useSource(source);
     await expect(request(input78(72), context(72))).resolves.toEqual({ ownerId: 72, sessionScope: scope(72), contratoId: CID, itens: rows.map(item) });
     assertQueries(source.urls, 72); expect(source.urls.every(url => url.searchParams.get('user_id') !== 'eq.71')).toBe(true);
@@ -567,7 +567,7 @@ const invalidRows: [string, unknown[]][] = [
   ['id fracionário', [historyRow({ id: 1.5 })]], ['id acima int32', [historyRow({ id: 2147483648 })]],
   ['id string', [historyRow({ id: '81' })]], ['id ausente', [historyRow({ id: undefined })]],
   ['owner cruzado', [historyRow({ user_id: 72 })]], ['owner null', [historyRow({ user_id: null })]],
-  ['owner string', [historyRow({ user_id: '71' })]], ['owner ausente', [historyRow({ user_id: undefined })]],
+  ['owner textual não canônico', [historyRow({ user_id: '071' })]], ['owner ausente', [historyRow({ user_id: undefined })]],
   ['contrato cruzado', [historyRow({ contrato_id: 13 })]], ['contrato null', [historyRow({ contrato_id: null })]],
   ['contrato string', [historyRow({ contrato_id: '12' })]], ['contrato ausente', [historyRow({ contrato_id: undefined })]],
   ['IDs duplicados', [historyRow(), historyRow()]],
