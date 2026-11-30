@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "page": "client/src/pages/Usuarios.tsx",
+  "original": {
+    "headInformed": "3a9be8cbf1f6dcc50a99a7d94aeed2f66a187cad",
+    "sha256": "5c15fea4ce1a898c126b9fa1d101ac5c26e70f3a2a35517a91a7b786be1fa20f",
+    "bytes": 16030
+  },
+  "candidate": {
+    "sha256": "4124f698f76244db4aeb64c73b036a821bc223fcdd06980bbf779c5e0037a511",
+    "bytes": 17657
+  },
+  "regions": [
+    {
+      "id": "query-list",
+      "original": "  const { data: cobradores = [], refetch } = trpc.cobradores.list.useQuery();\n",
+      "candidate": "  const { data: cobradores = [], refetch, isPending: listaPendente, isFetching: buscandoLista, isError: erroLista } = trpc.cobradores.list.useQuery();\n  const carregandoLista = listaPendente || buscandoLista;\n"
+    },
+    {
+      "id": "query-performance",
+      "original": "  const { data: performance = [] } = trpc.cobradores.performance.useQuery({\n    mes: mesSelecionado,\n    ano: anoSelecionado,\n  });\n",
+      "candidate": "  const { data: performance = [], refetch: refetchPerformance, isPending: performancePendente, isFetching: buscandoPerformance, isError: erroPerformance } = trpc.cobradores.performance.useQuery({\n    mes: mesSelecionado,\n    ano: anoSelecionado,\n  });\n  const carregandoPerformance = performancePendente || buscandoPerformance;\n"
+    },
+    {
+      "id": "jsx-list-prefix",
+      "original": "          {cobradores.length === 0 && (\n            <div className=\"col-span-full text-center py-12 text-muted-foreground\">\n              <Users className=\"w-12 h-12 mx-auto mb-3 opacity-30\" />\n              <p>Nenhum cobrador cadastrado ainda.</p>\n              <Button onClick={abrirNovo} variant=\"outline\" className=\"mt-4\">Adicionar primeiro cobrador</Button>\n            </div>\n          )}\n          {cobradores.map((k) => (\n",
+      "candidate": "          {carregandoLista && (\n            <p role=\"status\" className=\"col-span-full text-center py-12 text-muted-foreground\">Carregando cobradores...</p>\n          )}\n          {erroLista && !carregandoLista && (\n            <div role=\"alert\" className=\"col-span-full text-center py-12 text-muted-foreground\">\n              <p>Não foi possível carregar os cobradores.</p>\n              <Button onClick={() => refetch({ cancelRefetch: false })} disabled={buscandoLista} variant=\"outline\" className=\"mt-4\">Tentar novamente</Button>\n            </div>\n          )}\n          {!carregandoLista && !erroLista && cobradores.length === 0 && (\n            <div className=\"col-span-full text-center py-12 text-muted-foreground\">\n              <Users className=\"w-12 h-12 mx-auto mb-3 opacity-30\" />\n              <p>Nenhum cobrador cadastrado ainda.</p>\n              <Button onClick={abrirNovo} variant=\"outline\" className=\"mt-4\">Adicionar primeiro cobrador</Button>\n            </div>\n          )}\n          {!carregandoLista && !erroLista && cobradores.map((k) => (\n"
+    },
+    {
+      "id": "jsx-performance-prefix",
+      "original": "          {performance.length === 0 && (\n            <div className=\"text-center py-12 text-muted-foreground\">\n              <TrendingUp className=\"w-12 h-12 mx-auto mb-3 opacity-30\" />\n              <p>{t('users.noPerformanceData')}</p>\n            </div>\n          )}\n          {performance.map((p) => (\n",
+      "candidate": "          {carregandoPerformance && (\n            <p role=\"status\" className=\"text-center py-12 text-muted-foreground\">Carregando performance...</p>\n          )}\n          {erroPerformance && !carregandoPerformance && (\n            <div role=\"alert\" className=\"text-center py-12 text-muted-foreground\">\n              <p>Não foi possível carregar a performance.</p>\n              <Button onClick={() => refetchPerformance({ cancelRefetch: false })} disabled={buscandoPerformance} variant=\"outline\" className=\"mt-4\">Tentar novamente</Button>\n            </div>\n          )}\n          {!carregandoPerformance && !erroPerformance && performance.length === 0 && (\n            <div className=\"text-center py-12 text-muted-foreground\">\n              <TrendingUp className=\"w-12 h-12 mx-auto mb-3 opacity-30\" />\n              <p>{t('users.noPerformanceData')}</p>\n            </div>\n          )}\n          {!carregandoPerformance && !erroPerformance && performance.map((p) => (\n"
+    }
+  ]
+}

@@ -40,11 +40,13 @@ export default function Usuarios() {
   const [mesSelecionado] = useState(new Date().getMonth() + 1);
   const [anoSelecionado] = useState(new Date().getFullYear());
 
-  const { data: cobradores = [], refetch } = trpc.cobradores.list.useQuery();
-  const { data: performance = [] } = trpc.cobradores.performance.useQuery({
+  const { data: cobradores = [], refetch, isPending: listaPendente, isFetching: buscandoLista, isError: erroLista } = trpc.cobradores.list.useQuery();
+  const carregandoLista = listaPendente || buscandoLista;
+  const { data: performance = [], refetch: refetchPerformance, isPending: performancePendente, isFetching: buscandoPerformance, isError: erroPerformance } = trpc.cobradores.performance.useQuery({
     mes: mesSelecionado,
     ano: anoSelecionado,
   });
+  const carregandoPerformance = performancePendente || buscandoPerformance;
 
   const createMutation = trpc.cobradores.create.useMutation({
     onSuccess: () => { toast.success(t('toast_success.cobrador_criado_com_sucesso')); refetch(); setModalOpen(false); setEditando(null); },
@@ -126,14 +128,23 @@ export default function Usuarios() {
 
       {tab === "lista" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {cobradores.length === 0 && (
+          {carregandoLista && (
+            <p role="status" className="col-span-full text-center py-12 text-muted-foreground">Carregando cobradores...</p>
+          )}
+          {erroLista && !carregandoLista && (
+            <div role="alert" className="col-span-full text-center py-12 text-muted-foreground">
+              <p>Não foi possível carregar os cobradores.</p>
+              <Button onClick={() => refetch({ cancelRefetch: false })} disabled={buscandoLista} variant="outline" className="mt-4">Tentar novamente</Button>
+            </div>
+          )}
+          {!carregandoLista && !erroLista && cobradores.length === 0 && (
             <div className="col-span-full text-center py-12 text-muted-foreground">
               <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>Nenhum cobrador cadastrado ainda.</p>
               <Button onClick={abrirNovo} variant="outline" className="mt-4">Adicionar primeiro cobrador</Button>
             </div>
           )}
-          {cobradores.map((k) => (
+          {!carregandoLista && !erroLista && cobradores.map((k) => (
             <Card key={k.id} className={`border-border bg-card ${!k.ativo ? "opacity-50" : ""}`}>
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">
@@ -189,13 +200,22 @@ export default function Usuarios() {
           <p className="text-muted-foreground text-sm">
             Performance de {new Date(anoSelecionado, mesSelecionado - 1).toLocaleDateString(i18n.language === "es" ? "es-ES" : "pt-BR", { month: "long", year: "numeric" })}
           </p>
-          {performance.length === 0 && (
+          {carregandoPerformance && (
+            <p role="status" className="text-center py-12 text-muted-foreground">Carregando performance...</p>
+          )}
+          {erroPerformance && !carregandoPerformance && (
+            <div role="alert" className="text-center py-12 text-muted-foreground">
+              <p>Não foi possível carregar a performance.</p>
+              <Button onClick={() => refetchPerformance({ cancelRefetch: false })} disabled={buscandoPerformance} variant="outline" className="mt-4">Tentar novamente</Button>
+            </div>
+          )}
+          {!carregandoPerformance && !erroPerformance && performance.length === 0 && (
             <div className="text-center py-12 text-muted-foreground">
               <TrendingUp className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>{t('users.noPerformanceData')}</p>
             </div>
           )}
-          {performance.map((p) => (
+          {!carregandoPerformance && !erroPerformance && performance.map((p) => (
             <Card key={p.koletor.id} className="border-border bg-card">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
