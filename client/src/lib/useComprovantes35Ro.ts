@@ -18,7 +18,7 @@ export type LeituraPai35 = {
   auth: Consulta35; session: Consulta35; ownerId: number | null;
   scope: { ownerId: number; sessionScope: string } | null;
   pronta: boolean; busy: boolean; erro: boolean; geracao: Readonly<{ epoch: number }>;
-  conferirLeitura: (source: { refetch: () => Promise<Consulta35> }, vigente?: () => boolean) => () => Promise<void>;
+  conferirLeitura: (source: { refetch: () => Promise<Consulta35> }, vigente?: () => boolean, falhaFonte?: 'local35') => () => Promise<void>;
 };
 export type PropsController35 = {
   contratoId: number; clienteId: number; leitura: LeituraPai35; ficha: Consulta35; ativa: boolean;
@@ -211,7 +211,7 @@ export function useComprovantes35Ro(input: PropsController35) {
         if (!vigente()) throw Error('Leitura35 revogada');
         resposta = r; return r;
       } };
-      await leitura.conferirLeitura(source, vigente)();
+      await leitura.conferirLeitura(source, vigente, 'local35')();
       if (!vigente()) return;
       if (!resposta || !consultaPronta35(resposta)) throw Error('Leitura35 não confirmada');
       if (tipo === 'descoberta') {

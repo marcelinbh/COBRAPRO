@@ -111,11 +111,12 @@ function useLeituraHistorico78(contratoId: number) {
     queryKeyHashFn: (key: readonly unknown[]) => hashKey(['historico78-dados', geracao.epoch, ownerId, scope?.sessionScope ?? null, contratoId, key]),
     trpc: { abortOnUnmount: true },
   };
-  function conferirLeitura(source: { refetch: () => Promise<Consulta78> }, vigente: () => boolean = () => true) {
+  function conferirLeitura(source: { refetch: () => Promise<Consulta78> }, vigente: () => boolean = () => true, falhaFonte?: 'local35') {
     return async () => {
       const atual = () => live.current === geracao && vigente();
       if (!atual() || flight.current || ownerId === null || contratoId <= 0) return;
       flight.current = geracao; setOcupada(geracao); setFalhaRetry(null);
+      let etapaFonte = false;
       try {
         const a = await auth.refetch();
         if (!atual()) return;
@@ -126,11 +127,15 @@ function useLeituraHistorico78(contratoId: number) {
         if (!consultaPronta78(s) || !fresh.success || fresh.data.ownerId !== ownerId ||
           !scope || fresh.data.sessionScope !== scope.sessionScope) throw Error('Leitura não confirmada');
         if (!atual()) return;
+        etapaFonte = true; // Auth e sessão frescas confirmadas; só a fonte pode falhar localmente.
         const result = await source.refetch();
         if (!atual()) return;
         if (!consultaPronta78(result)) throw Error('Leitura não confirmada');
       } catch {
-        if (atual()) setFalhaRetry(geracao);
+        if (atual()) {
+          if (falhaFonte === 'local35' && etapaFonte) throw Error('Leitura da fonte não confirmada');
+          setFalhaRetry(geracao);
+        }
       } finally {
         if (flight.current === geracao) flight.current = null;
         // A seleção pode ser revogada sem trocar a geração compartilhada do pai.

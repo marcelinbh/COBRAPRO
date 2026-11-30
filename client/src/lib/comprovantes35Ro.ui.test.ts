@@ -206,6 +206,13 @@ describe('UI35 readonly nominal AST e VM', () => {
   it.each([AUTH, SESSION, DISC])('erro de descoberta em %s não vira página vazia/cache antigo', async path => {
     const f = fixture(); f.jobs[path] = async () => { throw Error('RAW não exibir'); };
     await f.render().buscar(); const c = f.render(); expect(c.pagina).toBeNull();
+    if (path === DISC) {
+      // APP86: somente a fonte35 confirmada/vigente falha localmente.
+      expect(f.leitura().erro).toBe(false);
+      expect(c.erro).toBe('Leitura35 indisponível ou não confirmada na sessão atual. A falha não significa ausência de pagamento. Nenhuma operação financeira foi executada.');
+      expect(c.erro).not.toContain('RAW'); expect(alertaErroPai78(f.leitura())).toBeNull();
+      expect(f.pdfs).toEqual([]); expect(f.notices).toEqual([]); f.unmount();
+    } else {
     // O executor78 captura o erro, exibe o alerta da ficha e revoga o binding35.
     // A mensagem local antiga deve sumir; não se compara null com uma string.
     expect(c.erro).toBeNull(); expect(f.leitura().erro).toBe(true);
@@ -214,6 +221,7 @@ describe('UI35 readonly nominal AST e VM', () => {
     expect(text).toContain('Não foi possível carregar a ficha do empréstimo');
     expect(text).toContain('Não cadastre novamente a mesma dívida');
     expect(text).not.toContain('RAW'); expect(f.pdfs).toEqual([]); expect(f.notices).toEqual([]); f.unmount();
+    }
   });
   it.each([null, {}, page({ ownerId: OWNER + 1 }), page({ sessionScope: 'b'.repeat(64) }), page({ contratoId: CID + 1 }),
     page({ items: [item({ parcelaId: 999 })] }), page({ items: [item({ valorRecebido: 1.23 })] }),

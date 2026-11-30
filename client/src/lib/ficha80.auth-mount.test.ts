@@ -125,6 +125,22 @@ const inverses = [
     to: 'permitirRenovacao onSuccess={atualizarFinanceiro} />', count: 2,
   },
 ];
+// Inversa86 exata em três regiões; não altera nenhuma inversa/assert/hash anterior.
+const sourceError86Inverse = [
+  {
+    from: "  function conferirLeitura(source: { refetch: () => Promise<Consulta78> }, vigente: () => boolean = () => true, falhaFonte?: 'local35') {",
+    to: '  function conferirLeitura(source: { refetch: () => Promise<Consulta78> }, vigente: () => boolean = () => true) {', count: 1,
+  },
+  {
+    from: "      let etapaFonte = false;\n      try {\n        const a = await auth.refetch();\n        if (!atual()) return;\n        if (!consultaPronta78(a) || a.data?.id !== ownerId) throw Error('Leitura não confirmada');\n        const s = await session.refetch();\n        if (!atual()) return;\n        const fresh = sessaoHistorico78.safeParse(s.data);\n        if (!consultaPronta78(s) || !fresh.success || fresh.data.ownerId !== ownerId ||\n          !scope || fresh.data.sessionScope !== scope.sessionScope) throw Error('Leitura não confirmada');\n        if (!atual()) return;\n        etapaFonte = true; // Auth e sessão frescas confirmadas; só a fonte pode falhar localmente.\n        const result = await source.refetch();",
+    to: "      try {\n        const a = await auth.refetch();\n        if (!atual()) return;\n        if (!consultaPronta78(a) || a.data?.id !== ownerId) throw Error('Leitura não confirmada');\n        const s = await session.refetch();\n        if (!atual()) return;\n        const fresh = sessaoHistorico78.safeParse(s.data);\n        if (!consultaPronta78(s) || !fresh.success || fresh.data.ownerId !== ownerId ||\n          !scope || fresh.data.sessionScope !== scope.sessionScope) throw Error('Leitura não confirmada');\n        if (!atual()) return;\n        const result = await source.refetch();", count: 1,
+  },
+  {
+    from: "      } catch {\n        if (atual()) {\n          if (falhaFonte === 'local35' && etapaFonte) throw Error('Leitura da fonte não confirmada');\n          setFalhaRetry(geracao);\n        }",
+    to: '      } catch {\n        if (atual()) setFalhaRetry(geracao);', count: 1,
+  },
+];
+const parent85 = '9d2e9952887b082383183303d228cf2b7eae0861e768d8b7792acc5941a53f07';
 const additive85Inverse = [
   { from: "import { useComprovantes35Ro } from '@/lib/useComprovantes35Ro';\n", to: '', count: 1 },
   { from: "import { Comprovantes35Ro } from '@/components/Comprovantes35Ro';\n", to: '', count: 1 },
@@ -139,6 +155,11 @@ function restored(path: string) {
   expect(Buffer.from(text, 'utf8').equals(buffer), 'sem normalização de bytes').toBe(true);
   let current = text;
   if (path === PAGE) {
+    for (const delta of sourceError86Inverse) {
+      expect(current.split(delta.from).length - 1, `ocorrências exatas da inversão86 ${path}`).toBe(delta.count);
+      current = current.split(delta.from).join(delta.to);
+    }
+    expect(sha(current), `SHA256 do parent85 antes da inversão85 ${path}`).toBe(parent85);
     for (const delta of additive85Inverse) {
       expect(current.split(delta.from).length - 1, `ocorrências exatas da inversão aditiva85 ${path}`).toBe(delta.count);
       current = current.split(delta.from).join(delta.to);
@@ -311,7 +332,7 @@ describe('Ficha80 — opções capturadas, namespace tRPC e lifecycle TanStack r
         });
         await success;
         expect(transport.seen, policy.name).toEqual(['auth.me']);
-        expect(observer.getCurrentResult()).toMatchObject({ isSuccess: true, data: { id: 17 } });
+        expect(observer.getCurrentResult()).toMatchObject({ isSuccess: true, isFetching: false, data: { id: 17 } });
         expect(observer.options.refetchOnMount).toBe(false);
         expect(observer.shouldFetchOnWindowFocus()).toBe(true);
         expect(observer.options.retry).toBe(policy.options.retry);
