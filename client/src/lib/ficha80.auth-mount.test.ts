@@ -125,12 +125,28 @@ const inverses = [
     to: 'permitirRenovacao onSuccess={atualizarFinanceiro} />', count: 2,
   },
 ];
+const additive85Inverse = [
+  { from: "import { useComprovantes35Ro } from '@/lib/useComprovantes35Ro';\n", to: '', count: 1 },
+  { from: "import { Comprovantes35Ro } from '@/components/Comprovantes35Ro';\n", to: '', count: 1 },
+  { from: "  const comprovantes35 = useComprovantes35Ro({ contratoId: emprestimoId, clienteId: clienteId79,\n    leitura: leitura78, ficha: ficha78, ativa: aba === 'comprovante' });\n", to: '', count: 1 },
+  { from: '            <Comprovantes35Ro controller={comprovantes35} />\n', to: '', count: 1 },
+  { from: 'Este seletor admite22/0034; recebimentos35 usam a seção própria abaixo, sem fallback.', to: 'Família35 não possui leitor aprovado neste recorte; sem fallback.', count: 1 },
+];
+const parent84 = '1910a3bbe7c2a8feec71f4a94828ad358f6c89d48dafeb6d7b1e32a207f0ddf6';
 function restored(path: string) {
   const inverse = inverses.find(i => i.path === path)!;
   const buffer = bytes(path), text = buffer.toString('utf8');
   expect(Buffer.from(text, 'utf8').equals(buffer), 'sem normalização de bytes').toBe(true);
-  expect(text.split(inverse.from).length - 1, `ocorrências exatas de inversão ${path}`).toBe(inverse.count);
-  const original = text.split(inverse.from).join(inverse.to);
+  let current = text;
+  if (path === PAGE) {
+    for (const delta of additive85Inverse) {
+      expect(current.split(delta.from).length - 1, `ocorrências exatas da inversão aditiva85 ${path}`).toBe(delta.count);
+      current = current.split(delta.from).join(delta.to);
+    }
+    expect(sha(current), `SHA256 do parent84 antes da inversão80 ${path}`).toBe(parent84);
+  }
+  expect(current.split(inverse.from).length - 1, `ocorrências exatas de inversão ${path}`).toBe(inverse.count);
+  const original = current.split(inverse.from).join(inverse.to);
   expect(sha(original), `SHA256 de TODO o original BASE79 ${path}`).toBe(inverse.before);
   return original;
 }

@@ -76,6 +76,7 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
     window: { location: { search: '', href: '' }, open: trap }, fetch: trap, XMLHttpRequest: trap, WebSocket: trap,
     setTimeout: trap, setInterval: trap, document: new Proxy({}, { get: trap }),
     URLSearchParams, ...extras,
+    useComprovantes35Ro: () => ({ parcelas: [], parcelaId: null, pagina: null, ordinal: 1, selecionada: null, busy: false, habilitada: false, erro: null, buscar: trap, gerar: trap, selecionar: trap, filtrar: trap, prepararProxima: trap }),
   };
   for (const stmt of ast.statements) if (ts.isImportDeclaration(stmt) && stmt.importClause?.namedBindings && ts.isNamedImports(stmt.importClause.namedBindings)) {
     for (const e of stmt.importClause.namedBindings.elements) if (!(e.name.text in bindings)) bindings[e.name.text] = e.name.text;

@@ -293,7 +293,7 @@ function ui(mode: 'controller' | 'page' = 'controller', selected?: any) {
   };
   const tags = ['Button', 'Badge', 'Input', 'Label', 'Select', 'SelectTrigger', 'SelectContent', 'SelectItem', 'SelectValue',
     'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock',
-    'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48',
+    'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'Comprovantes35Ro', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48',
     'ManutencaoCalendario', 'MultaManualAplicar'];
   const nav62 = vi.fn();
   const bindings: Record<string, any> = { ...pureBindings(), React: { ...ReactTree, useState, useRef, useMemo, useEffect, useCallback },
@@ -302,7 +302,9 @@ function ui(mode: 'controller' | 'page' = 'controller', selected?: any) {
     toast: Object.fromEntries(['success', 'error', 'info', 'warning'].map(k => [k, (...args: any[]) => notifications.push([k, ...args])])),
     gerarComprovanteRecebimentoPDF79: sdkBoundary, gerarComprovantePDF: forbidden,
     sessionStorage: storage, localStorage: forbidden, crypto: { randomUUID: writes },
-    useAcoesListaEmprestimo62: nav62, badgeContrato: () => ({ variant: 'outline', label: 'Ativo' }),
+    useAcoesListaEmprestimo62: nav62,
+    useComprovantes35Ro: () => ({ parcelas: [], parcelaId: null, pagina: null, ordinal: 1, selecionada: null, busy: false, habilitada: false, erro: null, buscar: forbidden, gerar: forbidden, selecionar: forbidden, filtrar: forbidden, prepararProxima: forbidden }),
+    badgeContrato: () => ({ variant: 'outline', label: 'Ativo' }),
     badgeParcela: () => ({ variant: 'outline', label: 'Paga' }), formatarMoeda: (s: any) => String(s ?? ''),
     formatarData: (s: any) => String(s ?? ''), rotaReparcelamentoAtual: forbidden,
     ...Object.fromEntries(tags.map(tag => [tag, tag])) };

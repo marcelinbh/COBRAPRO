@@ -99,7 +99,7 @@ function ui(root: 'HistoricoAba' | 'EmprestimoDetalhes' = 'HistoricoAba') {
   const useMemo = (fn: any, deps: any[]) => active.useMemo(fn, deps), useEffect = (fn: any, deps: any[]) => active.useEffect(fn, deps);
   const useCallback = (fn: any, deps: any[]) => useMemo(() => fn, deps);
   const react = { ...ReactTree, useState, useRef, useMemo, useEffect, useCallback };
-  const tags = ['Button', 'Badge', 'Alert', 'AlertTitle', 'AlertDescription', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar'];
+  const tags = ['Button', 'Badge', 'Alert', 'AlertTitle', 'AlertDescription', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'Comprovantes35Ro', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar'];
   const bindings: Record<string, any> = {
     React: react, useState, useRef, useMemo, useEffect, useCallback, hashKey, z,
     int32_51: z.number().int().positive().max(2147483647), hash51: z.string().regex(/^[0-9a-f]{64}$/), idContratoAcao62,
@@ -107,6 +107,7 @@ function ui(root: 'HistoricoAba' | 'EmprestimoDetalhes' = 'HistoricoAba') {
     useLocation: () => ['/emprestimos/' + route, forbidden], toast: blocked(),
     // Only presentation dependencies of the parent; no writer or journal binding.
     useAcoesListaEmprestimo62: () => undefined,
+    useComprovantes35Ro: () => ({ parcelas: [], parcelaId: null, pagina: null, ordinal: 1, selecionada: null, busy: false, habilitada: false, erro: null, buscar: forbidden, gerar: forbidden, selecionar: forbidden, filtrar: forbidden, prepararProxima: forbidden }),
     contagensParcelas51: () => ({ pagas: 0, canceladas: 0, arquivadas: 0 }), statusContrato51: (s: any) => s.status,
     badgeContrato: () => ({ variant: 'outline', label: 'Legado' }), badgeParcela: () => ({ variant: 'outline', label: 'Legado' }),
     referenciaMonetaria51: (s: any) => String(s ?? 'Não confirmado'), REFERENCIA51: 'Referência legada',

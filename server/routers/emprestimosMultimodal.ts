@@ -9,6 +9,9 @@ import {
   consultaRenovacaoMultimodalSchema, renovacaoMultimodalSchema, cotarRenovacaoMultimodal, renovarMultimodal, reconciliarMultimodal,
 } from "../services/emprestimosMultimodalRpc";
 import { financialIntentRecoveryInput } from "../../shared/financialIntentRecovery";
+import { sessionScope51, checkSession51 } from "../services/obrigacoes51Rpc";
+import { comprovanteEntrada35, comprovanteResultado35, descobertaEntrada35, descobertaResultado35 } from "../../shared/comprovantes35Ro";
+import { lerComprovante35, descobrirComprovantes35, type ClienteComprovantes35 } from "../services/comprovantes35Ro";
 
 async function cliente() {
   const c = await getSupabaseClientAsync();
@@ -20,6 +23,26 @@ const capacidadesSchema = z.object({
   recebimento: z.literal(true), renovacao: z.literal(true),
 }).strict();
 export const emprestimosMultimodalRouter = router({
+  comprovante35: protectedProcedure.input(comprovanteEntrada35).output(comprovanteResultado35).query(async ({ ctx, input }) => {
+    const ownerReal = ctx.user.id;
+    const scopeReal = sessionScope51(ownerReal, ctx.req.headers.cookie);
+    checkSession51(ownerReal, scopeReal, input);
+    let c;
+    try { c = await getSupabaseClientAsync(); }
+    catch { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Leitura35 indisponível ou inválida; nenhum comprovante foi confirmado." }); }
+    if (!c) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Leitura35 indisponível ou inválida; nenhum comprovante foi confirmado." });
+    return lerComprovante35(c as unknown as ClienteComprovantes35, ownerReal, scopeReal, input);
+  }),
+  descobrirComprovantes35: protectedProcedure.input(descobertaEntrada35).output(descobertaResultado35).query(async ({ ctx, input }) => {
+    const ownerReal = ctx.user.id;
+    const scopeReal = sessionScope51(ownerReal, ctx.req.headers.cookie);
+    checkSession51(ownerReal, scopeReal, input);
+    let c;
+    try { c = await getSupabaseClientAsync(); }
+    catch { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Leitura35 indisponível ou inválida; nenhum comprovante foi confirmado." }); }
+    if (!c) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Leitura35 indisponível ou inválida; nenhum comprovante foi confirmado." });
+    return descobrirComprovantes35(c as unknown as ClienteComprovantes35, ownerReal, scopeReal, input);
+  }),
   disponibilidade: protectedProcedure.query(async () => {
     const c = await cliente();
     let response;

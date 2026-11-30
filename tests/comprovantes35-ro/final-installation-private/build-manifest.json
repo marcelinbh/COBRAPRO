@@ -1,0 +1,63 @@
+{
+  "format": "ro85-generated-sql-build/v1",
+  "status": "GENERATED_NOT_EXECUTED_NOT_CERTIFIED",
+  "generatorSHA256": "629f468dde5a42e4e619d33f9b7eaa70287111b3346574c50e1c27d44d420486",
+  "FINALSqlSHA256": "e1ab5a0349b304820130a934b7f54e6a02b355b8b24bb4eb7454926663fff110",
+  "FINALSqlBytes": 345533,
+  "payloadDdlSHA256": "67ebcd2b80f4fb12ad36a3eb6b1397f9aefaf47760268ef40ed2e0a648b458d9",
+  "sourcePrecertSHA256": "2f60ed82fdc83e95464533bc3bbcec9854b2dde9a61d3ffdbf0316d04c49b866",
+  "approvedContractSHA256": "683bc31840f0445f09b187b0165eb7da006ea81d2cd60af7ad789e7a0bc51d5b",
+  "certificateTemplateWithoutModuleSignature": {
+    "version": "ro85_limited_source_closure_v1",
+    "classification": "LIMITED_RO35_ON_IDENTIFIED_TRUSTED_POST74",
+    "status": "SOURCE_GATED_INSTALL_TRANSACTION_ONLY_NOT_FINAL_TRIAL_CERT",
+    "sourcePrecertSHA256": "2f60ed82fdc83e95464533bc3bbcec9854b2dde9a61d3ffdbf0316d04c49b866",
+    "approvedSourceSHA256": "daadb829104426ba918db8e23068d7dab035102b086aa5fc379bbe49ac885035",
+    "manifestSHA256": "a89fcb14ee8831c33cd13a0c4d232f72969b8902c0de03d34b622947e4a30a9a",
+    "nativePrepEvidenceSHA256": "4af28d9c5baf63554c7ec094ea95fa66dcfd61366f471bf9286f21dded41fc4e",
+    "LAB10EvidenceSHA256": "4d408160208852f82dece0749af62a818b2072497743f181528ac8af60dd9069",
+    "manualClosureSHA256": "ef6ca421fffb82d38f47fdaeba94bcf121d7bf13d1a8e4b47f6bf1b4b7e3b954",
+    "payloadDdlSHA256": "67ebcd2b80f4fb12ad36a3eb6b1397f9aefaf47760268ef40ed2e0a648b458d9",
+    "approvedGenerationContractSHA256": "683bc31840f0445f09b187b0165eb7da006ea81d2cd60af7ad789e7a0bc51d5b",
+    "trustedPost74Identity": "SYNTHETIC20TO74-ARCHIVE18d552e761c6e31e7ead79166091f22c4e2b3297396e1804f0b9d32f56d037da",
+    "evidenceScope": "R08_NATIVE_PREPARATION_AND_SEPARATE_LAB10_RO35_NOT_WHOLE_FINAL_SQL",
+    "notClaims": [
+      "FINAL_SQL_EXECUTED",
+      "PRODUCTION_CERTIFIED",
+      "CURRENT_DB84",
+      "PRODUCTION_CLONE",
+      "DBA_RESISTANCE",
+      "BALANCE37",
+      "UNIVERSAL_CAUSAL_REPLAY37",
+      "GLOBAL_AST",
+      "SECOND_1517_AUDIT",
+      "FINANCIAL_RUNTIME_ON_FULL_EMPTY_JOURNALS",
+      "GLOBAL_SERIALIZABLE_CONCURRENCY",
+      "EXTERNAL_WINDOW_CONFIRMED_BY_GENERATOR",
+      "SEQUENCE_LOG_CNT_PROVEN_BY_R08"
+    ]
+  },
+  "hashDomains": {
+    "FINALSqlSHA256": "arquivo externo completo; nunca embutido nele",
+    "payloadDdlSHA256": "substring DDL r05 imutável, sem certificado",
+    "manifestSHA256": "source-manifest predecessor, não build-manifest",
+    "moduleSignature": "catálogo fonte-exact, OIDs locais; calculado só após gates runtime"
+  },
+  "executed": false,
+  "finalPass": false,
+  "notClaims": [
+    "FINAL_SQL_EXECUTED",
+    "PRODUCTION_CERTIFIED",
+    "CURRENT_DB84",
+    "PRODUCTION_CLONE",
+    "DBA_RESISTANCE",
+    "BALANCE37",
+    "UNIVERSAL_CAUSAL_REPLAY37",
+    "GLOBAL_AST",
+    "SECOND_1517_AUDIT",
+    "FINANCIAL_RUNTIME_ON_FULL_EMPTY_JOURNALS",
+    "GLOBAL_SERIALIZABLE_CONCURRENCY",
+    "EXTERNAL_WINDOW_CONFIRMED_BY_GENERATOR",
+    "SEQUENCE_LOG_CNT_PROVEN_BY_R08"
+  ]
+}

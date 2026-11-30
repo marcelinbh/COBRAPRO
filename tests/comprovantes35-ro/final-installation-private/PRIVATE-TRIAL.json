@@ -1,0 +1,88 @@
+{
+  "status": "INTEGRAL_FINAL85_PASS_PRIVATE_SYNTHETIC_ONLY",
+  "classification": "NEW_FULL_PRIVATE_SYNTHETIC_FINAL_FILE_TRIAL_NOT_PRODUCTION",
+  "canonicalSourceSHA256": "e1ab5a0349b304820130a934b7f54e6a02b355b8b24bb4eb7454926663fff110",
+  "buildManifestSHA256": "e0a01604a3495e5bd3eda0ddbc89b16ba6e9f834c60210329cd70c7f98288f6b",
+  "rawProofPath": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec85-composition10/runs/installer85-final-r03-first01/home/tmp/installer85-final-vmzCqA/proof/FINAL-RESULT.json",
+  "rawProofSHA256": "6231ca14de99516cd6953721b0748ba5134702bda4a9bfc620b5388d32522db1",
+  "rawEvidenceSHA256": "159168d6756cf003a185a775b12f4b276ebc6ae4a8e84bd3d4be7c1cabb4753c",
+  "positiveCanonicalExecutions": 1,
+  "originalsNotReplayed": true,
+  "oldDataAndSealsExcept37SingleSignatureCellExact": true,
+  "newFunctions": 22,
+  "oldVerifiers": 19,
+  "newCatalogObjects": 139,
+  "negativeCases": [
+    {
+      "name": "missing-window",
+      "status": "EXPECTED_REFUSAL_ROLLBACK_EXACT",
+      "originalError": {
+        "code": "55000",
+        "message": "RO85 external installation window declaration required; no fabricated confirmation",
+        "detail": null,
+        "where": "PL/pgSQL function inline_code_block line 5 at RAISE"
+      },
+      "beforeSHA": "2887e1f62967a9f9d9a8ba21d5607e267282e64c59d683234e8dc72b2a60c59d",
+      "afterSHA": "2887e1f62967a9f9d9a8ba21d5607e267282e64c59d683234e8dc72b2a60c59d"
+    },
+    {
+      "name": "source-mismatch",
+      "status": "EXPECTED_REFUSAL_ROLLBACK_EXACT",
+      "originalError": {
+        "code": "55000",
+        "message": "RO85 source/body/attrs/name public.legados_verificar()",
+        "detail": null,
+        "where": "PL/pgSQL function inline_code_block line 14 at RAISE"
+      },
+      "beforeSHA": "2887e1f62967a9f9d9a8ba21d5607e267282e64c59d683234e8dc72b2a60c59d",
+      "afterSHA": "2887e1f62967a9f9d9a8ba21d5607e267282e64c59d683234e8dc72b2a60c59d"
+    },
+    {
+      "name": "CASzero",
+      "status": "EXPECTED_REFUSAL_ROLLBACK_EXACT",
+      "originalError": {
+        "code": "55000",
+        "message": "RO85 CAS exactly one entire original37 row signature only",
+        "detail": null,
+        "where": "PL/pgSQL function inline_code_block line 26 at RAISE"
+      },
+      "beforeSHA": "2887e1f62967a9f9d9a8ba21d5607e267282e64c59d683234e8dc72b2a60c59d",
+      "afterSHA": "2887e1f62967a9f9d9a8ba21d5607e267282e64c59d683234e8dc72b2a60c59d"
+    },
+    {
+      "name": "genuine-P0001-afterCAS",
+      "status": "EXPECTED_REFUSAL_ROLLBACK_EXACT",
+      "originalError": {
+        "code": "P0001",
+        "message": "native genuine forced refusal after CAS",
+        "detail": null,
+        "where": "PL/pgSQL function inline_code_block line 1 at RAISE"
+      },
+      "beforeSHA": "2887e1f62967a9f9d9a8ba21d5607e267282e64c59d683234e8dc72b2a60c59d",
+      "afterSHA": "2887e1f62967a9f9d9a8ba21d5607e267282e64c59d683234e8dc72b2a60c59d"
+    },
+    {
+      "name": "reapply",
+      "status": "EXPECTED_REFUSAL_ROLLBACK_EXACT",
+      "originalError": {
+        "code": "55000",
+        "message": "RO85 fresh SELECT resolution profile / nominal conflict / reapply",
+        "detail": null,
+        "where": "PL/pgSQL function inline_code_block line 3 at RAISE"
+      },
+      "beforeSHA": "57f2ede40c9a7c52ffb546904b79341d65e1ad6506ac191fc946723011901731",
+      "afterSHA": "57f2ede40c9a7c52ffb546904b79341d65e1ad6506ac191fc946723011901731"
+    }
+  ],
+  "productionSQL": false,
+  "productionInstallationAuthorizedByThisArtifact": false,
+  "notClaims": [
+    "PRODUCTION",
+    "CURRENT_DB84",
+    "FULL_FINANCIAL_RUNTIME",
+    "DBA_RESISTANCE",
+    "GLOBAL_SERIALIZABLE",
+    "EXTERNAL_PRODUCTION_WINDOW"
+  ],
+  "labHistoricalCandidateUnchangedAndNotCertified": true
+}

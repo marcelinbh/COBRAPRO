@@ -10,6 +10,8 @@ const isolatedReadOnlyPaths = new Set([
   "contratos.historico",
   "contratos.historicoSessao",
   "recebimentosLegados.comprovante",
+  "emprestimosMultimodal.comprovante35",
+  "emprestimosMultimodal.descobrirComprovantes35",
   ...availabilityRead71Paths,
 ]);
 

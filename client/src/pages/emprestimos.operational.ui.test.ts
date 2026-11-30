@@ -5,6 +5,13 @@ import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryObserver, onlineManager } from "@tanstack/react-query";
 const h = vi.hoisted(() => ({ query: {} as any, mutate: vi.fn(), navigate: vi.fn(), legacyFineModal: vi.fn(), sessionReadRefetch: vi.fn() }));
+vi.mock('@/lib/useComprovantes35Ro', () => {
+  const forbidden = (..._args: any[]): never => { throw Error('Comprovantes35 RO inerte neste harness antigo'); };
+  return { useComprovantes35Ro: () => ({
+    parcelas: [], parcelaId: null, pagina: null, ordinal: 1, selecionada: null, busy: false, habilitada: false, erro: null,
+    buscar: forbidden, gerar: forbidden, selecionar: forbidden, filtrar: forbidden, prepararProxima: forbidden,
+  }) };
+});
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "pt" } }) }));
 vi.mock("wouter", () => ({ useLocation: () => ["/emprestimos", h.navigate], useParams: () => ({ id: '31' }) }));
 vi.mock("@/lib/trpc", () => ({ trpc: {

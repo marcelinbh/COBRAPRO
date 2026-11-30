@@ -7,6 +7,13 @@ const h = vi.hoisted(() => ({
   cotar: vi.fn(), receber: vi.fn(), prospectCotar: vi.fn(), prospectReceber: vi.fn(),
   renovar: vi.fn(), oldMutation: vi.fn(), toast: vi.fn(), detalhes: {} as any, parcelas: [] as any[],
 }));
+vi.mock('@/lib/useComprovantes35Ro', () => {
+  const forbidden = (..._args: any[]): never => { throw Error('Comprovantes35 RO inerte neste harness antigo'); };
+  return { useComprovantes35Ro: () => ({
+    parcelas: [], parcelaId: null, pagina: null, ordinal: 1, selecionada: null, busy: false, habilitada: false, erro: null,
+    buscar: forbidden, gerar: forbidden, selecionar: forbidden, filtrar: forbidden, prepararProxima: forbidden,
+  }) };
+});
 vi.mock('react', async importOriginal => {
   const actual = await importOriginal<typeof React>();
   return { ...actual,

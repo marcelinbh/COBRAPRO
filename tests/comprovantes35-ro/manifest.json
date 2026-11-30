@@ -1,0 +1,177 @@
+{
+  "version": "comprovantes35_pg17_private_test_manifest_v1",
+  "status": "TEST_ONLY_PRIVATE_NOT_EXECUTED",
+  "baselineProfile": "LAB-PROOFONLY-NOTFULLPREDECESSOR",
+  "sourceClosure": "NEW22_DIRECT_SOURCE_BODY_ACL_CONFIG_ONLY_NOT_TRANSITIVE_CLOSURE",
+  "newFunctionCountFromSource": 22,
+  "candidateSource": "exec85-sql-r05/CANDIDATO.sql",
+  "immutableCopies": true,
+  "candidateUnconditionalBlockPreserved": true,
+  "sourceClosureNullPreserved": true,
+  "installerExecuted": false,
+  "CAS37Executed": false,
+  "productionCertified": false,
+  "testExecuted": false,
+  "SQLExecuted": false,
+  "buildTypecheckExecuted": false,
+  "networkUsed": false,
+  "dependenciesInstalled": false,
+  "cleanupExecuted": false,
+  "nativePostgresRequired": "17.12",
+  "vitestRequired": "2.1.9",
+  "sourcePreparationSnapshot": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec85-composition02/tree",
+  "sourceFiles": [
+    {
+      "path": "shared/comprovantes35Ro.ts",
+      "sha256": "3b09b05ea4ab4191bfc6f2915f7ece44b8d0b2287c9dec0ed17e2c839321f758",
+      "bytes": 9883
+    },
+    {
+      "path": "server/migrations/multimodal.postgres.test.ts",
+      "sha256": "a3e110c3bd9f69c450dba28bb98a37e8efd040707b12ea0e6aea4f20e4fdab6b",
+      "bytes": 42359
+    },
+    {
+      "path": "tests/postgres-loans/fixture.sql",
+      "sha256": "aff45b7950b2c458f172a06109ad3f7f0b9e56ef922bf7d5e52405acb3672f2d",
+      "bytes": 13623
+    },
+    {
+      "path": "tests/postgres-financial-coexistence/fixture.sql",
+      "sha256": "021e28f520360579794e05d3f40730f1c0f7d779c4a5873c883b786fe6709316",
+      "bytes": 2880
+    },
+    {
+      "path": "drizzle/0020_rpc_despesas_prospectivas.sql",
+      "sha256": "a6852e4160dcadf21f81029daf231af6d308fab7f8733b3e16769d03923bc452",
+      "bytes": 31322
+    },
+    {
+      "path": "drizzle/0021_rpc_emprestimos_prospectivos.sql",
+      "sha256": "08b05165412c8f6259db98d70c8d220c6f99c7a3a6bc7866aa86cc00b0558a82",
+      "bytes": 14084
+    },
+    {
+      "path": "drizzle/0022_rpc_ciclo_emprestimos_prospectivos.sql",
+      "sha256": "abce663253f85eafe03d3c4f9a81d601941164bba7ef4d0d8024b892be88f64c",
+      "bytes": 32437
+    },
+    {
+      "path": "drizzle/0025_integrar_rpc_despesas_ciclo.sql",
+      "sha256": "63c5a3afbf86e7dbd67a726368d0dcac04a51c90200f797f1f9d35af10259199",
+      "bytes": 60577
+    },
+    {
+      "path": "drizzle/0031_rpc_renovacao_juros_prospectiva.sql",
+      "sha256": "f0d0db2cafecd39c7f9ce0296683e66141ee8bbad4243b079b5994244f02db7f",
+      "bytes": 77954
+    },
+    {
+      "path": "drizzle/0033_rpc_reconciliacao_intencoes_financeiras.sql",
+      "sha256": "7ec52905fa260dc6d14af5fabcef74a2a1a7f0fa65874e15d3bd8358cadc5827",
+      "bytes": 79069
+    },
+    {
+      "path": "drizzle/0034_rpc_recebimento_legado_validado.sql",
+      "sha256": "615d0b81fb1a41b5dd205214ebddc7e32f0d75576022df66905bc90396959ad0",
+      "bytes": 54388
+    },
+    {
+      "path": "drizzle/0035_rpc_ciclo_emprestimos_multimodal.sql",
+      "sha256": "6e5c11587d571e64a51585488c2fad7075f4d5dfeb9202a3a5dced795a9c0b03",
+      "bytes": 109091
+    },
+    {
+      "path": "drizzle/0036_rpc_multa_manual_fixa.sql",
+      "sha256": "7194c1f7038eb9e36358330614249b66575075bef465fcfe3c8aca59a4fed21f",
+      "bytes": 160009
+    },
+    {
+      "path": "drizzle/0043_reparcelamento_execucao.sql",
+      "sha256": "8d4bc41efa0ae6917e2f685b2d3e7f6ee293f75a9aef5e07be736cc80d1fc4c7",
+      "bytes": 74025
+    },
+    {
+      "path": "drizzle/0047_reparcelamento_atual.sql",
+      "sha256": "1b0a6e9bac53b00e859db9ef3fe3cd61b21a22401c5156a7e36250eb22a64175",
+      "bytes": 2116747
+    },
+    {
+      "path": "drizzle/0051_composicao_obrigacoes.sql",
+      "sha256": "4df5a5b8fe7b3f0ed88be71e9376779e79a3c24f5a043fc64f7813dda6c18365",
+      "bytes": 366215
+    },
+    {
+      "path": "drizzle/0052_inclusao_expandida.sql",
+      "sha256": "9ef96a0b0daed0e3994a3ae70ab5d29365000724d9be6224c617725312c11556",
+      "bytes": 112099
+    },
+    {
+      "path": "drizzle/0053_sucessores_financeiros.sql",
+      "sha256": "052b904b86c8c49a0d348653dd92088b424aabde73ca6a10a35845a19e99dee4",
+      "bytes": 59528
+    },
+    {
+      "path": "drizzle/0074_vendas_produtos.sql",
+      "sha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79",
+      "bytes": 1383012
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "server/comprovantes35Sql.postgres.test.ts",
+      "sha256": "14410058b36027f0dc916476ef5f8061af3557716e49c9253babe1cdeaf38025",
+      "bytes": 46899
+    },
+    {
+      "path": "tests/comprovantes35-ro/CANDIDATO-TEST-ONLY.sql",
+      "sha256": "2f60ed82fdc83e95464533bc3bbcec9854b2dde9a61d3ffdbf0316d04c49b866",
+      "bytes": 72513
+    },
+    {
+      "path": "tests/comprovantes35-ro/expected-bodies-source.json",
+      "sha256": "ff9fa9214b4fd095c6c2a5c0184c586f38c1d8d27e2bdfd8f598a594ed7a86a3",
+      "bytes": 67351
+    },
+    {
+      "path": "tests/comprovantes35-ro/lab-exclusions.sql",
+      "sha256": "c5abbbf6dc934a2d3980aeba94a2154528b25355ecc55e8dd0fc0caf24f2338b",
+      "bytes": 7759
+    },
+    {
+      "path": "tests/comprovantes35-ro/README.md",
+      "sha256": "c071a335a03e1747d9fb31e2077eada729bc0a4c7ad6dd25852216823da23417",
+      "bytes": 14545
+    }
+  ],
+  "futurePrerequisites": [
+    "new snapshot overlay with exact source hashes",
+    "env-i supplied by parent",
+    "network namespace with loopback only",
+    "ROOT masked read-only tmpfs",
+    "native PG17.12 unix-socket-only new mkdtemp cluster",
+    "existing pg/Vitest2.1.9/Zod dependencies"
+  ],
+  "explicitNonClaims": [
+    "installer85",
+    "CAS37",
+    "productioncert",
+    "1517",
+    "19verifiers",
+    "RO completo",
+    "full predecessor chain",
+    "account37 causal-chain replay",
+    "untested adversarial mutations"
+  ],
+  "runtimeDeadline": {
+    "statementTimeout": "SET LOCAL statement_timeout=5s",
+    "milliseconds": 5000,
+    "wholeRpcClock": "performance.now monotonic",
+    "timeoutSqlstatePreserved": "57014",
+    "overDeadlineReturn": "FAIL",
+    "infraVitestTimeoutMilliseconds": 180000,
+    "costProfile": "MINIMUM_SYNTHETIC35_ONLY_NOT_UNIVERSAL_NOT_PRODUCTION_NOT_PREDECESSOR84"
+  },
+  "infrastructureRevision": "10-genuine-five-modalities-charges-renewal-exclusion",
+  "previousFailuresPreserved": "exec85-composition05/runs/targeted85-r05-first01"
+}

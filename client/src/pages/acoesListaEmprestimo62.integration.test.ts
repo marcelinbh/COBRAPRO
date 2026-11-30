@@ -40,6 +40,7 @@ function mounted(parcelas: any[] = [], hash = '#receber-conferir') {
   const bindings: any = {
     ...hooks.bindings(), ...presentation, badgeContrato, badgeParcela, useAcoesListaEmprestimo62,
     idContratoAcao62, hashKey, z, int32_51, hash51,
+    useComprovantes35Ro: () => ({ parcelas: [], parcelaId: null, pagina: null, ordinal: 1, selecionada: null, busy: false, habilitada: false, erro: null, buscar: financial, gerar: financial, selecionar: financial, filtrar: financial, prepararProxima: financial }),
     useTranslation: () => ({ t: (key: string) => key }), useLocation: () => [location.pathname, navigate], useParams: () => ({ id }),
     formatarMoeda: (value: number) => `R$ ${Number(value).toFixed(2)}`, formatarData: (value: any) => String(value), rotaReparcelamentoAtual,
     toast: { info: vi.fn(), error: vi.fn() },
@@ -49,7 +50,7 @@ function mounted(parcelas: any[] = [], hash = '#receber-conferir') {
       contratos: { obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ ...settled, data: undefined, refetch: async () => ({ ...settled, data: undefined }) }) }, historicoSessao: { useQuery: () => ({ ...settled, data: { ownerId: 41, sessionScope: 'a'.repeat(64) }, refetch: async () => ({ ...settled, data: { ownerId: 41, sessionScope: 'a'.repeat(64) } }) }) } }, configuracoes: { get: { useQuery: config } },
     },
   };
-  for (const name of ['Button', 'Badge', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar', 'HistoricoAba', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock']) bindings[name] = name;
+  for (const name of ['Button', 'Badge', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar', 'HistoricoAba', 'Comprovantes35Ro', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock']) bindings[name] = name;
   const locals = ast.statements.filter(n => ts.isVariableStatement(n) || (ts.isFunctionDeclaration(n) && !['EmprestimoDetalhes', 'HistoricoAba'].includes(n.name?.text ?? ''))).map(n => n.getText(ast)).join('\n');
   const component = compile(locals + '\n' + code(ast, 'EmprestimoDetalhes') + '\nreturn EmprestimoDetalhes;', bindings);
   const api = {

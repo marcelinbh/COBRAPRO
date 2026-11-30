@@ -27,6 +27,8 @@ import { rotaReparcelamentoAtual } from '@/lib/legacyFinanceNavigation';
 import { useAcoesListaEmprestimo62 } from '@/lib/useAcoesListaEmprestimo62';
 import { idContratoAcao62 } from '@/lib/acoesListaEmprestimo62';
 import { gerarComprovanteRecebimentoPDF79 } from '@/lib/gerarComprovante';
+import { useComprovantes35Ro } from '@/lib/useComprovantes35Ro';
+import { Comprovantes35Ro } from '@/components/Comprovantes35Ro';
 import type { EntradaRecebimentoProspectivo, ResultadoRecebimentoProspectivo } from '../../../server/services/cicloEmprestimosRpc';
 import type { EntradaRecebimentoLegado, ResultadoRecebimentoLegado } from '../../../server/services/recebimentosLegadosRpc';
 
@@ -448,6 +450,8 @@ export default function EmprestimoDetalhes() {
   const referencia79 = disponivel79?.operationId === selecionada79.operationId ? disponivel79 : null;
   const comprovante79 = useComprovante79({ contratoId: emprestimoId, clienteId: clienteId79,
     leitura: leitura78, ficha: ficha78, ativa: aba === 'comprovante', referencia: referencia79 });
+  const comprovantes35 = useComprovantes35Ro({ contratoId: emprestimoId, clienteId: clienteId79,
+    leitura: leitura78, ficha: ficha78, ativa: aba === 'comprovante' });
   const gerandoPDF = comprovante79.ocupada;
 
   // Pending/paused e ausência de resposta não comprovam exclusão do contrato.
@@ -759,12 +763,13 @@ export default function EmprestimoDetalhes() {
                 {disponivel79 && <option value={disponivel79.operationId}>{disponivel79.operationId}</option>}
               </select>
             </label>
-            {!referencia79 && <p role="status" className="text-sm text-muted-foreground">Sem referência válida selecionada, o comprovante permanece indisponível. Storage perdido ou só chave idempotente não permitem recuperar a prova aqui. Família35 não possui leitor aprovado neste recorte; sem fallback.</p>}
+            {!referencia79 && <p role="status" className="text-sm text-muted-foreground">Sem referência válida selecionada, o comprovante permanece indisponível. Storage perdido ou só chave idempotente não permitem recuperar a prova aqui. Este seletor admite22/0034; recebimentos35 usam a seção própria abaixo, sem fallback.</p>}
             {comprovante79.erro && <p role="alert" className="text-sm">Não foi possível confirmar a prova. A falha não significa ausência de pagamento; a intenção preservada não foi alterada.</p>}
             <Button className="gap-2 w-full" size="lg" onClick={handleGerarComprovante} disabled={gerandoPDF || !referencia79 || !comprovante79.pronta}>
               <Download className="h-4 w-4" />
               {gerandoPDF ? 'Gerando PDF...' : 'Gerar Comprovante em PDF'}
             </Button>
+            <Comprovantes35Ro controller={comprovantes35} />
           </div>
         )}
       </div>

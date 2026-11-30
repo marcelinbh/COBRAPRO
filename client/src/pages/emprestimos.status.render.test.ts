@@ -3,6 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ data: {} as any, mutate: vi.fn(), sessionReadRefetch: vi.fn() }));
+vi.mock('@/lib/useComprovantes35Ro', () => {
+  const forbidden = (..._args: any[]): never => { throw Error('Comprovantes35 RO inerte neste harness antigo'); };
+  return { useComprovantes35Ro: () => ({
+    parcelas: [], parcelaId: null, pagina: null, ordinal: 1, selecionada: null, busy: false, habilitada: false, erro: null,
+    buscar: forbidden, gerar: forbidden, selecionar: forbidden, filtrar: forbidden, prepararProxima: forbidden,
+  }) };
+});
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 vi.mock('wouter', () => ({ useLocation: () => ['/emprestimos/462', vi.fn()], useParams: () => ({ id: '462' }) }));
 vi.mock('@/lib/trpc', () => ({ trpc: {
