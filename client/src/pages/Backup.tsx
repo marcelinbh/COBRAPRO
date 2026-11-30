@@ -86,13 +86,14 @@ export default function Backup() {
 
   const handleExportar = async (tipo: string) => {
     setExportando(tipo);
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       const date = new Date().toISOString().split('T')[0];
       
-      // Timeout de 30 segundos para prevenir estado {t('backup.exporting')} infinito
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Exportação expirou após 30 segundos')), 30000)
-      );
+      // Limita a espera local; não cancela as requisições no backend.
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('Exportação expirou após 30 segundos')), 30000);
+      });
 
       if (tipo === 'clientes') {
         const res = await Promise.race([utils.backup.exportarClientes.fetch(), timeoutPromise]) as any;
@@ -166,12 +167,12 @@ export default function Backup() {
       }
 
       else if (tipo === 'completo') {
-        const [cRes, pRes, vRes, tRes] = await Promise.all([
+        const [cRes, pRes, vRes, tRes] = await Promise.race([Promise.all([
           utils.backup.exportarClientes.fetch(),
           utils.backup.exportarContratos.fetch({ modalidade: 'todos' }),
           utils.backup.exportarVendas.fetch(),
           utils.backup.exportarTransacoes.fetch({}),
-        ]);
+        ]), timeoutPromise]);
         const backup = {
           dataExportacao: new Date().toISOString(),
           clientes: cRes.dados,
@@ -179,13 +180,31 @@ export default function Backup() {
           produtos: vRes.produtos,
           veiculos: vRes.veiculos,
           transacoes: tRes.dados,
+          manifesto: {
+            versao: 1,
+            tipo: 'exportacao_parcial',
+            restauracaoImplementada: false,
+            escopo: 'Projeções legadas selecionadas; não é backup integral nem formato de restauração.',
+            inventarioUniversal: false,
+            snapshotGlobalCoerenteGarantido: false,
+            incluidas: {
+              clientes: { tabela: 'clientes', projecao: 'id, nome, cpf_cnpj, telefone, whatsapp, email, endereco, cidade, estado, cep, chave_pix, tipo_chave_pix, "createdAt"' },
+              contratos: { tabela: 'contratos', projecao: 'id, cliente_id, modalidade, status, valor_principal, valor_parcela, numero_parcelas, taxa_juros, tipo_taxa, data_inicio, data_vencimento_primeira, dia_vencimento, multa_atraso, juros_mora_diario, etiquetas, "createdAt", clientes(nome, cpf_cnpj, telefone, whatsapp)' },
+              produtos: { tabela: 'vendas_telefone', projecao: 'id, marca, modelo, imei, cor, armazenamento, custo, preco_venda, entrada_percentual, entrada_valor, num_parcelas, juros_mensal, valor_parcela, total_juros, total_a_receber, lucro_bruto, roi, payback_meses, comprador_nome, comprador_cpf, comprador_rg, comprador_telefone, comprador_email, comprador_estado_civil, comprador_profissao, comprador_instagram, comprador_cep, comprador_cidade, comprador_estado, comprador_endereco, comprador_local_trabalho, status, data_venda, "createdAt"' },
+              veiculos: { tabela: 'veiculos', projecao: 'id, cliente_id, placa, marca, modelo, ano, cor, renavam, chassi, observacoes, "createdAt", "updatedAt"' },
+              transacoes: { tabela: 'transacoes_caixa', projecao: 'id, conta_caixa_id, tipo, categoria, descricao, valor, data_transacao, "createdAt", contas_caixa(nome)' },
+            },
+            aliasesLegados: { produtos: 'vendas_telefone' },
+            exclusoesConhecidas: ['parcelas', 'produtos_reais', 'contas_caixa_completas', 'familia_Vendas74', 'familia_Despesas68'],
+          },
         };
-        downloadJson(backup, `backup_completo_cobrapro_${date}.json`);
+        downloadJson(backup, `exportacao_parcial_cobrapro_${date}.json`);
         toast.success(t('toast_success.backup_completo_exportado'));
       }
     } catch (e: any) {
       toast.error('Erro ao exportar: ' + (e?.message || 'Tente novamente'));
     } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
       setExportando(null);
     }
   };
@@ -224,7 +243,7 @@ export default function Backup() {
           <div className="flex items-center gap-3">
             <DollarSign className="w-8 h-8 text-purple-400" />
             <div>
-              <div className="text-purple-400 text-sm">Produtos Vendidos</div>
+              <div className="text-purple-400 text-sm">{t('backup.totalProducts')}</div>
               <div className="text-2xl font-bold text-purple-300">{vendas?.totalProdutos ?? '—'}</div>
             </div>
           </div>
@@ -296,7 +315,7 @@ export default function Backup() {
             { tipo: 'contratos', label: 'Todos os Contratos', icon: FileText, color: 'emerald', desc: `${contratos?.total ?? 0} registros` },
             { tipo: 'contratos_diarios', label: 'Empréstimos Diários', icon: FileText, color: 'yellow', desc: 'Somente modalidade Diário' },
             { tipo: 'parcelas', label: 'Parcelas', icon: DollarSign, color: 'purple', desc: 'Com filtros de data e status' },
-            { tipo: 'vendas', label: 'Vendas (Produtos + Veículos)', icon: Car, color: 'orange', desc: `${(vendas?.totalProdutos ?? 0) + (vendas?.totalVeiculos ?? 0)} registros` },
+            { tipo: 'vendas', label: t('backup.sales'), icon: Car, color: 'orange', desc: `${(vendas?.totalProdutos ?? 0) + (vendas?.totalVeiculos ?? 0)} registros` },
             { tipo: 'transacoes', label: 'Transações de Caixa', icon: Database, color: 'pink', desc: 'Com filtro de período' },
           ].map(({ tipo, label, icon: Icon, color, desc }) => (
             <div key={tipo} className={`flex items-center justify-between p-4 bg-${color}-500/10 border border-${color}-500/30 rounded-lg`}>
@@ -322,14 +341,14 @@ export default function Backup() {
         </div>
       </Card>
 
-      {/* Backup Completo */}
+      {/* Exportação parcial legada */}
       <Card className="bg-slate-800/50 border-slate-700 p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Database className="w-8 h-8 text-blue-400" />
             <div>
-              <div className="font-semibold text-white">Backup Completo</div>
-              <div className="text-sm text-slate-400">Exporta todos os dados em um único arquivo JSON</div>
+              <div className="font-semibold text-white">{t('backup.fullBackup')}</div>
+              <div className="text-sm text-slate-400">{t('backup.fullBackupSubtitle')}</div>
             </div>
           </div>
           <Button
@@ -338,7 +357,7 @@ export default function Backup() {
             className="bg-blue-600 hover:bg-blue-700 gap-2"
           >
             {isLoading('completo') ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            {isLoading('completo') ? 'Exportando...' : 'Backup Completo (JSON)'}
+            {isLoading('completo') ? t('backup.exporting') : t('backup.fullBackupButton')}
           </Button>
         </div>
       </Card>
