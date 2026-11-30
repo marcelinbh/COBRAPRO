@@ -39,7 +39,8 @@ export default function Cobradores() {
   const [mesSelecionado] = useState(new Date().getMonth() + 1);
   const [anoSelecionado] = useState(new Date().getFullYear());
 
-  const { data: cobradores = [], refetch } = trpc.cobradores.list.useQuery();
+  const { data: cobradores = [], refetch, isPending: listaPendente, isFetching: buscandoLista, isError: erroLista } = trpc.cobradores.list.useQuery();
+  const carregandoLista = listaPendente || buscandoLista;
   const { data: performance = [] } = trpc.cobradores.performance.useQuery({
     mes: mesSelecionado,
     ano: anoSelecionado,
@@ -125,14 +126,23 @@ export default function Cobradores() {
 
       {tab === "lista" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {cobradores.length === 0 && (
+          {carregandoLista && (
+            <p role="status" className="col-span-full text-center py-12 text-muted-foreground">Carregando cobradores...</p>
+          )}
+          {erroLista && !carregandoLista && (
+            <div role="alert" className="col-span-full text-center py-12 text-muted-foreground">
+              <p>Não foi possível carregar os cobradores.</p>
+              <Button onClick={() => refetch({ cancelRefetch: false })} disabled={buscandoLista} variant="outline" className="mt-4">Tentar novamente</Button>
+            </div>
+          )}
+          {!carregandoLista && !erroLista && cobradores.length === 0 && (
             <div className="col-span-full text-center py-12 text-muted-foreground">
               <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>Nenhum cobrador cadastrado ainda.</p>
               <Button onClick={abrirNovo} variant="outline" className="mt-4">Adicionar primeiro cobrador</Button>
             </div>
           )}
-          {cobradores.map((k) => (
+          {!carregandoLista && !erroLista && cobradores.map((k) => (
             <Card key={k.id} className={`border-border bg-card ${!k.ativo ? "opacity-50" : ""}`}>
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">

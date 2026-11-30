@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "page": "client/src/pages/Cobradores.tsx",
+  "original": {
+    "headInformed": "4b9bb9fef73b6ed5039802508e26eedb225d1daa",
+    "sha256": "faddc0facccfbcd0f93b0845fa4f85f22855c3c3ef372dc8ee3a0608b5f933f7",
+    "bytes": 15992
+  },
+  "candidate": {
+    "sha256": "4713fc0e1e4057216733b18beb3020be4373f0e55a48b6f268103dd8b6bd97d0",
+    "bytes": 16757
+  },
+  "regions": [
+    {
+      "id": "query-list",
+      "original": "  const { data: cobradores = [], refetch } = trpc.cobradores.list.useQuery();\n",
+      "candidate": "  const { data: cobradores = [], refetch, isPending: listaPendente, isFetching: buscandoLista, isError: erroLista } = trpc.cobradores.list.useQuery();\n  const carregandoLista = listaPendente || buscandoLista;\n"
+    },
+    {
+      "id": "jsx-list-prefix",
+      "original": "          {cobradores.length === 0 && (\n            <div className=\"col-span-full text-center py-12 text-muted-foreground\">\n              <Users className=\"w-12 h-12 mx-auto mb-3 opacity-30\" />\n              <p>Nenhum cobrador cadastrado ainda.</p>\n              <Button onClick={abrirNovo} variant=\"outline\" className=\"mt-4\">Adicionar primeiro cobrador</Button>\n            </div>\n          )}\n          {cobradores.map((k) => (\n",
+      "candidate": "          {carregandoLista && (\n            <p role=\"status\" className=\"col-span-full text-center py-12 text-muted-foreground\">Carregando cobradores...</p>\n          )}\n          {erroLista && !carregandoLista && (\n            <div role=\"alert\" className=\"col-span-full text-center py-12 text-muted-foreground\">\n              <p>Não foi possível carregar os cobradores.</p>\n              <Button onClick={() => refetch({ cancelRefetch: false })} disabled={buscandoLista} variant=\"outline\" className=\"mt-4\">Tentar novamente</Button>\n            </div>\n          )}\n          {!carregandoLista && !erroLista && cobradores.length === 0 && (\n            <div className=\"col-span-full text-center py-12 text-muted-foreground\">\n              <Users className=\"w-12 h-12 mx-auto mb-3 opacity-30\" />\n              <p>Nenhum cobrador cadastrado ainda.</p>\n              <Button onClick={abrirNovo} variant=\"outline\" className=\"mt-4\">Adicionar primeiro cobrador</Button>\n            </div>\n          )}\n          {!carregandoLista && !erroLista && cobradores.map((k) => (\n"
+    }
+  ]
+}
