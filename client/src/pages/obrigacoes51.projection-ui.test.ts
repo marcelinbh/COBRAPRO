@@ -48,17 +48,22 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
   const fn = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
   if (!fn) throw Error(`Function absent: ${name}`);
   const hooks = new Hooks(), queries: any[] = [], navigations: any[] = [];
-  const query = (input?: any) => { queries.push(input); return { data, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: () => {} }; };
+  const query = (input?: any) => { queries.push(input); return { data, isPending: false, isLoading: false, isFetching: false, isError: false, isSuccess: true, status: 'success', fetchStatus: 'idle', refetch: () => {} }; };
   // Apenas o envelope de transporte muda: rows é o MESMO dataset literal old51, sem fórmula financeira.
-  const scopedContracts90 = name === 'Parcelas' && Array.isArray(data) ? new Set(data.map(p => p.contratoId)).size : 0;
-  const coverageData90 = name === 'Parcelas' && data !== undefined ? {
+  const scopedContracts90 = (name === 'Parcelas' || name === 'Calendario') && Array.isArray(data) ? new Set(data.map(p => p.contratoId)).size : 0;
+  const coverageData90 = (name === 'Parcelas' || name === 'Calendario') && data !== undefined ? {
     version: 'parcelas_read_coverage90_v1', userId: 8, dataReferencia: '2026-11-26', rows: data,
     unavailableContracts: [],
     coverage: { scopedContracts: scopedContracts90, validatedContracts: scopedContracts90, unavailableContracts: 0,
       scopedParcelas: data.length, validatedParcelas: data.length, returnedParcelas: data.length, complete: true, filterMembership: 'known' },
     totals: { scope: 'carteira_autorizada', state: 'not_calculated', global: null }, warning: null,
   } : undefined;
-  const coverageQuery90 = (input?: any) => ({ ...query(input), data: coverageData90 });
+  const coverageQuery90 = (input?: any) => {
+    // OLD51 altera list.useQuery para flags; propagar essa mesma fronteira sem tocar os casos.
+    const observed = name === 'Calendario' ? bindings.trpc.parcelas.list.useQuery(input) : query(input);
+    return { isSuccess: true, status: 'success', fetchStatus: 'idle', ...observed,
+      data: observed.data === undefined ? undefined : coverageData90 };
+  };
   const inertQuery = () => ({ data: [] });
   const utils = new Proxy({}, { get: () => new Proxy({}, { get: () => ({ invalidate: () => {}, query: trap }) }) });
   const financial = new Proxy({}, { get: trap });
@@ -66,8 +71,10 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
     ...hooks.bindings(), ...presentation, ...badges, ...controles67, EmprestimoCardCobra: 'EmprestimoCardCobra', HistoricoAba: 'HistoricoAba',
     z, int32_51, hash51, hashKey, idContratoAcao62,
     ...(name === 'Parcelas' ? fixtureUnit90('client/src/lib/parcelasCobertura90Boundary.ts') : {}),
+    ...(name === 'Calendario' ? { ...fixtureUnit90('client/src/lib/calendarioCobertura90.ts'),
+      AVISO_COBERTURA90: fixtureUnit90('shared/parcelas90Leitura.ts').AVISO_COBERTURA90 } : {}),
     useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt' } }),
-    useLocation: () => ['/emprestimos', (v: string) => navigations.push(v)], useParams: () => ({ id: '462' }),
+    useLocation: () => [name === 'Calendario' ? '/calendario' : '/emprestimos', (v: string) => navigations.push(v)], useSearch: () => '', useParams: () => ({ id: '462' }),
     formatarMoeda: money, formatarData: (v: any) => v == null ? 'Sem data' : String(v),
     dataHojeBrasilia: () => '2026-11-26', dataVencimentoCivil: (v: any) => String(v).slice(0, 10),
     diferencaDiasCivis: (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86400000,
@@ -80,10 +87,10 @@ function mounted(path: string, name: string, data: any, extras: Record<string, a
     db: financial, sql: trap, getDb: trap, getSupabaseClientAsync: trap, ENV: financial,
     protegerValorDePlanilha: (v: any) => v,
     trpc: { useUtils: () => utils,
-      recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) } }, auth: { me: { useQuery: () => ({ data: { id: 8 }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { id: 8 } }) }) } },
-      contratos: { listComParcelas: { useQuery: query }, obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => ({ data: undefined }) }) }, historicoSessao: { useQuery: () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) }, isPending: false, isLoading: false, isFetching: false, isError: false, refetch: async () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) } }) }) } },
+      recebimentosLegados: { comprovante: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => { throw Error('Comprovante79 inerte neste harness antigo'); } }) } }, auth: { me: { useQuery: () => ({ data: { id: 8 }, isPending: false, isLoading: false, isFetching: false, isError: false, isSuccess: true, status: 'success', fetchStatus: 'idle', refetch: async () => ({ data: { id: 8 } }) }) } },
+      contratos: { listComParcelas: { useQuery: query }, obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ data: undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: async () => ({ data: undefined }) }) }, historicoSessao: { useQuery: () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) }, isPending: false, isLoading: false, isFetching: false, isError: false, isSuccess: true, status: 'success', fetchStatus: 'idle', refetch: async () => ({ data: { ownerId: 8, sessionScope: 'a'.repeat(64) } }) }) } },
       parcelas: { list: { useQuery: query }, listCobertura90: { useQuery: coverageQuery90 } },
-      caixa: { contas: { useQuery: inertQuery } }, configuracoes: { get: { useQuery: () => ({ data: {} }) } }, cobradores: { list: { useQuery: inertQuery } },
+      koletores: { list: { useQuery: inertQuery } }, caixa: { contas: { useQuery: inertQuery } }, configuracoes: { get: { useQuery: () => ({ data: {} }) } }, cobradores: { list: { useQuery: inertQuery } },
       etiquetas: { listar: { useQuery: inertQuery }, criar: { useMutation: () => ({ mutate: trap }) }, remover: { useMutation: () => ({ mutate: trap }) }, aplicarContrato: { useMutation: () => ({ mutate: trap }) } },
       whatsapp: { recebimentos: { useQuery: () => ({ data: undefined }) }, cobrarLote: { useMutation: () => ({ mutate: trap }) } },
     },
@@ -219,9 +226,9 @@ describe('Projeção51 UI: números reais, histórico imutável e fronteiras con
   });
   it('Calendário usa obrigação atual e recebimento nominal, não original nem saldo menos pagos; arquivos acessíveis', () => {
     const rows = [paid, cancelled, additional], before = JSON.stringify(rows), m = mounted('./Calendario.tsx', 'Calendario', rows);
-    let tree = m.render(); expect(text(tree)).toContain('Obrigação registrada no Mês R$ 75,00'); expect(text(tree)).toContain('Já Recebido R$ 120,00');
-    expect(text(tree)).toContain('Pendente R$ 75,00'); expect(text(tree)).toContain('1 pagas reais');
-    m.invoke(button(tree, 'Histórico').props.onClick); tree = m.render(); expect(m.queries.at(-1)).toEqual({ arquivo: 'historico' });
+    let tree = m.render(); expect(text(tree)).toContain('Subtotal obrigação no mês — APENAS B comprovado exibido R$ 75,00'); expect(text(tree)).toContain('Já recebido histórico — APENAS B exibido R$ 120,00');
+    expect(text(tree)).toContain('Referência pendente — APENAS B exibido R$ 75,00'); expect(text(tree)).toContain('1 pagas reais');
+    m.invoke(button(tree, 'Histórico').props.onClick); tree = m.render(); expect(m.queries.at(-1)).toEqual({ sessionScope: 'a'.repeat(64), arquivo: 'historico' });
     expect(JSON.stringify(rows)).toBe(before);
   });
   it.each(['./Parcelas.tsx', './Calendario.tsx'])('erro/paused/ausência em %s não exibe cache/zero/vazio certificado', path => {

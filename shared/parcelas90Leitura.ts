@@ -17,6 +17,8 @@ export type ParcelasCobertura90 = {
   dataReferencia: string;
   rows: ParcelaComprovada90[];
   unavailableContracts: ContratoIndisponivel90[];
+  /** Extensão91 opcional para consumidores90; todos os contratos B pré-filtro, inclusive zero rows. */
+  validatedContractCollectors?: { contratoId: number; koletorId: number | null }[];
   coverage: {
     scopedContracts: number;
     validatedContracts: number;

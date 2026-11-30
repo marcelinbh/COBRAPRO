@@ -225,7 +225,13 @@ export async function listarParcelasCobertura90(
     contratoId, reason: 'residual_parcial_ambiguo51' as const, message: MENSAGEM_INDISPONIVEL90,
   } as const));
   const complete = unavailableContracts.length === 0;
+  // Extensão91: somente B e somente IDs escalares do snapshot próprio reconferido.
+  // Não consulta novamente, não filtra por rows e não atribui cobrador a A.
+  const validatedContractCollectors = safeIds.map(contratoId => ({
+    contratoId, koletorId: byContract.get(contratoId)!.koletor_id as number | null,
+  }));
   return { version: 'parcelas_read_coverage90_v1', userId: uid, dataReferencia: hoje, rows, unavailableContracts,
+    validatedContractCollectors,
     coverage: { scopedContracts: contracts.length, validatedContracts: safeIds.length, unavailableContracts: unavailableContracts.length,
       scopedParcelas: metadata.length, validatedParcelas: safeMeta.length, returnedParcelas: rows.length,
       complete, filterMembership: complete ? 'known' : 'unknown' },

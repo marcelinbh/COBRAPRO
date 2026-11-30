@@ -71,7 +71,7 @@ describe('legacy-ui: substituição funcional de callers, sem POST de navegaçã
       const ast = parse(read(file));
       const list = jsxNodes(ast, 'RecebimentoValidado'); expect(list.length).toBeGreaterThan(0);
       for (const node of list) {
-        const input = props(node, ast, { emprestimo: { id: 31 }, p: { id: 44, contratoId: 31 }, parcela: { id: 44 }, atualizarFinanceiro: vi.fn(), refetch: vi.fn() });
+        const input = props(node, ast, { emprestimo: { id: 31 }, p: { id: 44, contratoId: 31 }, parcela: { id: 44 }, atualizarFinanceiro: vi.fn(), refetch: vi.fn(), dadosEpoch: { epoch: 0 } });
         expect(input).toMatchObject({ contratoId: 31, parcelaId: 44, permitirRenovacao: true });
         expect(input).not.toHaveProperty('valorPago'); expect(input).not.toHaveProperty('contaCaixaId');
       }

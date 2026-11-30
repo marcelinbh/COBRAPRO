@@ -48,8 +48,10 @@ const pure = new Set(['server/services/obrigacoes51Leitura.ts', 'server/services
   'shared/parcelas90Leitura.ts', 'server/services/parcelas90Leitura.ts',
   'client/src/lib/obrigacoes51Apresentacao.ts', 'client/src/lib/acoesListaEmprestimo62.ts',
   'client/src/lib/spreadsheetSafety.ts', 'client/src/lib/parcelasCobertura90Boundary.ts',
+  'client/src/lib/validatedContractCollectors91.ts', 'client/src/lib/calendarioCobertura90.ts',
   'client/src/lib/r1BoundaryHarness.ts', 'client/src/lib/readOnlyTransport.ts', 'client/src/lib/availabilityRead71.ts']);
-const candidateOnly = new Set(['shared/parcelas90Leitura.ts', 'server/services/parcelas90Leitura.ts', 'client/src/lib/parcelasCobertura90Boundary.ts']);
+const candidateOnly = new Set(['shared/parcelas90Leitura.ts', 'server/services/parcelas90Leitura.ts', 'client/src/lib/parcelasCobertura90Boundary.ts',
+  'client/src/lib/validatedContractCollectors91.ts', 'client/src/lib/calendarioCobertura90.ts']);
 export function loader90(candidate = true) {
   const cache = new Map<string, any>();
   const load = (rel: string): any => {

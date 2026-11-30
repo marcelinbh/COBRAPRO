@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validatedContractCollectorsShape91, validatedContractCollectorsCoerentes91 } from './validatedContractCollectors91';
 import { int32_51, hash51 } from '../../../shared/obrigacoes51';
 import { AVISO_COBERTURA90, MENSAGEM_INDISPONIVEL90, type ParcelasCobertura90 } from '../../../shared/parcelas90Leitura';
 
@@ -18,6 +19,7 @@ const envelope = z.object({
   version: z.literal('parcelas_read_coverage90_v1'), userId: int32_51,
   dataReferencia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   rows: z.array(z.unknown()),
+  validatedContractCollectors: validatedContractCollectorsShape91.optional(),
   unavailableContracts: z.array(z.object({
     contratoId: int32_51, reason: z.literal('residual_parcial_ambiguo51'),
     message: z.literal(MENSAGEM_INDISPONIVEL90),
@@ -55,6 +57,7 @@ export function coberturaPropria90(value: unknown, ownerId: number | null): Parc
     ids.add(p.id as number); contracts.add(p.contratoId as number);
   }
   if (contracts.size > c.validatedContracts) return null;
+  if (!validatedContractCollectorsCoerentes91(value as ParcelasCobertura90)) return null;
   // Retorna o objeto original para preservar datas e todos os campos do DTO51.
   return value as ParcelasCobertura90;
 }

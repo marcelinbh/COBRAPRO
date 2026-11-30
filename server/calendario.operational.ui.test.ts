@@ -7,6 +7,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as finance from "../shared/finance";
 import { statusCalendarioParcela } from "../shared/parcelasCalendar";
 import * as apresentacao51 from "../client/src/lib/obrigacoes51Apresentacao";
+import * as cobertura90 from "../client/src/lib/calendarioCobertura90";
+import { hashKey } from "@tanstack/react-query";
+import { int32_51 } from "../shared/obrigacoes51";
+import { AVISO_COBERTURA90 } from "../shared/parcelas90Leitura";
 
 const calendarioSource = readFileSync(new URL("../client/src/pages/Calendario.tsx", import.meta.url), "utf8");
 const parcelasSource = readFileSync(new URL("../client/src/pages/Parcelas.tsx", import.meta.url), "utf8");
@@ -48,18 +52,41 @@ const noOp = vi.fn();
 const componente = ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children);
 function carregarCalendario(opcoes: { modo?: string; dia?: number; parcelas?: unknown[] } = {}) {
   let stateIndex = 0;
+  const ready = (data: unknown) => ({ data, isSuccess: true, status: "success", fetchStatus: "idle", refetch: noOp });
+  // Vínculos 31/owner1 são SOMENTE contexto sintético do harness: não prova do reader.
+  // Copiar preserva todos os valores, datas, status e fixtures financeiros originais.
+  const rows = (opcoes.parcelas ?? fixtures).map(p => ({ contratoId: 31, ownerId: 1, ...(p as object) }));
+  const contracts = rows.length > 0 ? 1 : 0;
+  const envelope = {
+    version: "parcelas_read_coverage90_v1", userId: 1, dataReferencia: finance.dataHojeBrasilia(), rows,
+    validatedContractCollectors: contracts ? [{ contratoId: 31, koletorId: null }] : [],
+    unavailableContracts: [],
+    coverage: { scopedContracts: contracts, validatedContracts: contracts, unavailableContracts: 0,
+      scopedParcelas: rows.length, validatedParcelas: rows.length, returnedParcelas: rows.length,
+      complete: true, filterMembership: "known" },
+    totals: { scope: "carteira_autorizada", state: "not_calculated", global: null }, warning: null,
+  };
   return carregar(calendarioSource, {
-    ...finance, ...apresentacao51, statusCalendarioParcela,
+    ...finance, ...apresentacao51, ...cobertura90, statusCalendarioParcela,
+    hashKey, int32_51, AVISO_COBERTURA90,
     useMemo: (fn: () => unknown) => fn(),
+    useRef: (initial: unknown) => ({ current: initial }),
+    useEffect: noOp, // SSR concentrado: não simula cleanup/ABA nem ReactDOM.
     useState: (initial: unknown) => {
       const index = stateIndex++;
-      // mes, ano, modo, semanaOffset, arquivo, filtroKoletor, diaSelecionado.
-      const value = index === 2 ? (opcoes.modo ?? initial) : index === 6 ? (opcoes.dia ?? initial) : initial;
+      const resolved = typeof initial === "function" ? initial() : initial;
+      // Sete estados antigos preservados; mount lazy ocupa índice posterior.
+      const value = index === 2 ? (opcoes.modo ?? resolved) : index === 6 ? (opcoes.dia ?? resolved) : resolved;
       return [value, noOp];
     },
     useTranslation: () => ({ t: (s: string) => s }),
-    useLocation: () => ["/calendario", noOp],
-    trpc: { parcelas: { list: { useQuery: () => ({ data: opcoes.parcelas ?? fixtures, refetch: noOp }) } } },
+    useLocation: () => ["/calendario", noOp], useSearch: () => "",
+    trpc: {
+      auth: { me: { useQuery: () => ready({ id: 1 }) } },
+      contratos: { historicoSessao: { useQuery: () => ready({ ownerId: 1, sessionScope: "a".repeat(64) }) } },
+      parcelas: { listCobertura90: { useQuery: () => ready(envelope) } },
+      koletores: { list: { useQuery: () => ready([]) } },
+    },
     RecebimentoValidado: ({ contratoId, parcelaId }: any) => React.createElement("span", { "data-contrato": contratoId, "data-parcela": parcelaId }, "Receber / conferir"),
     toast: { success: noOp, error: noOp },
     ...Object.fromEntries(["Card", "CardContent", "CardHeader", "CardTitle", "Badge", "Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue", "ChevronLeft", "ChevronRight", "Calendar", "List", "LayoutGrid", "X", "MessageCircle", "CheckCircle"].map(name => [name, componente])),
