@@ -51,14 +51,20 @@ export default function EdicaoDespesa69({ userId, itens, onConfirmed }: { userId
   async function cotar() {
     if (!canWrite || flight.current || !itens.some(i => i.id === Number(selected) && i.podePagar)) return;
     flight.current = true; setBusy(true); setMessage(''); setForm(null); setQuoted(null);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const did = Number(selected), q = validarQuote69(await quote.mutateAsync({ despesaId: did }), userId, did);
+      const did = Number(selected), raw = quote.mutateAsync({ despesaId: did });
+      // Limita só a espera local; não cancela a requisição ou o backend.
+      const result = await Promise.race([raw, new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Prazo local da cotação69 excedido.')), 30_000);
+      })]);
+      const q = validarQuote69(result, userId, did);
       if (!valid()) return;
       if (!q.habilitado) throw new Error('Edição69 desabilitada no banco; recuperação continua disponível.');
       const o = q.quote49.original;
       setQuoted(q); setForm({ despesaId: did, origemOperationId: q.quote49.origemOperationId, estadoHash: q.quote49.estadoHash, descricao: String(o.descricao), categoria: o.categoria as Edicao69Request['categoria'], dataVencimento: String(o.data_vencimento), observacoes: String(o.observacoes ?? ''), motivo: '', valor: q.quote49.valor });
     } catch { if (valid()) setMessage('Cotação69 não confirmada. Tente cotar novamente; nenhuma UUID foi preparada.'); }
-    finally { if (valid()) { setBusy(false); flight.current = false; } }
+    finally { if (timer !== undefined) clearTimeout(timer); if (valid()) { setBusy(false); flight.current = false; } }
   }
   function refreshReads() {
     if (!valid()) return;
