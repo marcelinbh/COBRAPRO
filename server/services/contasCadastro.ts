@@ -20,7 +20,9 @@ export async function listarContasParaCadastro(fonte: FonteContasCadastro, userI
       .order("id", { ascending: true })
       .range(contas.length, contas.length + PAGE_SIZE - 1);
     if (error || !Array.isArray(data) || !Number.isSafeInteger(count) || count < 0 || count > MAX_CONTAS ||
-        (total !== undefined && count !== total) || data.length !== Math.min(PAGE_SIZE, count - contas.length)) {
+        (total !== undefined && count !== total) ||
+        data.length > Math.min(PAGE_SIZE, count - contas.length) ||
+        (data.length === 0 && contas.length < count)) {
       throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível carregar todas as contas para cadastro. Tente novamente." });
     }
     total = count;
