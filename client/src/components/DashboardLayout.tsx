@@ -74,8 +74,8 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
-  const { user: authUser } = useAuth();
-  const isAdmin = authUser?.role === 'admin';
+  const { user, loading, error, refresh } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const menuItems = [
     { icon: LayoutDashboard, label: t("menu.dashboard"), path: "/dashboard" },
     { icon: User, label: t("menu.my_profile"), path: "/perfil" },
@@ -111,7 +111,9 @@ export default function DashboardLayout({
     const saved = localStorage.getItem(SIDEBAR_WIDTH_KEY);
     return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
   });
-  const { loading, user } = useAuth();
+  const [prolongedAuthWait, setProlongedAuthWait] = useState(false);
+  const [retryingAuthRead, setRetryingAuthRead] = useState(false);
+  const authReadRetryInFlight = useRef(false);
   const isMobile = useIsMobile();
 
   useEffect(() => {
@@ -120,12 +122,78 @@ export default function DashboardLayout({
 
   const [location, setLocation] = useLocation();
 
-  // Redirecionar para a landing page quando não autenticado
+  // Prazo somente de apresentação: não cancela nem substitui auth.me.
   useEffect(() => {
-    if (!loading && !user) {
+    if (!loading || error !== null) {
+      setProlongedAuthWait(false);
+      return;
+    }
+    const timer = setTimeout(() => setProlongedAuthWait(true), 30_000);
+    return () => clearTimeout(timer);
+  }, [loading, error]);
+
+  // Somente ausência sem erro é tratada como não autenticado.
+  useEffect(() => {
+    if (!loading && error === null && !user) {
       setLocation("/");
     }
-  }, [loading, user, setLocation]);
+  }, [loading, error, user, setLocation]);
+
+  const retryAuthRead = async () => {
+    if (loading || error === null || authReadRetryInFlight.current) return;
+    authReadRetryInFlight.current = true;
+    setRetryingAuthRead(true);
+    try {
+      await refresh();
+    } catch {
+      // A falha continua fechada pelo estado do hook, sem rejeição solta.
+    } finally {
+      authReadRetryInFlight.current = false;
+      setRetryingAuthRead(false);
+    }
+  };
+
+  // error também pode vir de logoutMutation; cache não confirma a sessão.
+  if (error !== null) {
+    return (
+      <main className="min-h-screen bg-background text-foreground p-6">
+        <section role="alert" className="max-w-lg space-y-4 rounded-lg border p-6">
+          <h1 className="text-lg font-semibold">
+            {t("authLayout.verificationError", { defaultValue: "Não foi possível confirmar o estado da sessão." })}
+          </h1>
+          <p>
+            {t("authLayout.verificationErrorHelp", { defaultValue: "Uma operação de autenticação falhou. O conteúdo protegido permanece oculto. Reconsultar a sessão não repete a saída da conta nem garante recuperar uma falha de saída." })}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={retryAuthRead} disabled={loading || retryingAuthRead}>
+              {t("authLayout.retryRead", { defaultValue: "Reconsultar sessão" })}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setLocation("/")}>
+              {t("authLayout.backToLogin", { defaultValue: "Voltar para login" })}
+            </Button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (loading && prolongedAuthWait) {
+    return (
+      <main className="min-h-screen bg-background text-foreground p-6">
+        <section role="status" aria-live="polite" className="max-w-lg space-y-4 rounded-lg border p-6">
+          <h1 className="text-lg font-semibold">
+            {t("authLayout.stillChecking", { defaultValue: "Ainda verificando sua sessão" })}
+          </h1>
+          <p>
+            {t("authLayout.longWaitHelp", { defaultValue: "A verificação está demorando mais que o esperado e continua em andamento. Isso não confirma que sua sessão terminou. O conteúdo protegido permanece oculto; uma resposta válida ainda pode liberar o acesso." })}
+          </p>
+          <Button type="button" variant="outline" onClick={() => setLocation("/")}>
+            {t("authLayout.backToLogin", { defaultValue: "Voltar para login" })}
+          </Button>
+        </section>
+      </main>
+    );
+  }
 
   if (loading || !user) {
     return <DashboardLayoutSkeleton />;
