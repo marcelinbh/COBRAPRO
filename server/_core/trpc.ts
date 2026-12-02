@@ -5,6 +5,12 @@ import type { TrpcContext } from "./context";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
+  errorFormatter({ shape, path, ctx }) {
+    if (path !== "auth.me" || !ctx?.authUnavailable) return shape;
+    // The default development shape can include a stack, even for a fixed message.
+    const { stack: _stack, ...data } = shape.data;
+    return { ...shape, data };
+  },
 });
 
 export const router = t.router;

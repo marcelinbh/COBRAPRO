@@ -42,6 +42,15 @@ function createAuthContext(): { ctx: TrpcContext; clearedCookies: CookieCall[] }
 }
 
 describe("auth.logout", () => {
+  it("auth102: remains public and clears cookie while auth is unavailable", async () => {
+    const { ctx, clearedCookies } = createAuthContext();
+    ctx.user = null;
+    ctx.authUnavailable = true;
+    expect(await appRouter.createCaller(ctx).auth.logout()).toEqual({ success: true });
+    expect(clearedCookies).toHaveLength(1);
+    expect(clearedCookies[0]?.name).toBe(COOKIE_NAME);
+    expect(clearedCookies[0]?.options).toMatchObject({ maxAge: -1, httpOnly: true, sameSite: "lax", path: "/" });
+  });
   it("clears the session cookie and reports success", async () => {
     const { ctx, clearedCookies } = createAuthContext();
     const caller = appRouter.createCaller(ctx);

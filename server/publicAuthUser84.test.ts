@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { initTRPC } from "@trpc/server";
+import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -78,12 +78,12 @@ async function realMeCaller84() {
   const javascript = ts.transpileModule(`const callback84 = (${callbackText});`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
   }).outputText;
-  const callback = new Function("publicAuthUser84", `"use strict"; ${javascript}; return callback84;`)(helper) as
-    (opts: { ctx: { user: User | null | undefined } }) => User | Omit<User, "passwordHash"> | null | undefined;
-  const t = initTRPC.context<{ user: User | null | undefined }>().create({ transformer: superjson });
+  const callback = new Function("publicAuthUser84", "TRPCError", `"use strict"; ${javascript}; return callback84;`)(helper, TRPCError) as
+    (opts: { ctx: { user: User | null | undefined; authUnavailable?: true } }) => User | Omit<User, "passwordHash"> | null | undefined;
+  const t = initTRPC.context<{ user: User | null | undefined; authUnavailable?: true }>().create({ transformer: superjson });
   // Execute the extracted real callback with the real tRPC caller, without HTTP or middleware side effects.
   const extractedRouter = t.router({ auth: t.router({ me: t.procedure.query(callback) }) });
-  return (user: User | null | undefined) => extractedRouter.createCaller({ user }).auth.me();
+  return (user: User | null | undefined, authUnavailable?: true) => extractedRouter.createCaller({ user, ...(authUnavailable ? { authUnavailable } : {}) }).auth.me();
 }
 
 function assertPublic84(result: unknown, user: RuntimeUser84) {
@@ -102,6 +102,14 @@ function assertPublic84(result: unknown, user: RuntimeUser84) {
 }
 
 describe("auth.me84 rota real extraída da AST", () => {
+  it("auth102: indisponibilidade é erro genérico, não null nem envelope de usuário", async () => {
+    const me = await realMeCaller84();
+    for (const user of [null, fixture84("SYNTHETIC_ONLY_NOT_A_REAL_HASH_84")]) {
+      await expect(me(user, true)).rejects.toMatchObject({
+        code: "INTERNAL_SERVER_ERROR", message: "Autenticação temporariamente indisponível.",
+      });
+    }
+  });
   const callMe = async (user: User | null | undefined) => (await realMeCaller84())(user);
   it.each(["SYNTHETIC_ONLY_NOT_A_REAL_HASH_84", null])("omite credencial em objeto/JSON/superjson, valor=%s", async passwordHash => {
     const user = fixture84(passwordHash);

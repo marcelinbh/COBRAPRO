@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   env: { appId: "cobrapro-test", cookieSecret: "chave-sintetica-exclusiva-dos-testes", oAuthServerUrl: "https://auth.example.test", enableSessionRevocation: false },
 }));
 vi.mock("./_core/env", () => ({ ENV: mocks.env }));
-vi.mock("./db", () => ({ getUserByOpenId: mocks.lookup, upsertUser: mocks.upsert, getDb: vi.fn() }));
+vi.mock("./db", () => ({ getUserByOpenId: mocks.lookup, getUserByOpenIdForAuth: mocks.lookup, upsertUser: mocks.upsert, getDb: vi.fn() }));
 import { sdk } from "./_core/sdk";
 import { createSessionForUser } from "./auth";
 

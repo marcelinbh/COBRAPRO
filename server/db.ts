@@ -5,6 +5,7 @@ import postgres from "postgres";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { InsertUser, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { AuthUnavailableError } from './services/authUnavailable';
 
 // Force IPv4 DNS resolution to avoid IPv6 connectivity issues
 dns.setDefaultResultOrder("ipv4first");
@@ -204,7 +205,20 @@ export async function findUserByEmail(email: string) {
 // Alias for backward compatibility with sdk.ts
 export const getUserByOpenId = findUserByOpenId;
 
+/** Auth-only opt-in: successful empty lookup is null; any unreadable source rejects. */
+export async function getUserByOpenIdForAuth(openId: string) {
+  try {
+    return await lookupUserByOpenId(openId, true);
+  } catch {
+    throw new AuthUnavailableError();
+  }
+}
+
 export async function findUserByOpenId(openId: string) {
+  return lookupUserByOpenId(openId, false);
+}
+
+async function lookupUserByOpenId(openId: string, strictAuth: boolean) {
   const db = await getDb();
 
   if (db) {
@@ -212,12 +226,16 @@ export async function findUserByOpenId(openId: string) {
       const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
       return result[0] || null;
     } catch (err) {
+      if (strictAuth) throw new AuthUnavailableError();
       console.error('[Database] Drizzle findUserByOpenId failed:', (err as Error).message);
     }
   }
 
   const supabase = await getSupabaseClientAsync();
-  if (!supabase) return null;
+  if (!supabase) {
+    if (strictAuth) throw new AuthUnavailableError();
+    return null;
+  }
 
   const { data, error } = await supabase
     .from('users')
@@ -225,6 +243,10 @@ export async function findUserByOpenId(openId: string) {
     .eq('openId', openId)
     .limit(1);
 
+  if (strictAuth && (error || !Array.isArray(data) || data.length > 1
+    || (data.length === 1 && (!data[0] || typeof data[0] !== 'object' || Array.isArray(data[0]))))) {
+    throw new AuthUnavailableError();
+  }
   if (error) return null;
   return data?.[0] || null;
 }

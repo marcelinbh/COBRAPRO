@@ -3776,7 +3776,12 @@ const adminRouter = router({
 export const appRouter = router({
   system: systemRouter,
   auth: router({
-    me: publicProcedure.query(opts => publicAuthUser84(opts.ctx.user)),
+    me: publicProcedure.query(opts => {
+      if (opts.ctx.authUnavailable) {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Autenticação temporariamente indisponível." });
+      }
+      return publicAuthUser84(opts.ctx.user);
+    }),
     salvarIdioma: protectedProcedure
       .input(z.object({ idioma: z.enum(['pt-BR', 'es']) }))
       .mutation(async ({ ctx, input }) => {

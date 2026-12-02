@@ -3,10 +3,11 @@ import { ForbiddenError } from "@shared/_core/errors";
 import axios, { type AxiosInstance } from "axios";
 import { parse as parseCookieHeader } from "cookie";
 import type { Request } from "express";
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, jwtVerify, errors as joseErrors } from "jose";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
 import { ENV } from "./env";
+import { AuthUnavailableError } from "../services/authUnavailable";
 import { isSessionVersion, sessionVersionFromUser } from "../services/sessionRevocation";
 import type {
   ExchangeTokenRequest,
@@ -244,13 +245,29 @@ class SDKServer {
   async verifySession(
     cookieValue: string | undefined | null
   ): Promise<SessionPayload | null> {
+    // Legacy callers keep null for missing configuration as well as invalid tokens.
+    try {
+      return await this.verifySessionForRequest(cookieValue);
+    } catch {
+      return null;
+    }
+  }
+
+  private async verifySessionForRequest(
+    cookieValue: string | undefined | null
+  ): Promise<SessionPayload | null> {
     if (!cookieValue) {
       console.warn("[Auth] Missing session cookie");
       return null;
     }
 
+    let secretKey: Uint8Array;
     try {
-      const secretKey = this.getSessionSecret();
+      secretKey = this.getSessionSecret();
+    } catch {
+      throw new AuthUnavailableError();
+    }
+    try {
       const { payload } = await jwtVerify(cookieValue, secretKey, {
         algorithms: ["HS256"],
       });
@@ -265,8 +282,11 @@ class SDKServer {
         return null;
       }
 
+      if (ENV.enableSessionRevocation && !isNonEmptyString(ENV.appId)) {
+        throw new AuthUnavailableError();
+      }
       if (ENV.enableSessionRevocation && (
-        !isSessionVersion(payload.sessionVersion) || !ENV.appId || appId !== ENV.appId
+        !isSessionVersion(payload.sessionVersion) || appId !== ENV.appId
         || openId.startsWith(CRON_OPEN_ID_PREFIX)
       )) return null;
 
@@ -277,8 +297,15 @@ class SDKServer {
         ...(ENV.enableSessionRevocation ? { sessionVersion: payload.sessionVersion as number } : {}),
       };
     } catch (error) {
-      console.warn("[Auth] Session verification failed", String(error));
-      return null;
+      // Only explicit token/claim failures establish invalid credentials.
+      if (error instanceof joseErrors.JWTExpired
+        || error instanceof joseErrors.JWTClaimValidationFailed
+        || error instanceof joseErrors.JWSInvalid
+        || error instanceof joseErrors.JWTInvalid
+        || error instanceof joseErrors.JOSEAlgNotAllowed
+        || error instanceof joseErrors.JOSENotSupported
+        || error instanceof joseErrors.JWSSignatureVerificationFailed) return null;
+      throw new AuthUnavailableError();
     }
   }
 
@@ -310,36 +337,57 @@ class SDKServer {
     // Regular authentication flow
     const cookies = this.parseCookies(req.headers.cookie);
     const sessionCookie = cookies.get(COOKIE_NAME);
-    const session = await this.verifySession(sessionCookie);
+    const session = await this.verifySessionForRequest(sessionCookie);
 
     if (!session) {
       throw ForbiddenError("Invalid session cookie");
     }
 
     if (session.openId.startsWith(CRON_OPEN_ID_PREFIX)) {
-      const userInfo = await this.getUserInfoWithJwt(sessionCookie ?? "");
+      let userInfo: GetUserInfoWithJwtResponse;
+      try {
+        userInfo = await this.getUserInfoWithJwt(sessionCookie ?? "");
+      } catch {
+        throw new AuthUnavailableError();
+      }
+      if (!userInfo || typeof userInfo !== "object") throw new AuthUnavailableError();
       if (!userInfo.taskUid) throw ForbiddenError("Cron session missing task UID");
       return buildCronUser(userInfo);
     }
 
     const sessionUserId = session.openId;
     const signedInAt = new Date();
-    let user = await db.getUserByOpenId(sessionUserId);
+    let user: Awaited<ReturnType<typeof db.getUserByOpenIdForAuth>>;
+    try {
+      user = await db.getUserByOpenIdForAuth(sessionUserId);
+    } catch {
+      throw new AuthUnavailableError();
+    }
+    if (user && user.openId !== sessionUserId) throw ForbiddenError("Invalid session cookie");
 
     if (ENV.enableSessionRevocation) {
-      if (!user || user.openId !== sessionUserId) throw ForbiddenError("Invalid session cookie");
+      if (!user) throw ForbiddenError("Invalid session cookie");
+      let currentVersion: number;
       try {
-        if (sessionVersionFromUser(user) !== session.sessionVersion) throw new Error("Revoked session");
+        currentVersion = sessionVersionFromUser(user);
       } catch {
         // Nunca sincronizar usuário OAuth nem converter coluna ausente em versão zero.
-        throw ForbiddenError("Invalid session cookie");
+        throw new AuthUnavailableError();
       }
+      if (currentVersion !== session.sessionVersion) throw ForbiddenError("Invalid session cookie");
     }
 
     // If user not in DB, sync from OAuth server automatically
     if (!user) {
+      let userInfo: GetUserInfoWithJwtResponse;
       try {
-        const userInfo = await this.getUserInfoWithJwt(sessionCookie ?? "");
+        userInfo = await this.getUserInfoWithJwt(sessionCookie ?? "");
+      } catch {
+        // An opaque provider failure is not proof that the local session is absent.
+        throw new AuthUnavailableError();
+      }
+      if (!userInfo || userInfo.openId !== sessionUserId) throw ForbiddenError("Invalid session cookie");
+      try {
         await db.upsertUser({
           openId: userInfo.openId,
           name: userInfo.name || null,
@@ -347,16 +395,16 @@ class SDKServer {
           loginMethod: userInfo.loginMethod ?? userInfo.platform ?? null,
           lastSignedIn: signedInAt,
         });
-        user = await db.getUserByOpenId(userInfo.openId);
-      } catch (error) {
-        console.error("[Auth] Failed to sync user from OAuth:", error);
-        throw ForbiddenError("Failed to sync user info");
+        user = await db.getUserByOpenIdForAuth(sessionUserId);
+      } catch {
+        throw new AuthUnavailableError();
       }
     }
 
     if (!user) {
       throw ForbiddenError("User not found");
     }
+    if (user.openId !== sessionUserId) throw ForbiddenError("Invalid session cookie");
 
     // Telemetria de login é registrada separadamente, fora da resposta de login.
 

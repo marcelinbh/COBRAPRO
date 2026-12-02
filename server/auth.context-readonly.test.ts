@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 // These paths match the real SDK imports; neither the DB nor ENV module executes.
 vi.mock("./db", () => ({
-  getUserByOpenId: mocks.lookup,
+  getUserByOpenId: mocks.lookup, getUserByOpenIdForAuth: mocks.lookup,
   upsertUser: mocks.upsert,
 }));
 vi.mock("./_core/env", () => ({ ENV: mocks.env }));
