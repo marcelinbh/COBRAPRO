@@ -206,6 +206,32 @@ async function registrarHistorico(params: {
 
 // ─── DASHBOARD ───────────────────────────────────────────────────────────────
 const dashboardRouter = router({
+  perfilSegura108: protectedProcedure.input(z.void()).query(async ({ ctx }) => {
+    const falhaLeitura = () => new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Não foi possível confirmar o perfil do dashboard. Tente novamente.',
+    });
+    try {
+      const supabase = await getSupabaseClientAsync();
+      if (!supabase) throw falhaLeitura();
+      const resultado = await supabase.from('koletores').select('perfil')
+        .eq('user_id', ctx.user.id).maybeSingle();
+      if (!resultado || resultado.error !== null) throw falhaLeitura();
+      const { data } = resultado;
+      if (data === null) return { userId: ctx.user.id, perfil: 'gestor' as const };
+      if (!data || typeof data !== 'object' || Array.isArray(data)
+        || !['admin', 'gerente', 'koletor'].includes(data.perfil)) throw falhaLeitura();
+      return { userId: ctx.user.id, perfil: data.perfil === 'koletor' ? 'koletor' as const : 'gestor' as const };
+    } catch {
+      throw falhaLeitura();
+    }
+  }),
+
+  carteiraSegura108: protectedProcedure.input(z.void()).query(async ({ ctx }) => {
+    const { lerCarteiraDashboard108 } = await import('./services/dashboardCarteira108');
+    return lerCarteiraDashboard108(await getSupabaseClientAsync(), ctx.user.id);
+  }),
+
   relatorioFinanceiro: protectedProcedure
     .input(z.object({ inicio: z.string(), fim: z.string(), modalidade: z.string().optional(), clienteId: z.number().int().positive().optional() }))
     .query(async ({ ctx, input }) => {

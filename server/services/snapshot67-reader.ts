@@ -29,7 +29,7 @@ export function mapearSnapshot67(raw: unknown, owner: number) {
   return data;
 }
 const timeout = z.object({ data: z.null(), error: z.object({ code: z.literal('57014'), message: z.literal('canceling statement due to statement timeout'), details: z.string().nullable(), hint: z.string().nullable() }).strict(), status: z.literal(500), count: z.null().optional(), statusText: z.string().optional() }).strict();
-export async function listarEmprestimosSnapshot67(client: Client60 | null | undefined, owner: unknown) {
+export async function lerSnapshot67(client: Client60 | null | undefined, owner: unknown): Promise<unknown> {
   if (!id67.safeParse(owner).success) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sessão inválida.' });
   if (!client) return readFail();
   const fetchOnce = async () => { try { return copiarJson67(await client.rpc(RPC67, { p_user_id: owner })); } catch { return readFail(); } };
@@ -39,5 +39,12 @@ export async function listarEmprestimosSnapshot67(client: Client60 | null | unde
   let r;
   try { r = z.object({ data: z.unknown(), error: z.unknown(), status: z.number().int().min(200).max(299).optional(), statusText: z.string().optional(), count: z.null().optional(), success: z.literal(true).optional() }).strict().parse(response); } catch { return readFail(); }
   if (!Object.hasOwn(r, 'data') || !Object.hasOwn(r, 'error') || r.error !== null || r.data === null) return readFail();
-  return mapearSnapshot67(r.data, owner as number);
+  // O transporte público não devolve sequer JSON bruto de outro owner.
+  const identity = z.object({ userId: id67, lista60: z.object({ userId: id67 }) }).safeParse(r.data);
+  if (!identity.success || identity.data.userId !== owner || identity.data.lista60.userId !== owner) return fail();
+  return r.data;
+}
+
+export async function listarEmprestimosSnapshot67(client: Client60 | null | undefined, owner: unknown) {
+  return mapearSnapshot67(await lerSnapshot67(client, owner), owner as number);
 }

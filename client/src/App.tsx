@@ -65,7 +65,7 @@ function IdiomaSyncProvider({ children }: { children: React.ReactNode }) {
 // Pages
 import Home from "./pages/Home";
 import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
+import Dashboard from "./pages/Dashboard108";
 import Clientes from "./pages/Clientes";
 import ClienteDetalhe from "./pages/ClienteDetalhe";
 import Contratos from "./pages/Contratos";

@@ -4,6 +4,8 @@ import type { Operation } from "@trpc/client";
 // Isolar somente estas leituras; mutations e demais queries mantêm batching.
 const isolatedReadOnlyPaths = new Set([
   "auth.me",
+  "dashboard.carteiraSegura108",
+  "dashboard.perfilSegura108",
   "contratos.listComParcelas",
   "contratos.listLeituraSegura",
   "contratos.obterDetalhes",
