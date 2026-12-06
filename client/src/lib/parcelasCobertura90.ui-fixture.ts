@@ -75,7 +75,7 @@ export function ui90(old = false, causal?: { hooks: any; query: (call: any, resu
   }
   class PDF { setFontSize() {} text() {} save(name: string) { downloads.push({ kind: 'pdf', name }); } }
   const modules: Record<string, any> = { exceljs: { default: { Workbook } }, jspdf: { default: PDF }, 'jspdf-autotable': { default: (_doc: any, options: any) => tables.push(options) } };
-  const kit = ['Button', 'Input', 'Card', 'CardContent', 'Dialog', 'DialogContent', 'DialogHeader', 'DialogTitle', 'Label', 'Select', 'SelectContent', 'SelectItem', 'SelectTrigger', 'SelectValue', 'Search', 'MessageCircle', 'CheckCircle', 'Clock', 'AlertTriangle', 'Filter', 'Download', 'FileSpreadsheet', 'FileText', 'ArrowLeft', 'RecebimentoValidado'];
+  const kit = ['Button', 'Input', 'Card', 'CardContent', 'Dialog', 'DialogContent', 'DialogHeader', 'DialogTitle', 'Label', 'Select', 'SelectContent', 'SelectItem', 'SelectTrigger', 'SelectValue', 'Search', 'MessageCircle', 'CheckCircle', 'Clock', 'AlertTriangle', 'Filter', 'Download', 'FileSpreadsheet', 'FileText', 'ArrowLeft', 'RecebimentoValidado', 'ObservacaoDisponibilidade109'];
   const bindings: any = {
     ...hooks.bindings(), ...load('client/src/lib/obrigacoes51Apresentacao.ts'), ...load('client/src/lib/acoesListaEmprestimo62.ts'),
     ...load('client/src/lib/spreadsheetSafety.ts'), ...load('client/src/lib/parcelasCobertura90Boundary.ts'),

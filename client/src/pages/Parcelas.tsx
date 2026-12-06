@@ -478,7 +478,7 @@ export default function Parcelas() {
         </div>
       </div>
 
-      <p className="text-sm text-muted-foreground">Recebimentos de empréstimos novos e parcelas antigas íntegras exigem cotação validada e disponibilidade do fluxo seguro. Registros inconsistentes ficam bloqueados para revisão. A primeira renovação mensal prospectiva elegível pode ser acessada em Receber / conferir; parcelas renovadas permitem somente conferir/repetir uma intenção já preservada na sessão, sem cobrar principal novamente. Descontos e alterações financeiras manuais continuam indisponíveis. Os valores originais da listagem não representam saldos atualizados após pagamentos parciais; confirme a cotação do diálogo. Cobrar nesta listagem permanece bloqueado porque não há cotação autoritativa vinculada à mensagem. Lembretes manuais sem total permanecem disponíveis.</p>
+      <p className="text-sm text-muted-foreground">Receber / conferir oferece recebimento e renovação conforme a origem, a cotação e a disponibilidade do fluxo. Abrir operações leva à ficha para manutenção de juros, valores e desconto futuro, conforme elegibilidade. Confira a prévia antes de confirmar. Os valores da listagem não são cotação do saldo após pagamentos parciais; desconto no recebimento não está disponível neste diálogo. O acesso à ficha não envia cobrança automaticamente.</p>
       <p className="text-sm text-muted-foreground">{REFERENCIA51} A é exibida separadamente, nunca como capital/juros/lucro.</p>
       <p className="text-sm text-muted-foreground">O status financeiro “Parcial” indica pagamento parcial e “Pendente” indica parcela pendente; não são estados da consulta. Leitura parcial indica cobertura incompleta dos dados.</p>
       <div role="group" aria-label="Arquivo das parcelas" className="flex gap-2">
@@ -581,8 +581,6 @@ export default function Parcelas() {
         {filtradas?.map(parcela => {
           const valorAtual = valorOperacional51(parcela);
           const diasAtraso = parcelaAberta51(parcela) ? Math.max(0, -diferencaDiasCivis(dataHojeBrasilia(), dataVencimentoCivil(parcela.dataVencimento))) : 0;
-          // Cobrança continua bloqueada: nenhum valor/encargo fictício monta mensagem.
-          const temWhatsapp = !!parcela.clienteWhatsapp;
 
           return (
             <Card
@@ -623,17 +621,15 @@ export default function Parcelas() {
                       <div className="text-xs text-muted-foreground">A não desembolsada: {referenciaMonetaria51(parcela.componenteAdicional)}</div>
                     </div>
 
+                    <a
+                      href={`/emprestimos/${parcela.contratoId}#manutencao-financeira`}
+                      className="inline-flex items-center rounded-md border px-3 py-1 text-xs"
+                    >
+                      Abrir operações
+                    </a>
                     {parcela.status === 'paga' && <RecebimentoValidado contratoId={parcela.contratoId} parcelaId={parcela.id} permitirRenovacao revalidarSessaoAoMontar={false} onSuccess={() => { if (atual()) void refetch(); }} />}
                     {parcela.status !== 'paga' && (
                       <div className="flex gap-2">
-                        {temWhatsapp && (
-                          <span title="Cobrança bloqueada: a listagem não tem cotação autoritativa atual para validar total, encargos e saldo parcial.">
-                            <Button disabled size="sm" variant="outline" className="gap-1 h-7 text-xs border-success/30 text-success">
-                              <MessageCircle className="h-3 w-3" />
-                              <span className="hidden sm:inline">Cobrar bloqueado</span>
-                            </Button>
-                          </span>
-                        )}
                         <RecebimentoValidado
                           contratoId={parcela.contratoId}
                           parcelaId={parcela.id}

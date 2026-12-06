@@ -85,8 +85,9 @@ function carregarCalendario(opcoes: { modo?: string; dia?: number; parcelas?: un
       auth: { me: { useQuery: () => ready({ id: 1 }) } },
       contratos: { historicoSessao: { useQuery: () => ready({ ownerId: 1, sessionScope: "a".repeat(64) }) } },
       parcelas: { listCobertura90: { useQuery: () => ready(envelope) } },
-      koletores: { list: { useQuery: () => ready([]) } },
+      cobradores: { list: { useQuery: () => ready([]) } },
     },
+    ObservacaoDisponibilidade109: () => null,
     RecebimentoValidado: ({ contratoId, parcelaId }: any) => React.createElement("span", { "data-contrato": contratoId, "data-parcela": parcelaId }, "Receber / conferir"),
     toast: { success: noOp, error: noOp },
     ...Object.fromEntries(["Card", "CardContent", "CardHeader", "CardTitle", "Badge", "Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue", "ChevronLeft", "ChevronRight", "Calendar", "List", "LayoutGrid", "X", "MessageCircle", "CheckCircle"].map(name => [name, componente])),
@@ -194,9 +195,9 @@ for (const fuso of ["America/Sao_Paulo", "UTC", "America/Los_Angeles", "Asia/Tok
 describe("proteções do fluxo de mensagem", () => {
   it("Cobrar na listagem não abre link sem cotação; mantém o diálogo seguro", () => {
     expect(parcelasSource).not.toMatch(/<a\s+href=\{whatsappUrl\}/);
-    expect(parcelasSource).toContain("<Button disabled size=");
-    expect(parcelasSource).toContain("Cobrar bloqueado");
-    expect(parcelasSource).toContain("não há cotação autoritativa vinculada à mensagem");
+    expect(parcelasSource).toContain('href={`/emprestimos/${parcela.contratoId}#manutencao-financeira`}');
+    expect(parcelasSource).toContain("Abrir operações");
+    expect(parcelasSource).not.toContain("Cobrar bloqueado");
     expect(parcelasSource).toContain("{rotuloValorOperacional51(parcela)}");
     expect(apresentacao51.rotuloValorOperacional51(fixtures[0])).toBe("Referência registrada51 · não cotação");
     expect(parcelasSource).toContain("<RecebimentoValidado");

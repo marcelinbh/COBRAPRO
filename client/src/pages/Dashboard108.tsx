@@ -131,11 +131,11 @@ export default function Dashboard108() {
       <ObservacaoDisponibilidade109 tipo="sessao" compacta />
       <Button disabled={auth.isFetching} onClick={() => { if (!auth.isFetching) void auth.refetch(); }}>Reconsultar sessão</Button>
     </section>;
-  return <DashboardSessao108 key={owner} owner={owner} />;
+  return <DashboardSessao108 key={owner} owner={owner} somenteConfirmados112={auth.data?.role === 'user'} />;
 }
 
 /** Cache privado de cada montagem confirmada; nunca adere a promessas da sessão anterior. */
-export function DashboardSessao108({ owner }: { owner: number }) {
+export function DashboardSessao108({ owner, somenteConfirmados112 = false }: { owner: number; somenteConfirmados112?: boolean }) {
   const { client } = trpc.useUtils();
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, refetchOnWindowFocus: false } },
@@ -146,13 +146,13 @@ export function DashboardSessao108({ owner }: { owner: number }) {
   }, [queryClient]);
   return <trpc.Provider client={client} queryClient={queryClient} abortOnUnmount>
     <QueryClientProvider client={queryClient}>
-      <ObservacaoConsultas109 />
-      <DashboardConteudo108 owner={owner} />
+      {!somenteConfirmados112 && <ObservacaoConsultas109 />}
+      <DashboardConteudo108 owner={owner} somenteConfirmados112={somenteConfirmados112} />
     </QueryClientProvider>
   </trpc.Provider>;
 }
 
-export function DashboardConteudo108({ owner }: { owner: number }) {
+export function DashboardConteudo108({ owner, somenteConfirmados112 = false }: { owner: number; somenteConfirmados112?: boolean }) {
   const { t, i18n } = useTranslation();
   const [, setLocation] = useLocation();
   const perfilQuery = trpc.dashboard.perfilSegura108.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
@@ -215,6 +215,15 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
   const moedaAtencao = (valor: number | undefined) => atencaoFalhou ? 'Indisponível' : atencaoLoading ? '...' : valor === undefined ? 'Não confirmado' : formatarMoeda(valor);
   const numeroAtencao = (valor: number | undefined) => atencaoFalhou ? '—' : atencaoLoading ? '...' : valor === undefined ? 'Não confirmado' : String(valor);
 
+  // Filtros de apresentação somente: não validam fontes nem flexibilizam guards108.
+  // Zero numérico é dado; ausência, null e valores não finitos nunca viram zero.
+  const numeroConfirmado112 = (valor: unknown): valor is number => typeof valor === 'number' && Number.isFinite(valor);
+  const kpisConfirmados112 = !!kpis && !kpisIndisponiveis && !kpisLoading;
+  const semanaConfirmada112 = !atencaoFalhou && !atencaoLoading && numeroConfirmado112(atencao?.venceSemana?.qtd) && numeroConfirmado112(atencao?.venceSemana?.valor);
+  const atrasosConfirmados112 = !atencaoFalhou && !atencaoLoading && numeroConfirmado112(atencao?.atrasados30?.qtd) && numeroConfirmado112(atencao?.atrasados30?.valor);
+  const fluxoConfirmado112 = somenteConfirmados112 && graficosHabilitados && !fluxoIndisponivel && !fluxoLoading && Array.isArray(fluxoMensal) && fluxoMensal.length > 0 && fluxoMensal.every(p => p && typeof p.dia === 'string' && numeroConfirmado112(p.valor));
+  const tendenciaConfirmada112 = somenteConfirmados112 && graficosHabilitados && !tendenciaIndisponivel && !tendenciaLoading && Array.isArray(tendencia) && tendencia.length > 0 && tendencia.every(p => p && typeof p.mes === 'string' && numeroConfirmado112(p.valor));
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -255,7 +264,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
       </div>}
       {relatorioDiarioMutation.isSuccess && <p role="status" className="text-sm text-muted-foreground">Prévia gerada; confira o conteúdo no destino indicado pelo botão. A abertura e a conclusão manual não foram confirmadas pela plataforma.</p>}
 
-      {!perfilConfirmado && <div role="status" className="text-sm text-warning">
+      {!somenteConfirmados112 && !perfilConfirmado && <div role="status" className="text-sm text-warning">
         {perfilQuery.isFetching || perfilQuery.isLoading || perfilQuery.isPending
           ? 'Aguardando a leitura do perfil da sessão; dados globais não apresentados.'
           : 'Não foi possível confirmar a leitura do perfil da sessão; dados globais não apresentados.'} Isso não confirma mudança de permissão.
@@ -269,10 +278,17 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
         </div>
       )}
 
-      {(parcial || (gestor && kpisIndisponiveis)) && (
-        <div role="alert" className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning space-y-2">
-          {kpisFalhou && !carteiraQuery.isError && <ObservacaoDisponibilidade109 tipo="consulta" compacta />}
-          {parcial && carteira && <>
+      {(somenteConfirmados112 || parcial || (gestor && kpisIndisponiveis)) && (
+        <div role={somenteConfirmados112 ? 'status' : 'alert'} className={somenteConfirmados112 ? 'text-sm text-muted-foreground space-y-2' : 'rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning space-y-2'}>
+          {somenteConfirmados112 && <>
+            <p>Exibindo apenas informações confirmadas. {carteira
+              ? `${carteira.coverage.validatedContracts} contratos com valores incluídos neste resumo · ${carteira.coverage.unavailableContracts} fora dos valores deste resumo · ${carteira.coverage.scopedContracts} detectados.`
+              : 'Contagens de contratos ainda não confirmadas nesta consulta.'}</p>
+            <a href="/emprestimos" className="underline">Ver todos os empréstimos</a>
+            {!perfilConfirmado && <Button size="sm" variant="outline" disabled={perfilQuery.isFetching} onClick={() => { if (!perfilQuery.isFetching) void perfilQuery.refetch(); }}>Reconsultar perfil</Button>}
+          </>}
+          {!somenteConfirmados112 && kpisFalhou && !carteiraQuery.isError && <ObservacaoDisponibilidade109 tipo="consulta" compacta />}
+          {!somenteConfirmados112 && parcial && carteira && <>
             <ObservacaoDisponibilidade109 tipo="parcial" compacta />
             <p>Consulta parcial: {carteira.coverage.scopedContracts} contratos detectados, {carteira.coverage.validatedContracts} validados e {carteira.coverage.unavailableContracts} indisponíveis. Valores e listas apresentados abrangem apenas os validados.</p>
             {carteira.coverage.scopedContracts > 0 && carteira.coverage.validatedContracts === 0 && <p>A consulta detectou contratos, mas não conseguiu validar nenhum; valores e pendências não estão confirmados. Isso não é uma carteira vazia.</p>}
@@ -280,7 +296,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
             <a href="/emprestimos" className="underline">Conferir os contratos validados e os registros indisponíveis em Empréstimos</a>
           </>}
           {gestor && kpisIndisponiveis && <>
-          <p>{parcial ? 'Carteira parcial; totais globais ainda não confirmados.' : kpisFalhou ? 'Não foi possível confirmar a consulta da carteira desta sessão; isso não comprova ausência ou perda de registros.' : caixaLoading ? 'Aguardando conferência do Caixa; totais globais ainda não confirmados.' : caixaFalhou || !caixa ? 'Caixa não confirmado; totais globais indisponíveis.' : !kpis ? 'Não foi possível confirmar os dados financeiros desta consulta.' : 'Base da carteira inconsistente; conferência necessária.'} Totais globais, saúde e score da carteira não apresentados. O Caixa é conferido separadamente, sem recalcular dívidas. Reconsulte apenas a leitura; não recadastre uma dívida com base neste aviso.</p>
+          {!somenteConfirmados112 && <p>{parcial ? 'Carteira parcial; totais globais ainda não confirmados.' : kpisFalhou ? 'Não foi possível confirmar a consulta da carteira desta sessão; isso não comprova ausência ou perda de registros.' : caixaLoading ? 'Aguardando conferência do Caixa; totais globais ainda não confirmados.' : caixaFalhou || !caixa ? 'Caixa não confirmado; totais globais indisponíveis.' : !kpis ? 'Não foi possível confirmar os dados financeiros desta consulta.' : 'Base da carteira inconsistente; conferência necessária.'} Totais globais, saúde e score da carteira não apresentados. O Caixa é conferido separadamente, sem recalcular dívidas. Reconsulte apenas a leitura; não recadastre uma dívida com base neste aviso.</p>}
           <Button size="sm" variant="outline" disabled={consultasEmAndamento} onClick={() => {
             if (!gestor || consultasEmAndamento) return;
             void conferirKpis(); void conferirCaixa();
@@ -292,28 +308,28 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
         </div>
       )}
 
-      {gestor && caixaFalhou && <div role="alert" className="text-sm text-warning">Consulta do Caixa indisponível para conferência. Saldo e recebimentos não estão confirmados; isso não confirma valores zerados nem perda de registros. <Button size="sm" variant="outline" disabled={caixaFetching} onClick={() => { if (gestor && !caixaFetching) void conferirCaixa(); }}>Reconsultar Caixa</Button></div>}
+      {gestor && caixaFalhou && <div role="alert" className="text-sm text-warning">{!somenteConfirmados112 && <>Consulta do Caixa indisponível para conferência. Saldo e recebimentos não estão confirmados; isso não confirma valores zerados nem perda de registros. </>}<Button size="sm" variant="outline" disabled={caixaFetching} onClick={() => { if (gestor && !caixaFetching) void conferirCaixa(); }}>Reconsultar Caixa</Button></div>}
 
       {/* KPI Cards - ocultos para koletores */}
       {gestor && <div className="grid grid-cols-3 md:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-4">
-        <KPICard title={t('dashboard.balance')} value={moedaCaixa(caixa?.saldoTotal)} icon={Wallet} variant="default" subtitle={t('dashboard.allAccounts')} />
-        <KPICard title={t('dashboard.capital')} value={moedaCaixa(caixa?.capitalCirculacao)} icon={TrendingUp} variant="primary" subtitle={`${numeroCaixa(caixa?.contratosAtivos)} ${t('dashboard.activeContracts')}`} />
-        <KPICard title={t('dashboard.toReceive2')} value={moedaKpi(kpis?.totalReceber)} icon={DollarSign} variant="success" subtitle={t('dashboard.pendingInstallments')} />
-        <KPICard title={t('dashboard.delinquency')} value={moedaKpi(kpis?.totalInadimplente)} icon={AlertTriangle} variant="danger" subtitle={`${numeroKpi(kpis?.qtdInadimplentes)} clientes · ${taxaInadimplencia}%`} />
-        <KPICard title={t('dashboard.interest')} value={moedaKpi(kpis?.jurosPendentes)} icon={TrendingDown} variant="warning" subtitle={t('dashboard.accumulated')} />
-        <KPICard title={t('dashboard.dueToday')} value={numeroKpi(kpis?.qtdVenceHoje)} icon={CalendarClock} variant={!kpisFalhou && kpis?.qtdVenceHoje ? "warning" : "default"} subtitle={moedaKpi(kpis?.valorVenceHoje)} />
+        {(!somenteConfirmados112 || numeroConfirmado112(caixa?.saldoTotal)) && <KPICard title={t('dashboard.balance')} value={moedaCaixa(caixa?.saldoTotal)} icon={Wallet} variant="default" subtitle={t('dashboard.allAccounts')} />}
+        {(!somenteConfirmados112 || numeroConfirmado112(caixa?.capitalCirculacao)) && <KPICard title={t('dashboard.capital')} value={moedaCaixa(caixa?.capitalCirculacao)} icon={TrendingUp} variant="primary" subtitle={somenteConfirmados112 && !numeroConfirmado112(caixa?.contratosAtivos) ? undefined : `${numeroCaixa(caixa?.contratosAtivos)} ${t('dashboard.activeContracts')}`} />}
+        {(!somenteConfirmados112 || (kpisConfirmados112 && numeroConfirmado112(kpis?.totalReceber))) && <KPICard title={t('dashboard.toReceive2')} value={moedaKpi(kpis?.totalReceber)} icon={DollarSign} variant="success" subtitle={t('dashboard.pendingInstallments')} />}
+        {(!somenteConfirmados112 || (kpisConfirmados112 && numeroConfirmado112(kpis?.totalInadimplente))) && <KPICard title={t('dashboard.delinquency')} value={moedaKpi(kpis?.totalInadimplente)} icon={AlertTriangle} variant="danger" subtitle={somenteConfirmados112 && !numeroConfirmado112(kpis?.qtdInadimplentes) ? undefined : `${numeroKpi(kpis?.qtdInadimplentes)} clientes · ${taxaInadimplencia}%`} />}
+        {(!somenteConfirmados112 || (kpisConfirmados112 && numeroConfirmado112(kpis?.jurosPendentes))) && <KPICard title={t('dashboard.interest')} value={moedaKpi(kpis?.jurosPendentes)} icon={TrendingDown} variant="warning" subtitle={t('dashboard.accumulated')} />}
+        {(!somenteConfirmados112 || (kpisConfirmados112 && numeroConfirmado112(kpis?.qtdVenceHoje))) && <KPICard title={t('dashboard.dueToday')} value={numeroKpi(kpis?.qtdVenceHoje)} icon={CalendarClock} variant={!kpisFalhou && kpis?.qtdVenceHoje ? "warning" : "default"} subtitle={somenteConfirmados112 && !numeroConfirmado112(kpis?.valorVenceHoje) ? undefined : moedaKpi(kpis?.valorVenceHoje)} />}
       </div>}
 
-      {gestor && parcial && carteira.kpis && <Card className="border-warning/30">
+      {gestor && parcial && carteira.kpis && (!somenteConfirmados112 || numeroConfirmado112(carteira.kpis.totalReceber) || numeroConfirmado112(carteira.kpis.totalInadimplente) || (numeroConfirmado112(carteira.kpis.qtdVenceHoje) && numeroConfirmado112(carteira.kpis.valorVenceHoje))) && <Card className="border-warning/30">
         <CardHeader><CardTitle className="text-sm">Subtotais — contratos validados somente</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
           <p>Não representam toda a carteira. Referência registrada51: {carteira.dataReferencia} (Brasília); não é cotação de baixa ou multa dinâmica.</p>
-          <p>A receber (validados somente): {formatarMoeda(carteira.kpis.totalReceber)}</p>
-          <p>Em atraso (validados somente): {formatarMoeda(carteira.kpis.totalInadimplente)}</p>
-          <p>Vencendo na data da consulta (validados somente): {carteira.kpis.qtdVenceHoje} · {formatarMoeda(carteira.kpis.valorVenceHoje)}</p>
+          {(!somenteConfirmados112 || numeroConfirmado112(carteira.kpis.totalReceber)) && <p>A receber (validados somente): {formatarMoeda(carteira.kpis.totalReceber)}</p>}
+          {(!somenteConfirmados112 || numeroConfirmado112(carteira.kpis.totalInadimplente)) && <p>Em atraso (validados somente): {formatarMoeda(carteira.kpis.totalInadimplente)}</p>}
+          {(!somenteConfirmados112 || (numeroConfirmado112(carteira.kpis.qtdVenceHoje) && numeroConfirmado112(carteira.kpis.valorVenceHoje))) && <p>Vencendo na data da consulta (validados somente): {carteira.kpis.qtdVenceHoje} · {formatarMoeda(carteira.kpis.valorVenceHoje)}</p>}
         </CardContent>
       </Card>}
-      {gestor && parcial && !carteira.kpis && <p role="status">Nenhum contrato com valores confirmados nesta consulta. Dívidas e totais continuam desconhecidos.</p>}
+      {!somenteConfirmados112 && gestor && parcial && !carteira.kpis && <p role="status">Nenhum contrato com valores confirmados nesta consulta. Dívidas e totais continuam desconhecidos.</p>}
 
       {/* Barra de saúde financeira */}
       {gestor && kpis && saude && kpis.totalReceber > 0 && (
@@ -344,7 +360,12 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
       {gestor && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Score do Negócio */}
-          <Card className="border-border">
+          {(!somenteConfirmados112 || (scoreHabilitado && !scoreFalhou && !scoreLoading && scoreData &&
+            (scoreData.score === null || numeroConfirmado112(scoreData.score)) &&
+            (scoreData.taxaRecebimento === null || numeroConfirmado112(scoreData.taxaRecebimento)) &&
+            (scoreData.inadimplencia === null || numeroConfirmado112(scoreData.inadimplencia)) &&
+            numeroConfirmado112(scoreData.totalRecebido) && numeroConfirmado112(scoreData.denominador) &&
+            typeof scoreData.dataReferencia === 'string' && typeof scoreData.base === 'string')) && <Card className="border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
                 <Target className="h-3.5 w-3.5" /> {t('dashboard.businessScore')}
@@ -375,7 +396,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
               </div>
               )}
             </CardContent>
-          </Card>
+          </Card>}
 
           {/* Precisa de Atenção */}
           <Card className="border-warning/20 md:col-span-2">
@@ -386,9 +407,9 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
             </CardHeader>
             <CardContent className="space-y-3">
               {parcial && <p className="text-xs text-warning">Alertas — parcelas confirmadas somente; pode haver outras pendências não confirmadas.</p>}
-              {atencaoFalhou && <div role="alert" className="text-sm text-warning">Não foi possível confirmar a consulta dos alertas financeiros. <Button size="sm" variant="outline" disabled={atencaoFetching} onClick={() => { if (!atencaoFetching) void conferirAtencao(); }}>Reconsultar alertas</Button></div>}
+              {!somenteConfirmados112 && atencaoFalhou && <div role="alert" className="text-sm text-warning">Não foi possível confirmar a consulta dos alertas financeiros. <Button size="sm" variant="outline" disabled={atencaoFetching} onClick={() => { if (!atencaoFetching) void conferirAtencao(); }}>Reconsultar alertas</Button></div>}
               {/* Vence esta semana */}
-              <div
+              {(!somenteConfirmados112 || semanaConfirmada112) && <div
                 className="flex items-center justify-between p-3 rounded-lg bg-warning/5 border border-warning/20 cursor-pointer hover:border-warning/40 transition-colors"
                 onClick={() => setLocation('/parcelas')}
               >
@@ -405,10 +426,10 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
                   <div className="text-sm font-bold text-warning">{moedaAtencao(atencao?.venceSemana.valor)}</div>
                   <ChevronRight className="h-3.5 w-3.5 text-muted-foreground ml-auto" />
                 </div>
-              </div>
+              </div>}
 
               {/* Inadimplentes +30 dias */}
-              <div
+              {(!somenteConfirmados112 || atrasosConfirmados112) && <div
                 className="flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/20 cursor-pointer hover:border-primary/40 transition-colors"
                 onClick={() => setLocation('/parcelas?status=atrasada')}
               >
@@ -425,7 +446,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
                   <div className="text-sm font-bold text-primary">{moedaAtencao(atencao?.atrasados30.valor)}</div>
                   <ChevronRight className="h-3.5 w-3.5 text-muted-foreground ml-auto" />
                 </div>
-              </div>
+              </div>}
 
               {/* Atalhos rápidos */}
               <div className="grid grid-cols-3 gap-2 pt-1">
@@ -447,7 +468,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
       {/* Charts + Lists */}
       {gestor && <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {/* Fluxo Mensal */}
-        <Card className="xl:col-span-2 border-border">
+        {(!somenteConfirmados112 || fluxoConfirmado112) && <Card className="xl:col-span-2 border-border">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
               {t('dashboard.cashFlowWeek')}
@@ -476,43 +497,43 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
             </ResponsiveContainer>
             )}
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Resumo Rápido */}
-        <Card className="border-border">
+        {(!somenteConfirmados112 || numeroConfirmado112(caixa?.recebidoHoje) || numeroConfirmado112(caixa?.contratosAtivos) || (kpisConfirmados112 && numeroConfirmado112(kpis?.valorVenceHoje))) && <Card className="border-border">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
               {t('dashboard.dailySummary')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex items-center justify-between p-3 rounded-lg bg-success/10 border border-success/20">
+            {(!somenteConfirmados112 || numeroConfirmado112(caixa?.recebidoHoje)) && <div className="flex items-center justify-between p-3 rounded-lg bg-success/10 border border-success/20">
               <div>
                 <div className="text-xs text-muted-foreground">{t('dashboard.received')}</div>
                 <div className="font-display text-lg text-success">{moedaCaixa(caixa?.recebidoHoje)}</div>
               </div>
               <ArrowUpRight className="h-5 w-5 text-success" />
-            </div>
-            <div className="flex items-center justify-between p-3 rounded-lg bg-primary/10 border border-primary/20">
+            </div>}
+            {(!somenteConfirmados112 || (kpisConfirmados112 && numeroConfirmado112(kpis?.valorVenceHoje))) && <div className="flex items-center justify-between p-3 rounded-lg bg-primary/10 border border-primary/20">
               <div>
                 <div className="text-xs text-muted-foreground">{t('dashboard.dueToday')}</div>
                 <div className="font-display text-lg text-primary">{moedaKpi(kpis?.valorVenceHoje)}</div>
               </div>
               <Clock className="h-5 w-5 text-primary" />
-            </div>
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted border border-border">
+            </div>}
+            {(!somenteConfirmados112 || numeroConfirmado112(caixa?.contratosAtivos)) && <div className="flex items-center justify-between p-3 rounded-lg bg-muted border border-border">
               <div>
                 <div className="text-xs text-muted-foreground">{t('dashboard.activeContracts2')}</div>
                 <div className="font-display text-lg text-foreground">{numeroCaixa(caixa?.contratosAtivos)}</div>
               </div>
               <BarChart2 className="h-5 w-5 text-muted-foreground" />
-            </div>
+            </div>}
           </CardContent>
-        </Card>
+        </Card>}
       </div>}
 
       {/* Tendência de Juros Recebidos (últimos 6 meses) */}
-      {gestor && (
+      {gestor && (!somenteConfirmados112 || tendenciaConfirmada112) && (
         <Card className="border-border">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
@@ -543,7 +564,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
       {(parcelasHoje !== undefined || atrasadas !== undefined) && <p className="text-xs text-muted-foreground">Até 5 parcelas exibidas por lista; a consulta retorna no máximo 20 por lista. As contagens dos títulos são da amostra, não de toda a carteira. Use Ver todas para conferir a lista.</p>}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Vencendo Hoje */}
-        <Card className="border-warning/20">
+        {(!somenteConfirmados112 || parcelasHoje !== undefined) && <Card className="border-warning/20">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-medium text-warning uppercase tracking-wide flex items-center gap-2">
@@ -575,10 +596,10 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
               </div>
             ))}
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Atrasadas */}
-        <Card className="border-primary/20">
+        {(!somenteConfirmados112 || atrasadas !== undefined) && <Card className="border-primary/20">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-medium text-primary uppercase tracking-wide flex items-center gap-2">
@@ -610,7 +631,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
               </div>
             ))}
           </CardContent>
-        </Card>
+        </Card>}
       </div>
     </div>
   );

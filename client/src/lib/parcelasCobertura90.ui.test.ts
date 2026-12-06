@@ -9,7 +9,7 @@ const QUERY = 'parcelas.listCobertura90', SESSION = 'contratos.historicoSessao';
 const tick = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
 const key = (c: any) => [c.path.split('.'), { input: c.input, type: 'query' }];
 const qhash = (c: any) => c.options.queryKeyHashFn(key(c));
-function hidden(tree: any) { expect(text(tree)).not.toContain('Obrigação A'); expect(text(tree)).not.toContain('R$'); expect(text(tree)).not.toContain('Contrato #1'); expect(text(tree)).not.toContain('parcelas.noParcelas'); }
+function hidden(tree: any) { expect(text(tree)).not.toContain('Obrigação A'); expect(text(tree)).not.toContain('R$'); expect(text(tree)).not.toContain('Contrato #1'); expect(text(tree)).not.toContain('Nenhuma parcela no escopo autorizado desta leitura completa; isso não confirma ausência de contratos.'); }
 function useFilter(f: ReturnType<typeof ui90>, value: string) {
   const tree = f.render(); const input = treeNodes(tree, (n: any) => n.type === 'Input')[0];
   input.props.onChange({ target: { value } }); return f.render();
@@ -32,9 +32,9 @@ describe('UI01: cobertura honesta e erros globais sem fallback financeiro', () =
   it('all A não é nenhuma parcelas; empty completo legítimo é distinto', () => {
     const f = ui90(); try {
       f.states[QUERY] = snapshot90(dto90([], true)); const all = f.render();
-      expect(text(all)).toContain('Não é vazio confirmado'); expect(text(all)).not.toContain('parcelas.noParcelas'); expect(text(all)).toContain(WARN90);
+      expect(text(all)).toContain('Não é vazio confirmado'); expect(text(all)).not.toContain('Nenhuma parcela no escopo autorizado desta leitura completa; isso não confirma ausência de contratos.'); expect(text(all)).toContain(WARN90);
       f.states[QUERY] = snapshot90(dto90([], false)); const empty = f.render();
-      expect(text(empty)).toContain('parcelas.noParcelas'); expect(text(empty)).not.toContain(WARN90);
+      expect(text(empty)).toContain('Nenhuma parcela no escopo autorizado desta leitura completa; isso não confirma ausência de contratos.'); expect(text(empty)).not.toContain(WARN90);
     } finally { f.unmount(); }
   });
   it('busca filtra B, nunca A; membership/cobertura permanecem desconhecidos pré-filtro', () => {
@@ -166,7 +166,7 @@ describe('UI01: handlers antigos revogados e guard pós-save', () => {
     const f = ui90(), wait = deferred(); try {
       f.states['auth.me'] = snapshot90({ id: 41 }, { isError: true, error: new Error('auth') });
       f.work['auth.me'] = () => wait.promise;
-      const retry = button90(f.render(), 'Tentar novamente').props.onClick;
+      const retry = button90(f.render(), 'Reconsultar parcelas').props.onClick;
       retry(); retry(); await tick(); expect(f.actions.map(x => x.path)).toEqual(['auth.me']);
       f.unmount(); wait.resolve(snapshot90({ id: 41 })); await tick();
       expect(f.actions.map(x => x.path)).toEqual(['auth.me']);
@@ -247,7 +247,7 @@ describe('FINAL02 UI90-01: observer remoto estável e Input reconciliável duran
         expect(qhash(f.call(QUERY))).toBe(pendingHash);
       }
       f.states[QUERY] = snapshot90(dto90(), { isError: true, error: Error('retry') }); f.render();
-      f.work[SESSION] = () => retryWait.promise; button90(f.current, 'Tentar novamente').props.onClick(); await tick();
+      f.work[SESSION] = () => retryWait.promise; button90(f.current, 'Reconsultar parcelas').props.onClick(); await tick();
       f.type('procura durante retry'); await tick(); hidden(f.current);
       expect(f.inputIdentity()).toBe(identity); expect(f.focusIdentity()).toBe(identity);
       retryWait.resolve(snapshot90({ ownerId: 41, sessionScope: SCOPE_A90 })); await tick();
@@ -297,7 +297,7 @@ describe('FINAL02 UI90-02: settle antigo libera consumidor atual só por identid
   it.each(['busca-ABA', 'owner-ABA', 'scope-ABA', 'unmount'])('retry A %s settle não chama continuação velha e B reabilita sem outer render', async mode => {
     const f = ui90Final02(), wait = deferred(), nextWait = deferred(); try {
       f.states[QUERY] = snapshot90(dto90(), { isError: true, error: Error('reader') }); f.work[SESSION] = () => wait.promise;
-      const old = button90(f.render(), 'Tentar novamente').props.onClick; old(); old(); await tick();
+      const old = button90(f.render(), 'Reconsultar parcelas').props.onClick; old(); old(); await tick();
       if (mode === 'unmount') f.unmount();
       else if (mode === 'busca-ABA') { f.focusInput(); f.type('x'); await tick(); f.type(''); await tick(); }
       else {
@@ -306,19 +306,19 @@ describe('FINAL02 UI90-02: settle antigo libera consumidor atual só por identid
         f.render(); readyFinal02(f); f.states['auth.me'] = snapshot90({ id: 41 });
         f.states[SESSION] = snapshot90({ ownerId: 41, sessionScope: SCOPE_A90 }); f.render(); readyFinal02(f);
       }
-      if (mode !== 'unmount') expect(button90(f.current, 'Tentar novamente').props.disabled).toBe(true);
+      if (mode !== 'unmount') expect(button90(f.current, 'Reconsultar parcelas').props.disabled).toBe(true);
       const updates = f.updates.length, renders = f.renders.length;
       wait.resolve(snapshot90({ ownerId: 41, sessionScope: SCOPE_A90 })); await tick();
       expect(f.actions.map((a: any) => a.path)).toEqual([SESSION]); expect(f.downloads).toEqual([]); expect(f.denied).not.toHaveBeenCalled();
       expect(f.bindings.toast.success).not.toHaveBeenCalled(); expect(f.bindings.toast.error).not.toHaveBeenCalled(); hidden(f.current);
       if (mode === 'unmount') expect(f.updates.length).toBe(updates);
       else {
-        expect(f.renders.length).toBeGreaterThan(renders); expect(button90(f.current, 'Tentar novamente').props.disabled).toBe(false);
-        f.work[SESSION] = () => nextWait.promise; button90(f.current, 'Tentar novamente').props.onClick(); await tick();
-        expect(button90(f.current, 'Tentar novamente').props.disabled).toBe(true); old(); await tick();
-        expect(f.actions.map((a: any) => a.path)).toEqual([SESSION, SESSION]); expect(button90(f.current, 'Tentar novamente').props.disabled).toBe(true);
+        expect(f.renders.length).toBeGreaterThan(renders); expect(button90(f.current, 'Reconsultar parcelas').props.disabled).toBe(false);
+        f.work[SESSION] = () => nextWait.promise; button90(f.current, 'Reconsultar parcelas').props.onClick(); await tick();
+        expect(button90(f.current, 'Reconsultar parcelas').props.disabled).toBe(true); old(); await tick();
+        expect(f.actions.map((a: any) => a.path)).toEqual([SESSION, SESSION]); expect(button90(f.current, 'Reconsultar parcelas').props.disabled).toBe(true);
         f.focusInput(); f.type('revoga novo'); await tick(); nextWait.resolve(snapshot90(null)); await tick();
-        expect(button90(f.current, 'Tentar novamente').props.disabled).toBe(false);
+        expect(button90(f.current, 'Reconsultar parcelas').props.disabled).toBe(false);
       }
     } finally { wait.resolve(snapshot90(null)); nextWait.resolve(snapshot90(null)); f.unmount(); }
   });
@@ -327,7 +327,7 @@ describe('FINAL02 UI90-02: settle antigo libera consumidor atual só por identid
       f.states[QUERY] = snapshot90(dto90([ADDITIONAL90], false), kind === 'retry' ? { isError: true, error: Error('retry') } : {});
       let work: any;
       if (kind === 'export') { f.importWork.exceljs = () => wait.promise; work = button90(f.render(), 'Excel').props.onClick(); }
-      else { f.work[SESSION] = () => wait.promise; button90(f.render(), 'Tentar novamente').props.onClick(); }
+      else { f.work[SESSION] = () => wait.promise; button90(f.render(), 'Reconsultar parcelas').props.onClick(); }
       await tick();
       // Request refs identificadas estruturalmente, sem índices mágicos de hooks.
       const flight = f.hooks.slots.find((s: any) => s?.current?.selecao && !s.current.data);
@@ -352,14 +352,14 @@ describe('FINAL02: retry por fronteira await e rejeição antiga', () => {
         f.states['auth.me'] = snapshot90({ id: 41 }, { isError: true, error: Error('auth') }); f.work['auth.me'] = () => wait.promise;
       } else if (phase === 'session') f.work[SESSION] = () => wait.promise;
       else f.work[QUERY] = () => wait.promise;
-      f.render(); button90(f.current, 'Tentar novamente').props.onClick(); await tick();
+      f.render(); button90(f.current, 'Reconsultar parcelas').props.onClick(); await tick();
       const expectedActions = phase === 'auth' ? ['auth.me'] : phase === 'session' ? [SESSION] : [SESSION, QUERY];
       expect(f.actions.map((a: any) => a.path)).toEqual(expectedActions);
       f.focusInput(); f.type('B estável'); await tick();
-      expect(button90(f.current, 'Tentar novamente').props.disabled).toBe(true); const renders = f.renders.length;
+      expect(button90(f.current, 'Reconsultar parcelas').props.disabled).toBe(true); const renders = f.renders.length;
       wait.resolve(phase === 'auth' ? snapshot90({ id: 41 }) : phase === 'session' ? snapshot90({ ownerId: 41, sessionScope: SCOPE_A90 }) : snapshot90(dto90([ADDITIONAL90], false)));
       await tick(); expect(f.actions.map((a: any) => a.path)).toEqual(expectedActions);
-      expect(f.renders.length).toBeGreaterThan(renders); expect(button90(f.current, 'Tentar novamente').props.disabled).toBe(false);
+      expect(f.renders.length).toBeGreaterThan(renders); expect(button90(f.current, 'Reconsultar parcelas').props.disabled).toBe(false);
       hidden(f.current); expect(f.states[QUERY].isError).toBe(true); expect(f.downloads).toEqual([]);
       expect(f.bindings.toast.success).not.toHaveBeenCalled(); expect(f.bindings.toast.error).not.toHaveBeenCalled(); expect(f.denied).not.toHaveBeenCalled();
     } finally { wait.resolve(snapshot90(null)); f.unmount(); }
