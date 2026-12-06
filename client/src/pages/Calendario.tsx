@@ -152,7 +152,7 @@ export default function Calendario() {
   // Extensão91 pertence a contratos B pré-filtro; DTO de parcela continua alias51.
   const filtroCobrador = useMemo(() => filtrarCobradorCalendario91(cobertura, filtroKoletor), [cobertura, filtroKoletor]);
   const filtroKoletorBloqueado = filtroCobrador.bloqueado;
-  const coletoresQuery = (trpc as any).koletores?.list?.useQuery?.(undefined, {
+  const coletoresQuery = trpc.cobradores.list.useQuery(undefined, {
     enabled: identidadePronta, retry: false, staleTime: 0, gcTime: 0,
     refetchOnMount: 'always', refetchOnWindowFocus: false,
     queryKeyHashFn: (key: unknown) => hashKey(['calendario90-cobradores', mount.epoch, dadosEpoch.epoch, ownerId, scope?.sessionScope, key]),
