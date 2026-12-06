@@ -3,6 +3,7 @@ import i18n from '../i18n/i18n';
 import { useEffect, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import DashboardLayout from "@/components/DashboardLayout";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -43,7 +44,8 @@ function getStatusEnvio(status: string) {
   if (status === "enviado") return { label: "Enviado", cor: "bg-green-500/10 text-green-400 border-green-500/30", icone: CheckCircle2 };
   if (status === "entregue") return { label: "Entregue", cor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30", icone: CheckCheck };
   if (status === "lido") return { label: "Lido", cor: "bg-violet-500/10 text-violet-400 border-violet-500/30", icone: CheckCheck };
-  if (status === "desconhecido") return { label: "Revisar confirmação", cor: "bg-orange-500/10 text-orange-400 border-orange-500/30", icone: AlertTriangle };
+  if (status === "desconhecido") return { label: "Resultado não confirmado", cor: "bg-orange-500/10 text-orange-400 border-orange-500/30", icone: AlertTriangle };
+  if (status === "cancelado") return { label: "Cancelado na revalidação", cor: "bg-amber-500/10 text-amber-400 border-amber-500/30", icone: Clock };
   if (status === "erro" || status === "falhou") return { label: "Falhou", cor: "bg-red-500/10 text-red-400 border-red-500/30", icone: XCircle };
   return { label: status || "Aguardando", cor: "bg-amber-500/10 text-amber-400 border-amber-500/30", icone: Clock };
 }
@@ -93,12 +95,12 @@ export default function NotificacoesAutomaticas() {
   const respostaAtual = (origem: { userId: number | undefined; geracao: number } | undefined) =>
     !!origem && sessao.current.disponivel && origem.userId === sessao.current.userId && origem.geracao === sessao.current.geracao;
 
-  const { data: globalAtivo, isLoading: loadingGlobal, error: erroGlobal } = trpc.notificacoes.getGlobalAtivo.useQuery(undefined, queryScope);
-  const { data: automacao, isLoading: loadingAutomacao, error: erroAutomacao } = trpc.notificacoes.getAutomacao.useQuery(undefined, queryScope);
-  const { data: regras, isLoading: loadingRegras, error: erroRegras } = trpc.notificacoes.listar.useQuery(undefined, queryScope);
-  const { data: historico, isLoading: loadingHistorico, error: erroHistorico } = trpc.notificacoes.historico.useQuery({ limit: 50 }, queryScope);
+  const { data: globalAtivo, isLoading: loadingGlobal, isFetching: fetchingGlobal, error: erroGlobal } = trpc.notificacoes.getGlobalAtivo.useQuery(undefined, queryScope);
+  const { data: automacao, isLoading: loadingAutomacao, isFetching: fetchingAutomacao, error: erroAutomacao } = trpc.notificacoes.getAutomacao.useQuery(undefined, queryScope);
+  const { data: regras, isLoading: loadingRegras, isSuccess: regrasConfirmadas, error: erroRegras } = trpc.notificacoes.listar.useQuery(undefined, queryScope);
+  const { data: historico, isLoading: loadingHistorico, isSuccess: historicoConfirmado, error: erroHistorico } = trpc.notificacoes.historico.useQuery({ limit: 50 }, queryScope);
   const { data: saude, isLoading: loadingSaude, error: erroSaude } = trpc.notificacoes.saude.useQuery(undefined, { ...queryScope, refetchInterval: 30_000 });
-  const { data: conexao, isLoading: loadingConexao, error: erroConexao } = trpc.whatsappEvolution.getStatus.useQuery(undefined, { ...queryScope, refetchInterval: testeAberto ? 10_000 : 60_000 });
+  const { data: conexao, isLoading: loadingConexao, isFetching: fetchingConexao, error: erroConexao } = trpc.whatsappEvolution.getStatus.useQuery(undefined, { ...queryScope, refetchInterval: testeAberto ? 10_000 : 60_000 });
 
   const salvarAutomacao = trpc.notificacoes.salvarAutomacao.useMutation({
     onMutate: capturarSessao,
@@ -270,6 +272,20 @@ export default function NotificacoesAutomaticas() {
     setEditando(prev => prev ? { ...prev, mensagem: prev.mensagem + variavel } : null);
   };
 
+  // Somente apresentação: estes predicados não participam dos guards ou solicitações.
+  const preferenciasEmVerificacao = loadingGlobal || loadingAutomacao || fetchingGlobal || fetchingAutomacao;
+  const preferenciasConfirmadas = !preferenciasEmVerificacao && !erroGlobal && !erroAutomacao && typeof globalAtivo === "boolean" && typeof automacao?.ativo === "boolean" && typeof automacao?.horario === "string";
+  const conexaoEmVerificacao = loadingConexao || fetchingConexao || (!erroConexao && conexao?.state === "connecting");
+  const conexaoConfirmada = !conexaoEmVerificacao && !erroConexao && !conexao?.errorCode && conexao?.state === "open" && conexao.connected;
+  const conexaoFechada = !conexaoEmVerificacao && !erroConexao && !conexao?.errorCode && conexao?.state === "close";
+  const conexaoNaoConfirmada = !conexaoEmVerificacao && !conexaoConfirmada && !conexaoFechada;
+  const erroOperacaoPagina = salvarAutomacao.error || toggle.error || (!editando && salvar.error) || (!testeAberto && testar.error) || (!confirmarFila && disparar.error);
+  const resultadoParcial = !!resultadoFila && (resultadoFila.falhas > 0 || resultadoFila.ambiguas > 0);
+  const heartbeatParcial = !loadingSaude && !erroSaude && saude?.heartbeat?.resultado === "parcial";
+  const vinculosOcultos = !loadingHistorico && !erroHistorico && historicoConfirmado
+    ? historico?.filter(log => Number.isSafeInteger(log.id) && log.id > 0 && log.erro === "Vínculo de cliente indisponível ou contraditório; dados ocultos") ?? []
+    : [];
+
   const regraEditando = regras?.find(r => r.tipo === editando?.tipo);
   if (!sessaoDisponivel || identidadeMudou) return (
     <DashboardLayout>
@@ -294,9 +310,9 @@ export default function NotificacoesAutomaticas() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className={conexao?.connected ? "border-green-500/30 bg-green-500/10 text-green-400" : "border-amber-500/30 bg-amber-500/10 text-amber-400"}>
-              {loadingConexao ? <Loader2 className="mr-1 size-3 animate-spin" /> : conexao?.connected ? <CheckCheck className="mr-1 size-3" /> : <Phone className="mr-1 size-3" />}
-              {loadingConexao ? "Verificando WhatsApp" : conexao?.connected ? "WhatsApp conectado" : "WhatsApp desconectado"}
+            <Badge variant="outline" className={conexaoConfirmada ? "border-green-500/30 bg-green-500/10 text-green-400" : "border-amber-500/30 bg-amber-500/10 text-amber-400"}>
+              {conexaoEmVerificacao ? <Loader2 className="mr-1 size-3 animate-spin" /> : conexaoConfirmada ? <CheckCheck className="mr-1 size-3" /> : <Phone className="mr-1 size-3" />}
+              {conexaoEmVerificacao ? "Verificando WhatsApp" : conexaoConfirmada ? "WhatsApp conectado no snapshot consultado" : conexaoFechada ? "Conexão fechada no snapshot consultado" : "Conexão não confirmada"}
             </Badge>
             <Button size="sm" onClick={() => abrirTeste()} disabled={loadingRegras || !!erroRegras || loadingConexao || !!erroConexao || !conexao?.connected || testar.isPending || disparar.isPending} className="w-full gap-2 sm:w-auto">
               <Send className="w-4 h-4" />
@@ -315,43 +331,51 @@ export default function NotificacoesAutomaticas() {
 
         {(erroRegras || erroGlobal || erroAutomacao || erroConexao) && (
           <p role="alert" className="rounded-lg border border-red-500/20 px-3 py-2 text-sm text-red-400">
-            Não foi possível carregar {erroRegras ? "as regras" : erroConexao ? "a conexão do WhatsApp" : "as preferências da automação"}. Tente novamente antes de alterar esta configuração ou processar a fila.
+            Parte das informações de notificações está indisponível. Os dados exibidos não confirmam o estado atual da fila ou das preferências. Aguarde a verificação e confira as informações disponíveis antes de solicitar alterações; isso não autoriza repetir envios.
           </p>
         )}
-        {disparar.error && (
-          <p role="alert" className="rounded-lg border border-red-500/20 px-3 py-2 text-sm text-red-400">{disparar.error.message}</p>
+        {resultadoParcial || heartbeatParcial ? (
+          <ObservacaoDisponibilidade109 tipo="parcial" compacta />
+        ) : erroOperacaoPagina ? (
+          <ObservacaoDisponibilidade109 tipo="operacao" compacta />
+        ) : conexaoNaoConfirmada && !erroConexao ? (
+          <ObservacaoDisponibilidade109 tipo="consulta" compacta />
+        ) : null}
+        {erroOperacaoPagina && (
+          <p role="alert" className="text-sm text-red-400">Resultado desta solicitação não confirmado. Confira as informações disponíveis e o histórico; envios incertos exigem reconciliação antes de qualquer nova solicitação.</p>
         )}
-        {disparar.isPending && <p role="status" className="text-sm text-muted-foreground">{disparar.variables?.dryRun ? "Validando sem enviar…" : "Processando sua fila…"}</p>}
+        {(disparar.isPending || salvarAutomacao.isPending || toggle.isPending) && <p role="status" className="text-sm text-muted-foreground">{disparar.isPending ? disparar.variables?.dryRun ? "Validando sem enviar…" : "Processando sua fila…" : "Salvando configuração…"} A solicitação continua em andamento; ainda não há resultado confirmado. Aguarde, sem repetir a operação.</p>}
         {resultadoFila && (
           <Card>
             <CardContent className="space-y-2 py-4" aria-live="polite">
               <p className="font-semibold">{resultadoFila.dryRun ? "Validação sem envio" : "Resultado do processamento"}</p>
               <p className="text-sm">Elegíveis: {resultadoFila.elegiveis} · Enfileiradas: {resultadoFila.enfileiradas} · Processadas: {resultadoFila.processadas} · Aceitas pela Evolution: {resultadoFila.enviadas}</p>
-              <p className="text-sm">Falhas: {resultadoFila.falhas} · Aguardando reconexão: {resultadoFila.aguardandoReconexao} · Revisão manual: {resultadoFila.ambiguas} · {resultadoFila.dryRun ? "Obsoletas" : "Canceladas"}: {resultadoFila.canceladas}</p>
+              <p className="text-sm">Falhas: {resultadoFila.falhas} · Pendentes para nova avaliação: {resultadoFila.aguardandoReconexao} · Revisão manual: {resultadoFila.ambiguas} · {resultadoFila.dryRun ? "Obsoletas" : "Canceladas"}: {resultadoFila.canceladas}</p>
+              {resultadoParcial && <p className="text-xs text-amber-300">Resultado parcial: alguns itens não puderam ser validados ou processados. Falhas podem incluir validação ou registro após aceite; o contador não prova ausência de envio. Pendentes permanecem para nova avaliação; revisão manual indica resultado incerto e não autoriza reenvio. Canceladas ou obsoletas não passaram na revalidação. Confira os contadores e o histórico.</p>}
               <p className="text-xs text-muted-foreground">{resultadoFila.dryRun ? "Nenhuma mensagem enviada e nenhuma alteração persistida. A simulação da fila avalia apenas itens já pendentes." : "Aceitação pela Evolution não comprova entrega ou leitura. Itens ambíguos não são reenviados; confira o histórico."} Novos lembretes respeitam o horário de Brasília, a ativação geral e as regras ativas. Cada processamento avalia até 25 itens da sua fila.</p>
             </CardContent>
           </Card>
         )}
-        {!loadingConexao && !erroConexao && !conexao?.connected && (
-          <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-300">
-            Conecte o WhatsApp da empresa antes de enviar um teste. O teste não depende de as automações estarem ativadas.
+        {!conexaoConfirmada && (
+          <p role="status" className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-300">
+            {conexaoEmVerificacao ? "Conexão em verificação; aguarde o resultado." : conexaoFechada ? "O snapshot consultado informa conexão fechada. Confira o estado em WhatsApp antes de solicitar um teste." : "Não foi possível confirmar a conexão do WhatsApp. Aguarde a próxima verificação ou consulte o estado em WhatsApp; isso não confirma desconexão nem autoriza reenviar."} O teste não depende de as automações estarem ativadas.
           </p>
         )}
 
         {/* Toggle Global */}
-        <Card className={`border-2 transition-colors ${globalAtivo ? "border-green-500/40 bg-green-500/5" : "border-border"}`}>
+        <Card className={`border-2 transition-colors ${preferenciasConfirmadas && globalAtivo ? "border-green-500/40 bg-green-500/5" : "border-border"}`}>
           <CardContent className="py-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-full ${globalAtivo ? "bg-green-500/20" : "bg-muted"}`}>
-                  {globalAtivo ? <Bell className="w-5 h-5 text-green-400" /> : <BellOff className="w-5 h-5 text-muted-foreground" />}
+                <div className={`p-2 rounded-full ${preferenciasConfirmadas && globalAtivo ? "bg-green-500/20" : "bg-muted"}`}>
+                  {!preferenciasConfirmadas ? <Info className="w-5 h-5 text-muted-foreground" /> : globalAtivo ? <Bell className="w-5 h-5 text-green-400" /> : <BellOff className="w-5 h-5 text-muted-foreground" />}
                 </div>
                 <div>
                   <p className="font-semibold text-foreground">
-                    {globalAtivo ? t('notifications.globalActive') : t('notifications.globalInactive')}
+                    {!preferenciasConfirmadas ? preferenciasEmVerificacao ? "Preferências em verificação" : "Preferências indisponíveis; estado atual não confirmado" : globalAtivo ? t('notifications.globalActive') : t('notifications.globalInactive')}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {globalAtivo
+                    {!preferenciasConfirmadas ? "Os valores dos controles e do horário ainda não representam configuração confirmada nesta verificação." : globalAtivo
                       ? t('notifications.globalActiveDesc')
                       : t('notifications.globalInactiveDesc')}
                   </p>
@@ -368,7 +392,7 @@ export default function NotificacoesAutomaticas() {
             <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <Label htmlFor="horario-automacao" className="text-sm font-medium">Horário do envio</Label>
-                <p className="mt-1 text-xs text-muted-foreground">Os lembretes ativos serão enviados diariamente neste horário de Brasília.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Este horário de Brasília orienta os lembretes quando elegibilidade, ativação, conexão e execução forem confirmadas.</p>
               </div>
               <div className="flex w-full gap-2 sm:w-auto">
                 <Input
@@ -388,12 +412,13 @@ export default function NotificacoesAutomaticas() {
           </CardContent>
         </Card>
 
-        {!loadingGlobal && !erroGlobal && !globalAtivo && (
+        {preferenciasConfirmadas && !globalAtivo && (
           <p className="text-sm text-muted-foreground">Você pode editar e ligar regras com a automação geral desligada. Isso não ativa os envios automaticamente; o envio depende da ativação geral e do horário configurado.</p>
         )}
-        {erroSaude && <p role="alert" className="text-sm text-red-400">Não foi possível carregar a situação da fila.</p>}
+        {erroSaude && <p role="alert" className="text-sm text-red-400">Não foi possível confirmar a situação da fila. Contadores indisponíveis não comprovam fila vazia ou ausência de envios; aguarde a próxima consulta.</p>}
         <Card className="border-border bg-muted/20">
           <CardContent className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-5">
+            <p className="col-span-2 text-xs text-muted-foreground sm:col-span-5">Contadores e último aceite: amostra de até 200 itens recentes da fila, não totais completos.</p>
             {[
               ["Pendentes", saude?.pendentes, "text-amber-400"],
               ["Enviando", saude?.enviando, "text-blue-400"],
@@ -408,7 +433,7 @@ export default function NotificacoesAutomaticas() {
             <div className="col-span-2 rounded-lg border border-border bg-background/40 p-3 sm:col-span-1">
               <p className="text-xs text-muted-foreground">Último aceite Evolution</p>
               <p className="mt-1 truncate text-xs font-medium text-foreground">
-                {loadingSaude ? "Carregando…" : erroSaude || !saude ? "Indisponível" : saude.ultimoEnvioEm ? new Date(saude.ultimoEnvioEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "Sem aceite registrado"}
+                {loadingSaude ? "Carregando…" : erroSaude || !saude ? "Indisponível" : saude.ultimoEnvioEm ? new Date(saude.ultimoEnvioEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "Sem aceite retornado na amostra"}
               </p>
             </div>
             <div className="col-span-2 rounded-lg border border-border bg-background/40 p-3 sm:col-span-5">
@@ -416,8 +441,9 @@ export default function NotificacoesAutomaticas() {
               <p className="mt-1 text-xs text-muted-foreground">
                 {loadingSaude ? "Carregando…" : erroSaude || !saude || saude.heartbeat === undefined ? "Indisponível" : saude.heartbeat
                   ? `${new Date(saude.heartbeat.observedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · ${saude.heartbeat.origem} / ${saude.heartbeat.escopo} · ${saude.heartbeat.fase} / ${saude.heartbeat.resultado}${saude.heartbeat.dryRun ? " · simulação" : ""}`
-                  : "Nenhuma execução registrada para sua conta"}
+                  : "Nenhum heartbeat validável na amostra consultada"}
               </p>
+              {!loadingSaude && !erroSaude && saude?.heartbeat && saude.heartbeat.resultado !== "ok" && <p className="mt-2 text-xs text-amber-300">{saude.heartbeat.resultado === "parcial" ? "Execução observada com resultado parcial; confira os contadores e o histórico." : saude.heartbeat.resultado === "falhou" ? "Execução observada com resultado de falha; isso não confirma ausência de envios. Confira o histórico." : "Início de execução observado, sem conclusão confirmada neste snapshot; aguarde a próxima consulta."} Este registro não diagnostica a cadência da agenda nem autoriza repetir envios.</p>}
               <p className="mt-2 text-xs text-muted-foreground">A cadência real não está certificada neste painel. HTTP 200 e heartbeat não comprovam envio nem entrega e não ligam a automação OFF. Aceite Evolution, entrega e leitura são evidências distintas.</p>
               <p className="mt-2 text-xs text-muted-foreground">
                 {loadingSaude || erroSaude || !saude?.recibos ? "Recibos indisponíveis" : `Amostra de até ${saude.recibos.limiteAmostra} registros: ${saude.recibos.aceitosSemRecibo} aceites sem recibo · ${saude.recibos.entregues} entregues · ${saude.recibos.lidos} lidos.`}
@@ -467,6 +493,8 @@ export default function NotificacoesAutomaticas() {
               </div>
             ) : erroRegras ? (
               <p role="alert" className="text-sm text-red-400">Regras indisponíveis. Não foram substituídas por uma lista vazia.</p>
+            ) : !regrasConfirmadas || !regras ? (
+              <p role="status" className="text-sm text-muted-foreground">Resultado da consulta de regras ainda não confirmado.</p>
             ) : (
               <div className="space-y-2">
                 {(regras ?? []).map((regra) => {
@@ -490,6 +518,7 @@ export default function NotificacoesAutomaticas() {
                             <p className="text-xs text-muted-foreground truncate mt-0.5">
                               {regra.mensagem_template.substring(0, 80)}...
                             </p>
+                            {regra.id === null && <p className="mt-1 text-xs text-muted-foreground">Modelo padrão; sem configuração própria registrada nesta consulta.</p>}
                           </div>
 
                           {/* Ações */}
@@ -528,13 +557,21 @@ export default function NotificacoesAutomaticas() {
                 <CardDescription>{t('notifications.historyDesc')}</CardDescription>
               </CardHeader>
               <CardContent>
+                {vinculosOcultos.length > 0 && (
+                  <div>
+                    <ObservacaoDisponibilidade109 tipo="registro" compacta />
+                    <p className="mb-3 text-xs text-amber-300">Registro(s) de notificação detectado(s): {vinculosOcultos.map(log => `#${log.id}`).join(", ")}. Não foi possível validar o vínculo de cliente; os dados permanecem ocultos. Preserve os registros e solicite conferência dos vínculos, sem recadastrar para remover este aviso.</p>
+                  </div>
+                )}
                 {loadingHistorico ? (
                   <div className="space-y-2">
                     {[1, 2, 3].map(i => <div key={i} className="h-12 bg-muted/30 rounded animate-pulse" />)}
                   </div>
                 ) : erroHistorico ? (
                   <p role="alert" className="text-sm text-red-400">Não foi possível carregar o histórico. A ausência de dados não comprova ausência de envios.</p>
-                ) : !historico || historico.length === 0 ? (
+                ) : !historicoConfirmado || !historico ? (
+                  <p role="status" className="text-sm text-muted-foreground">Resultado da consulta de histórico ainda não confirmado; isso não comprova ausência de envios.</p>
+                ) : historico.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
                     <History className="w-8 h-8 mx-auto mb-2 opacity-30" />
                     <p className="text-sm">{t('notifications.noMessages')}</p>
@@ -574,6 +611,7 @@ export default function NotificacoesAutomaticas() {
                           <p className="text-xs text-muted-foreground truncate mt-0.5">
                             {log.mensagem?.substring(0, 100)}
                           </p>
+                          {log.status === "desconhecido" && <p className="mt-1 text-xs text-amber-300">O resultado não está confirmado. Preserve este registro e confira o histórico; não reenvie sem reconciliação.</p>}
                           {log.erro && <p className="text-xs text-red-400 mt-0.5">{log.erro}</p>}
                         </div>
                         <span className="text-xs text-muted-foreground shrink-0">
@@ -654,6 +692,9 @@ placeholder={t('notifications.messagePlaceholder')}
             )}
           </div>
 
+          {salvar.isError && <ObservacaoDisponibilidade109 tipo="operacao" compacta />}
+          {salvar.isError && <p role="alert" className="text-xs text-amber-300">Resultado da alteração não confirmado. Confira a configuração disponível antes de solicitar outra alteração.</p>}
+          {salvar.isPending && <p role="status" className="text-xs text-muted-foreground">A solicitação continua em andamento; ainda não há resultado confirmado. Aguarde, sem repetir a operação.</p>}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => editando && abrirTeste(editando.tipo, editando.mensagem)} disabled={!conexao?.connected} className="gap-2">
               <Send className="w-4 h-4" />
@@ -677,7 +718,9 @@ placeholder={t('notifications.messagePlaceholder')}
             <p>Somente suas regras ativas e seus próprios clientes são considerados, com a ativação geral e o horário de Brasília respeitados. Nenhuma regra ou automação será ativada por esta ação.</p>
             <p>Até 25 itens pendentes da sua fila serão revalidados antes do envio. Relatórios próprios já autorizados também podem estar na fila. Mensagens ambíguas e testes manuais não são reenviados.</p>
             <p className="text-muted-foreground">Para conferir sem enviar nem persistir alterações, cancele e use “Validar sem enviar”. A aceitação pela Evolution não é prova de entrega ou leitura.</p>
-            {disparar.error && <p role="alert" className="text-red-400">{disparar.error.message}</p>}
+            {disparar.isError && <ObservacaoDisponibilidade109 tipo="operacao" compacta />}
+            {disparar.isError && <p role="alert" className="text-amber-300">Resultado do processamento não confirmado. A falha de resposta não comprova ausência de envio. Confira o histórico; envios incertos exigem reconciliação antes de qualquer nova solicitação.</p>}
+            {disparar.isPending && <p role="status" className="text-muted-foreground">A solicitação continua em andamento; ainda não há resultado confirmado. Aguarde, sem repetir a operação.</p>}
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirmarFila(false)} disabled={disparar.isPending}>Cancelar</Button>
@@ -741,9 +784,9 @@ placeholder={t('notifications.messagePlaceholder')}
                 </p>
               </div>
 
-              {!conexao?.connected && (
+              {!conexaoConfirmada && (
                 <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-amber-300">
-                  O WhatsApp da empresa está desconectado. Conecte-o antes de enviar o teste.
+                  {conexaoEmVerificacao ? "Conexão em verificação; aguarde o resultado." : conexaoFechada ? "O snapshot consultado informa conexão fechada. Confira o estado em WhatsApp antes de solicitar um teste." : "Conexão do WhatsApp não confirmada. Aguarde a próxima verificação ou consulte o estado em WhatsApp; isso não confirma desconexão nem autoriza reenviar."}
                 </div>
               )}
             </div>
@@ -773,11 +816,17 @@ placeholder={t('notifications.messagePlaceholder')}
                 </div>
               )}
               {!resultadoTeste.historicoRegistrado && (
-                <p className="text-xs text-amber-300">A mensagem foi aceita, mas este ambiente não conseguiu registrar a linha no histórico.</p>
+                <div>
+                  <ObservacaoDisponibilidade109 tipo="parcial" compacta />
+                  <p className="text-xs text-amber-300">Aceite confirmado, mas o registro no histórico não foi confirmado nesta resposta. Confira o histórico e preserve o identificador disponível; isso não autoriza repetir o envio.</p>
+                </div>
               )}
             </div>
           )}
 
+          {testar.isError && !resultadoTeste && <ObservacaoDisponibilidade109 tipo="operacao" compacta />}
+          {testar.isError && !resultadoTeste && <p role="alert" className="text-xs text-amber-300">{testar.error?.data?.code === "BAD_REQUEST" ? "Revise o número e os campos informados. A resposta não confirma o resultado de envio; o aviso não autoriza repeti-lo." : "Resultado desta solicitação não confirmado. A falha de resposta não comprova ausência de envio. Confira o histórico; envios incertos exigem reconciliação antes de qualquer nova solicitação."}</p>}
+          {testar.isPending && <p role="status" className="text-xs text-muted-foreground">A solicitação continua em andamento; ainda não há resultado confirmado. Aguarde, sem repetir a operação.</p>}
           <DialogFooter className="gap-2">
             {resultadoTeste ? (
               <>

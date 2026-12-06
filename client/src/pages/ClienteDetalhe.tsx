@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useState, useMemo, useRef } from "react";
 import { trpc } from "@/lib/trpc";
 import { useLocation, useParams } from "wouter";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -53,12 +54,15 @@ export default function ClienteDetalhe() {
 
   const utils = trpc.useUtils();
   const { data: cliente, isLoading, isError, isFetching, refetch } = trpc.clientes.byId.useQuery({ id: clienteId });
-  const { data: contratos } = trpc.clientes.contratosByCliente.useQuery({ clienteId });
-  const { data: parcelas } = trpc.parcelas.list.useQuery({ clienteId });
+  const { data: contratos, isSuccess: contratosSuccess, isFetching: contratosFetching } = trpc.clientes.contratosByCliente.useQuery({ clienteId });
+  const { data: parcelas, isSuccess: parcelasSuccess, isFetching: parcelasFetching } = trpc.parcelas.list.useQuery({ clienteId });
+  const contratosConsultados = contratosSuccess && !contratosFetching && Array.isArray(contratos);
+  const parcelasConsultadas = parcelasSuccess && !parcelasFetching && Array.isArray(parcelas);
 
   // ─── Upload de documentos ─────────────────────────────────────────────────
   const docInputRef = useRef<HTMLInputElement>(null);
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [observacaoUpload, setObservacaoUpload] = useState<"parcial" | "operacao" | null>(null);
 
   const updateDocumentosMutation = trpc.clientes.updateDocumentos.useMutation({
     onSuccess: () => {
@@ -88,18 +92,21 @@ export default function ClienteDetalhe() {
   async function handleAddDocumentos(files: FileList | null) {
     if (!files || files.length === 0) return;
     setUploadingDoc(true);
+    setObservacaoUpload(null);
     try {
       const novos: { url: string; nome: string; tamanho: number; data: string }[] = [];
       for (const file of Array.from(files)) {
         const doc = await uploadDocFile(file);
         if (doc) novos.push(doc);
       }
-      if (novos.length === 0) { toast.error("Falha no upload dos arquivos"); return; }
+      if (novos.length === 0) { setObservacaoUpload("operacao"); toast.error("Falha no upload dos arquivos"); return; }
       const atuais = documentos as { url: string; nome: string; tamanho?: number; data?: string }[];
       const merged = [...atuais, ...novos];
       await updateDocumentosMutation.mutateAsync({ id: clienteId, documentosUrls: JSON.stringify(merged) });
       toast.success(`${novos.length} documento(s) adicionado(s)!`);
+      if (novos.length < files.length) setObservacaoUpload("parcial");
     } catch {
+      setObservacaoUpload("operacao");
       toast.error("Erro ao fazer upload dos documentos");
     } finally {
       setUploadingDoc(false);
@@ -133,8 +140,14 @@ export default function ClienteDetalhe() {
     try { return JSON.parse((cliente as any).documentosUrls as string); } catch { return []; }
   }, [cliente]);
 
+  const documentosInterpretaveis = (() => {
+    if (!(cliente as any)?.documentosUrls) return true;
+    try { return Array.isArray(JSON.parse((cliente as any).documentosUrls)); } catch { return false; }
+  })();
+
   // Score
   const score = (cliente as any)?.score ?? 0;
+  const scoreConfirmado = typeof (cliente as any)?.score === "number" && Number.isFinite((cliente as any).score);
   const STATUS_PARCELA_LABELS: Record<string, string> = {
     pendente: t('parcelas.status.pendente'),
     paga: t('parcelas.status.paga'),
@@ -159,9 +172,9 @@ export default function ClienteDetalhe() {
     return (
       <div className="text-center py-16" role="alert">
         <AlertTriangle className="h-10 w-10 text-destructive mx-auto mb-3" />
-        <p className="text-muted-foreground">Não foi possível carregar o cliente. Tente novamente.</p>
+        <p className="text-muted-foreground">Não foi possível consultar o cadastro nesta conta; existência e estado não foram confirmados. Reconsultar não cadastra novamente.</p>
         <Button variant="outline" className="mt-4" onClick={() => void refetch()} disabled={isFetching}>
-          {isFetching ? "Tentando novamente..." : "Tentar novamente"}
+          {isFetching ? "Reconsultando..." : "Reconsultar cadastro"}
         </Button>
         <Button variant="ghost" className="mt-4 ml-2" onClick={() => setLocation("/clientes")}>
           Voltar para Clientes
@@ -173,7 +186,7 @@ export default function ClienteDetalhe() {
   if (!cliente) {
     return (
       <div className="text-center py-16">
-        <p className="text-muted-foreground">{t('common.clientNotFound')}</p>
+        <p className="text-muted-foreground">Cliente não localizado nesta consulta da conta atual. Isso não confirma exclusão do cadastro.</p>
         <Button variant="ghost" className="mt-4" onClick={() => setLocation("/clientes")}>
           Voltar para Clientes
         </Button>
@@ -212,7 +225,7 @@ export default function ClienteDetalhe() {
             className="gap-2"
             onClick={() => setLocation("/clientes")}
           >
-            <Edit className="h-4 w-4" /> Editar
+            <Edit className="h-4 w-4" /> Voltar à lista para editar
           </Button>
           <Button
             size="sm"
@@ -223,6 +236,15 @@ export default function ClienteDetalhe() {
           </Button>
         </div>
       </div>
+
+      {(!contratosConsultados || !parcelasConsultadas) ? (
+        <div>
+          <ObservacaoDisponibilidade109 tipo="parcial" />
+          <p className="text-sm text-muted-foreground">Cadastro carregado; a consulta de { !contratosConsultados && !parcelasConsultadas ? "contratos e parcelas" : !contratosConsultados ? "contratos" : "parcelas" } ainda não foi confirmada. Contagens e totais dependentes não estão confirmados. Não presuma saldo zero, ausência de dívida ou vínculos inválidos; confira por leitura, sem recadastrar.</p>
+        </div>
+      ) : abaAtiva === "contratos" && contratos && contratos.length > 0 ? (
+        <ObservacaoDisponibilidade109 tipo="registro" />
+      ) : null}
 
       {/* Hero Card */}
       <Card className="border-border overflow-hidden">
@@ -247,8 +269,8 @@ export default function ClienteDetalhe() {
             {/* Info principal */}
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap gap-2 mb-4">
-                <Badge variant="outline" className={scoreBadge.color}>
-                  <Star className="h-3 w-3 mr-1" /> Score {score} — {scoreBadge.label}
+                <Badge variant="outline" className={scoreConfirmado ? scoreBadge.color : "border-border text-muted-foreground"}>
+                  <Star className="h-3 w-3 mr-1" /> {scoreConfirmado ? `Score ${score} — ${scoreBadge.label}` : "Score não confirmado"}
                 </Badge>
                 {(cliente as any).tipoCliente && (
                   <Badge variant="outline" className="border-border text-muted-foreground capitalize">
@@ -262,6 +284,7 @@ export default function ClienteDetalhe() {
                 )}
               </div>
 
+              {parcelasConsultadas ? (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="text-center p-3 rounded-lg bg-muted/50">
                   <div className="font-display text-lg text-emerald-400">{formatarMoeda(metricas.totalPago)}</div>
@@ -284,6 +307,7 @@ export default function ClienteDetalhe() {
                   <div className="text-xs text-muted-foreground mt-1">{t('common.adimplencia')}</div>
                 </div>
               </div>
+              ) : <p className="text-sm text-muted-foreground">Totais e adimplência não confirmados nesta consulta.</p>}
             </div>
           </div>
         </CardContent>
@@ -293,9 +317,9 @@ export default function ClienteDetalhe() {
       <Tabs value={abaAtiva} onValueChange={setAbaAtiva}>
         <TabsList className="grid grid-cols-4 w-full">
           <TabsTrigger value="resumo" className="gap-1.5 text-xs"><User className="h-3.5 w-3.5" /> Dados</TabsTrigger>
-          <TabsTrigger value="contratos" className="gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" /> Contratos ({contratos?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="parcelas" className="gap-1.5 text-xs"><Clock className="h-3.5 w-3.5" /> Parcelas ({parcelas?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="documentos" className="gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" /> Docs ({documentos.length})</TabsTrigger>
+          <TabsTrigger value="contratos" className="gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" /> Contratos {contratosConsultados ? `(${contratos?.length} retornados)` : "(não confirmado)"}</TabsTrigger>
+          <TabsTrigger value="parcelas" className="gap-1.5 text-xs"><Clock className="h-3.5 w-3.5" /> Parcelas {parcelasConsultadas ? `(${parcelas?.length})` : "(não confirmado)"}</TabsTrigger>
+          <TabsTrigger value="documentos" className="gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" /> Docs {documentosInterpretaveis ? `(${documentos.length})` : "(não confirmado)"}</TabsTrigger>
         </TabsList>
 
         {/* ── ABA: DADOS ── */}
@@ -420,7 +444,7 @@ export default function ClienteDetalhe() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                  <FileText className="h-4 w-4" /> Contratos ({contratos?.length ?? 0})
+                  <FileText className="h-4 w-4" /> Contratos {contratosConsultados ? `(${contratos?.length} retornados)` : "(não confirmado)"}
                 </CardTitle>
                 <Button size="sm" className="gap-1" onClick={() => setLocation("/contratos/novo")}>
                   <Plus className="h-3 w-3" /> Novo
@@ -428,12 +452,14 @@ export default function ClienteDetalhe() {
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              {!contratos?.length && (
+              <p className="text-xs text-muted-foreground">Esta aba exibe os contratos retornados; completude e estado financeiro não foram validados. Preserve os registros encontrados e não recadastre para corrigir indisponibilidade.</p>
+              {!contratosConsultados && <p className="text-sm text-muted-foreground">Consulta de contratos não confirmada. Isso não confirma ausência de contratos.</p>}
+              {contratosConsultados && !contratos?.length && (
                 <div className="text-center py-12">
                   <FileText className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-                  <p className="text-sm text-muted-foreground">Nenhum contrato para este cliente</p>
+                  <p className="text-sm text-muted-foreground">Nenhum contrato retornado nesta consulta; a ausência e a completude não estão confirmadas.</p>
                   <Button size="sm" className="mt-4 gap-1" onClick={() => setLocation("/contratos/novo")}>
-                    <Plus className="h-3 w-3" /> Criar primeiro contrato
+                    <Plus className="h-3 w-3" /> Novo contrato
                   </Button>
                 </div>
               )}
@@ -446,18 +472,21 @@ export default function ClienteDetalhe() {
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-sm font-medium text-foreground">
-                        {MODALIDADE_LABELS[(contrato as any).modalidade] ?? (contrato as any).modalidade}
+                        {MODALIDADE_LABELS[(contrato as any).modalidade] ?? (contrato as any).modalidade ?? "Modalidade não confirmada"}
                       </span>
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getStatusColor((contrato as any).status)}`}>
-                        {STATUS_CONTRATO_LABELS[(contrato as any).status] ?? (contrato as any).status}
+                        {STATUS_CONTRATO_LABELS[(contrato as any).status] ?? (contrato as any).status ?? "Estado não confirmado"}
                       </span>
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {(contrato as any).numeroParcelas}x de {formatarMoeda((contrato as any).valorParcela)} · Início: {formatarData((contrato as any).dataInicio)}
+                      Contrato #{contrato.id} encontrado nesta consulta; estado financeiro não validado nesta aba. Não recadastre para corrigir indisponibilidade.
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {(contrato as any).numeroParcelas ?? "Quantidade não confirmada"}x de {(contrato as any).valorParcela != null ? formatarMoeda((contrato as any).valorParcela) : "valor não confirmado"} · Início: {(contrato as any).dataInicio ? formatarData((contrato as any).dataInicio) : "não confirmado"}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-display text-lg text-foreground">{formatarMoeda((contrato as any).valorPrincipal)}</div>
+                    <div className="font-display text-lg text-foreground">{(contrato as any).valorPrincipal != null ? formatarMoeda((contrato as any).valorPrincipal) : "Não confirmado"}</div>
                     <div className="text-xs text-muted-foreground">Principal</div>
                   </div>
                 </div>
@@ -472,26 +501,28 @@ export default function ClienteDetalhe() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                  <Clock className="h-4 w-4" /> Histórico de Parcelas
+                  <Clock className="h-4 w-4" /> Parcelas operacionais
                 </CardTitle>
-                <div className="flex gap-3 text-xs text-muted-foreground">
+                {parcelasConsultadas && <div className="flex gap-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1"><CheckCircle className="h-3 w-3 text-emerald-400" /> {metricas.qtdPagas} pagas</span>
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-blue-400" /> {metricas.qtdPendentes} pendentes</span>
                   {metricas.qtdAtrasadas > 0 && (
                     <span className="flex items-center gap-1"><AlertTriangle className="h-3 w-3 text-red-400" /> {metricas.qtdAtrasadas} atrasadas</span>
                   )}
-                </div>
+                </div>}
               </div>
             </CardHeader>
             <CardContent>
-              {!parcelas?.length && (
+              <p className="text-xs text-muted-foreground mb-3">Parcelas do recorte operacional quando confirmado; não é o histórico completo. Parcial indica pagamento parcial registrado, não quitação; pendente indica estado da parcela, não solicitação de gravação em andamento.</p>
+              {!parcelasConsultadas && <p className="text-sm text-muted-foreground">A consulta não confirmou os vínculos ou o estado financeiro das parcelas. Não presuma saldo zero nem recadastre; confira por leitura.</p>}
+              {parcelasConsultadas && !parcelas?.length && (
                 <div className="text-center py-12">
                   <Clock className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-                  <p className="text-sm text-muted-foreground">Nenhuma parcela encontrada</p>
+                  <p className="text-sm text-muted-foreground">Nenhuma parcela retornada no recorte operacional confirmado; isso não representa o histórico completo.</p>
                 </div>
               )}
               <div className="space-y-2">
-                {parcelas?.map(p => (
+                {parcelasConsultadas && parcelas?.map(p => (
                   <div key={p.id} className="flex items-center justify-between p-3 rounded-lg border border-border/50 hover:border-border transition-colors">
                     <div className="flex items-center gap-3">
                       <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
@@ -544,7 +575,7 @@ export default function ClienteDetalhe() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                  <FileText className="h-4 w-4" /> Documentos ({documentos.length})
+                  <FileText className="h-4 w-4" /> Documentos {documentosInterpretaveis ? `(${documentos.length})` : "(não confirmado)"}
                 </CardTitle>
                 <Button
                   size="sm"
@@ -561,11 +592,17 @@ export default function ClienteDetalhe() {
               </div>
             </CardHeader>
             <CardContent>
-              {documentos.length === 0 && !uploadingDoc && (
+              {updateDocumentosMutation.isError || observacaoUpload ? (
+                <ObservacaoDisponibilidade109 tipo={updateDocumentosMutation.isError ? "operacao" : observacaoUpload!} compacta />
+              ) : !documentosInterpretaveis ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}
+              {!documentosInterpretaveis && <p className="text-xs text-muted-foreground mb-3">A informação registrada de anexos não pôde ser interpretada. Isso não confirma ausência ou perda de arquivos; confira antes de alterar anexos, sem salvar uma lista vazia para corrigir o aviso.</p>}
+              <p className="text-xs text-muted-foreground mb-3">Upload e vínculo ao cadastro são etapas distintas. O total confirmado pode ser menor que o selecionado; confira os arquivos listados por leitura antes de repetir. Falha de resposta não comprova que a alteração deixou de ocorrer.</p>
+              {(uploadingDoc || updateDocumentosMutation.isPending || updateDocumentosMutation.isError || observacaoUpload === "operacao") && <p className="text-xs text-muted-foreground mb-3" role="status">Aguarde a resposta e confira o cadastro e os anexos; não repita envio ou remoção por causa deste aviso.</p>}
+              {documentosInterpretaveis && documentos.length === 0 && !uploadingDoc && (
                 <div className="text-center py-10">
                   <FileText className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-                  <p className="text-sm text-muted-foreground">Nenhum documento salvo</p>
-                  <p className="text-xs text-muted-foreground mt-1">Clique em “Adicionar Documento” para enviar arquivos</p>
+                  <p className="text-sm text-muted-foreground">Nenhum anexo retornado na informação deste cadastro</p>
+                  <p className="text-xs text-muted-foreground mt-1">Antes de adicionar, confira se há resultado anterior ainda não confirmado.</p>
                 </div>
               )}
               {uploadingDoc && (
@@ -575,7 +612,7 @@ export default function ClienteDetalhe() {
                 </div>
               )}
               <div className="space-y-2">
-                {documentos.map((doc: any, i: number) => {
+                {documentosInterpretaveis && documentos.map((doc: any, i: number) => {
                   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(doc.url ?? "");
                   const ext = (doc.url ?? "").split(".").pop()?.toUpperCase() ?? "FILE";
                   return (

@@ -12,6 +12,7 @@ import {
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ObservacaoConsultas109, ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 import { useLocation } from "wouter";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar
@@ -124,8 +125,11 @@ export default function Dashboard108() {
     typeof owner !== 'number' || !Number.isInteger(owner) || owner <= 0 || owner > 2147483647)
     return <section aria-label="Sessão do Dashboard" className="space-y-3">
       <h1 className="text-2xl font-bold">Dashboard</h1>
-      <p role={auth.isError ? 'alert' : 'status'}>Confirmando a sessão para consultar os dados da sua empresa.</p>
-      <Button disabled={auth.isFetching} onClick={() => { if (!auth.isFetching) void auth.refetch(); }}>Confirmar sessão novamente</Button>
+      <p role={auth.isError ? 'alert' : 'status'}>{auth.isError || (!auth.isFetching && !auth.isLoading && !auth.isPending)
+        ? 'Não foi possível confirmar a sessão; dados financeiros permanecem ocultos. Reconsulte a sessão.'
+        : 'Confirmando a sessão para consultar os dados da sua empresa. A confirmação ainda em andamento não confirma saída da conta.'}</p>
+      <ObservacaoDisponibilidade109 tipo="sessao" compacta />
+      <Button disabled={auth.isFetching} onClick={() => { if (!auth.isFetching) void auth.refetch(); }}>Reconsultar sessão</Button>
     </section>;
   return <DashboardSessao108 key={owner} owner={owner} />;
 }
@@ -141,7 +145,10 @@ export function DashboardSessao108({ owner }: { owner: number }) {
     queryClient.clear();
   }, [queryClient]);
   return <trpc.Provider client={client} queryClient={queryClient} abortOnUnmount>
-    <QueryClientProvider client={queryClient}><DashboardConteudo108 owner={owner} /></QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <ObservacaoConsultas109 />
+      <DashboardConteudo108 owner={owner} />
+    </QueryClientProvider>
   </trpc.Provider>;
 }
 
@@ -161,7 +168,6 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
   const parcial = !!carteira && !carteira.coverage.complete;
   const kpisLoading = carteiraLoading;
   const kpisFalhou = carteiraFalhou;
-  const kpisErro = carteiraQuery.error;
   const conferirKpis = carteiraQuery.refetch;
   const hojeLoading = carteiraLoading, hojeFetching = carteiraQuery.isFetching, hojeFalhou = carteiraFalhou;
   const atrasadasLoading = carteiraLoading, atrasadasFetching = carteiraQuery.isFetching, atrasadasFalhou = carteiraFalhou;
@@ -182,7 +188,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
   const { data: tendencia, isLoading: tendenciaCarregando, isFetching: tendenciaFetching, isError: tendenciaFalhou, refetch: conferirTendencia } = trpc.dashboard.tendenciaJuros.useQuery(undefined, { retry: false, enabled: graficosHabilitados, refetchOnWindowFocus: false });
   const tendenciaLoading = tendenciaCarregando || tendenciaFetching;
   const scoreHabilitado = gestor && !!carteira?.coverage.complete && !!caixa;
-  const { data: scoreData, isLoading: scoreCarregando, isFetching: scoreFetching, isError: scoreFalhou, error: scoreErro, refetch: conferirScore } = trpc.dashboard.scoreNegocio.useQuery(undefined, { retry: false, enabled: scoreHabilitado, refetchOnWindowFocus: false });
+  const { data: scoreData, isLoading: scoreCarregando, isFetching: scoreFetching, isError: scoreFalhou, refetch: conferirScore } = trpc.dashboard.scoreNegocio.useQuery(undefined, { retry: false, enabled: scoreHabilitado, refetchOnWindowFocus: false });
   const scoreLoading = scoreCarregando || scoreFetching;
   const relatorioDiarioMutation = trpc.whatsapp.relatorioDiario.useMutation({
     onSuccess: (data) => {
@@ -242,9 +248,18 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
         </div>
       </div>
 
+      {relatorioDiarioMutation.isPending && <p role="status" className="text-sm text-warning">Aguardando a resposta da geração da prévia do relatório. O resultado ainda não está confirmado; este aviso não cancela nem repete a solicitação.</p>}
+      {relatorioDiarioMutation.isError && <div role="status" className="text-sm text-warning">
+        <ObservacaoDisponibilidade109 tipo="consulta" compacta />
+        <p>Não foi possível confirmar a geração do relatório nesta tentativa. Este aviso não confirma envio, perda de registros nem autoriza reenvio.</p>
+      </div>}
+      {relatorioDiarioMutation.isSuccess && <p role="status" className="text-sm text-muted-foreground">Prévia gerada; confira o conteúdo no destino indicado pelo botão. A abertura e a conclusão manual não foram confirmadas pela plataforma.</p>}
+
       {!perfilConfirmado && <div role="status" className="text-sm text-warning">
-        Perfil da sessão não confirmado; dados globais não apresentados.
-        <Button size="sm" variant="outline" disabled={perfilQuery.isFetching} onClick={() => { if (!perfilQuery.isFetching) void perfilQuery.refetch(); }}>Conferir perfil</Button>
+        {perfilQuery.isFetching || perfilQuery.isLoading || perfilQuery.isPending
+          ? 'Aguardando a leitura do perfil da sessão; dados globais não apresentados.'
+          : 'Não foi possível confirmar a leitura do perfil da sessão; dados globais não apresentados.'} Isso não confirma mudança de permissão.
+        <Button size="sm" variant="outline" disabled={perfilQuery.isFetching} onClick={() => { if (!perfilQuery.isFetching) void perfilQuery.refetch(); }}>Reconsultar perfil</Button>
       </div>}
       {/* Banner de acesso restrito para koletores */}
       {isKoletor && (
@@ -254,21 +269,30 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
         </div>
       )}
 
-      {gestor && kpisIndisponiveis && (
+      {(parcial || (gestor && kpisIndisponiveis)) && (
         <div role="alert" className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning space-y-2">
-          <p>{parcial ? `Carteira parcial: ${carteira.coverage.validatedContracts} de ${carteira.coverage.scopedContracts} contratos validados; ${carteira.coverage.unavailableContracts} indisponíveis.` : kpisFalhou ? kpisErro?.message ?? 'Não foi possível confirmar a carteira desta sessão.' : !kpis ? 'Consulta concluída sem dados financeiros; revisão necessária.' : 'Base da carteira inconsistente; revisão necessária.'} Totais globais, saúde e score da carteira não apresentados. O Caixa é conferido separadamente, sem recalcular dívidas. Não cadastre novamente uma dívida existente.</p>
-          {parcial && <a href="/emprestimos" className="underline">Conferir os contratos validados e os registros indisponíveis</a>}
+          {kpisFalhou && !carteiraQuery.isError && <ObservacaoDisponibilidade109 tipo="consulta" compacta />}
+          {parcial && carteira && <>
+            <ObservacaoDisponibilidade109 tipo="parcial" compacta />
+            <p>Consulta parcial: {carteira.coverage.scopedContracts} contratos detectados, {carteira.coverage.validatedContracts} validados e {carteira.coverage.unavailableContracts} indisponíveis. Valores e listas apresentados abrangem apenas os validados.</p>
+            {carteira.coverage.scopedContracts > 0 && carteira.coverage.validatedContracts === 0 && <p>A consulta detectou contratos, mas não conseguiu validar nenhum; valores e pendências não estão confirmados. Isso não é uma carteira vazia.</p>}
+            {carteira.coverage.unavailableContracts > 0 && <p>A consulta encontrou registros de empréstimos indisponíveis, mas não confirmou seus vínculos ou valores. Confira-os em Empréstimos; não recadastre com base neste aviso.</p>}
+            <a href="/emprestimos" className="underline">Conferir os contratos validados e os registros indisponíveis em Empréstimos</a>
+          </>}
+          {gestor && kpisIndisponiveis && <>
+          <p>{parcial ? 'Carteira parcial; totais globais ainda não confirmados.' : kpisFalhou ? 'Não foi possível confirmar a consulta da carteira desta sessão; isso não comprova ausência ou perda de registros.' : caixaLoading ? 'Aguardando conferência do Caixa; totais globais ainda não confirmados.' : caixaFalhou || !caixa ? 'Caixa não confirmado; totais globais indisponíveis.' : !kpis ? 'Não foi possível confirmar os dados financeiros desta consulta.' : 'Base da carteira inconsistente; conferência necessária.'} Totais globais, saúde e score da carteira não apresentados. O Caixa é conferido separadamente, sem recalcular dívidas. Reconsulte apenas a leitura; não recadastre uma dívida com base neste aviso.</p>
           <Button size="sm" variant="outline" disabled={consultasEmAndamento} onClick={() => {
             if (!gestor || consultasEmAndamento) return;
             void conferirKpis(); void conferirCaixa();
             // Uma única consulta alimenta carteira, hoje, atrasos e atenção.
             if (caixa) { void conferirFluxo(); void conferirTendencia(); }
             if (scoreHabilitado) void conferirScore();
-          }}>Tentar novamente</Button>
+          }}>Reconsultar dados</Button>
+          </>}
         </div>
       )}
 
-      {gestor && caixaFalhou && <div role="alert" className="text-sm text-warning">Caixa indisponível para conferência. <Button size="sm" variant="outline" disabled={caixaFetching} onClick={() => { if (gestor && !caixaFetching) void conferirCaixa(); }}>Tentar Caixa</Button></div>}
+      {gestor && caixaFalhou && <div role="alert" className="text-sm text-warning">Consulta do Caixa indisponível para conferência. Saldo e recebimentos não estão confirmados; isso não confirma valores zerados nem perda de registros. <Button size="sm" variant="outline" disabled={caixaFetching} onClick={() => { if (gestor && !caixaFetching) void conferirCaixa(); }}>Reconsultar Caixa</Button></div>}
 
       {/* KPI Cards - ocultos para koletores */}
       {gestor && <div className="grid grid-cols-3 md:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-4">
@@ -327,9 +351,9 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col items-center gap-3">
-              {!scoreHabilitado ? <p className="text-sm text-warning">Score não confirmado: é necessária carteira completa e Caixa validado. Não é score zero.</p> : scoreFalhou ? <div role="alert" className="text-sm text-warning">Score indisponível; revisão necessária. {scoreErro?.message} <Button size="sm" variant="outline" disabled={scoreFetching} onClick={() => { if (scoreHabilitado && !scoreFetching) void conferirScore(); }}>Tentar score</Button></div>
+              {!scoreHabilitado ? <p className="text-sm text-warning">Score não confirmado: é necessária carteira completa e Caixa validado. Não é score zero.</p> : scoreFalhou || (!scoreLoading && !scoreData) ? <div role="alert" className="text-sm text-warning">Não foi possível confirmar o resultado da consulta do score; isso não confirma score zero. <Button size="sm" variant="outline" disabled={scoreFetching} onClick={() => { if (scoreHabilitado && !scoreFetching) void conferirScore(); }}>Reconsultar score</Button></div>
                 : scoreLoading ? <p className="text-sm text-muted-foreground">Carregando score...</p>
-                : !scoreData ? <p className="text-sm text-warning">Score indisponível.</p>
+                : !scoreData ? null
                 : scoreData.score === null ? <p className="text-sm text-muted-foreground">Sem base financeira para score (leitura vazia confirmada).</p>
                 : <ScoreCircle score={scoreData.score} />}
               {scoreHabilitado && !scoreFalhou && !scoreLoading && scoreData && (
@@ -362,7 +386,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
             </CardHeader>
             <CardContent className="space-y-3">
               {parcial && <p className="text-xs text-warning">Alertas — parcelas confirmadas somente; pode haver outras pendências não confirmadas.</p>}
-              {atencaoFalhou && <div role="alert" className="text-sm text-warning">Não foi possível consultar os alertas financeiros. <Button size="sm" variant="outline" disabled={atencaoFetching} onClick={() => { if (!atencaoFetching) void conferirAtencao(); }}>Tentar alertas</Button></div>}
+              {atencaoFalhou && <div role="alert" className="text-sm text-warning">Não foi possível confirmar a consulta dos alertas financeiros. <Button size="sm" variant="outline" disabled={atencaoFetching} onClick={() => { if (!atencaoFetching) void conferirAtencao(); }}>Reconsultar alertas</Button></div>}
               {/* Vence esta semana */}
               <div
                 className="flex items-center justify-between p-3 rounded-lg bg-warning/5 border border-warning/20 cursor-pointer hover:border-warning/40 transition-colors"
@@ -430,7 +454,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {!graficosHabilitados ? <p className="text-sm text-warning">Fluxo não confirmado: Caixa validado necessário.</p> : fluxoIndisponivel ? <div role="alert" className="text-sm text-warning">Fluxo indisponível; valores não calculados. <Button size="sm" variant="outline" disabled={fluxoFetching} onClick={() => { if (graficosHabilitados && !fluxoFetching) void conferirFluxo(); }}>Tentar fluxo</Button></div> : fluxoLoading ? <p className="text-sm text-muted-foreground">Carregando...</p> : (
+            {!graficosHabilitados ? <p className="text-sm text-warning">Fluxo não confirmado: Caixa validado necessário.</p> : fluxoIndisponivel ? <div role="alert" className="text-sm text-warning">Consulta do fluxo indisponível; valores não confirmados, não necessariamente zerados. <Button size="sm" variant="outline" disabled={fluxoFetching} onClick={() => { if (graficosHabilitados && !fluxoFetching) void conferirFluxo(); }}>Reconsultar fluxo</Button></div> : fluxoLoading ? <p className="text-sm text-muted-foreground">Carregando...</p> : (
             <ResponsiveContainer width="100%" height={180}>
               <AreaChart data={chartData}>
                 <defs>
@@ -496,7 +520,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {!graficosHabilitados ? <p className="text-sm text-warning">Tendência não confirmada: Caixa validado necessário.</p> : tendenciaIndisponivel ? <div role="alert" className="text-sm text-warning">Tendência indisponível; valores não calculados. <Button size="sm" variant="outline" disabled={tendenciaFetching} onClick={() => { if (graficosHabilitados && !tendenciaFetching) void conferirTendencia(); }}>Tentar tendência</Button></div> : tendenciaLoading ? <p className="text-sm text-muted-foreground">Carregando...</p> : (
+            {!graficosHabilitados ? <p className="text-sm text-warning">Tendência não confirmada: Caixa validado necessário.</p> : tendenciaIndisponivel ? <div role="alert" className="text-sm text-warning">Consulta da tendência indisponível; valores não confirmados, não necessariamente zerados. <Button size="sm" variant="outline" disabled={tendenciaFetching} onClick={() => { if (graficosHabilitados && !tendenciaFetching) void conferirTendencia(); }}>Reconsultar tendência</Button></div> : tendenciaLoading ? <p className="text-sm text-muted-foreground">Carregando...</p> : (
             <ResponsiveContainer width="100%" height={160}>
               <BarChart data={tendenciaData} barSize={28}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.01 240)" vertical={false} />
@@ -516,6 +540,7 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
       )}
 
       {/* Parcelas Vencendo Hoje + Atrasadas */}
+      {(parcelasHoje !== undefined || atrasadas !== undefined) && <p className="text-xs text-muted-foreground">Até 5 parcelas exibidas por lista; a consulta retorna no máximo 20 por lista. As contagens dos títulos são da amostra, não de toda a carteira. Use Ver todas para conferir a lista.</p>}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Vencendo Hoje */}
         <Card className="border-warning/20">
@@ -531,11 +556,11 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {hojeFalhou && <div role="alert" className="text-sm text-warning">Consulta de parcelas indisponível. <Button size="sm" variant="outline" disabled={hojeFetching} onClick={() => { if (!hojeFetching) void conferirHoje(); }}>Tentar parcelas de hoje</Button></div>}
+            {hojeFalhou && <div role="alert" className="text-sm text-warning">Consulta de parcelas não confirmada; isso não comprova ausência ou perda de registros. Reconsulte apenas a leitura. <Button size="sm" variant="outline" disabled={hojeFetching} onClick={() => { if (!hojeFetching) void conferirHoje(); }}>Reconsultar parcelas de hoje</Button></div>}
             {hojeLoading && <p className="text-sm text-muted-foreground">Carregando...</p>}
             {parcial && <p className="text-xs text-warning">Parcelas de hoje — validadas somente; lista parcial.</p>}
             {parcelasHoje?.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-4">{parcial ? 'Nenhuma parcela confirmada nesta seleção; pode haver pendências nos registros indisponíveis.' : t('common.noData')}</p>
+              <p className="text-sm text-muted-foreground text-center py-4">{parcial ? 'Nenhuma parcela confirmada nesta seleção; pode haver pendências nos registros indisponíveis.' : 'Nenhuma parcela vencendo nesta data na seleção validada.'}</p>
             )}
             {parcelasHoje?.slice(0, 5).map((p) => (
               <div key={p.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border hover:border-warning/30 transition-colors">
@@ -566,11 +591,11 @@ export function DashboardConteudo108({ owner }: { owner: number }) {
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {atrasadasFalhou && <div role="alert" className="text-sm text-warning">Consulta de parcelas indisponível. <Button size="sm" variant="outline" disabled={atrasadasFetching} onClick={() => { if (!atrasadasFetching) void conferirAtrasadas(); }}>Tentar parcelas atrasadas</Button></div>}
+            {atrasadasFalhou && <div role="alert" className="text-sm text-warning">Consulta de parcelas não confirmada; isso não comprova ausência ou perda de registros. Reconsulte apenas a leitura. <Button size="sm" variant="outline" disabled={atrasadasFetching} onClick={() => { if (!atrasadasFetching) void conferirAtrasadas(); }}>Reconsultar parcelas atrasadas</Button></div>}
             {atrasadasLoading && <p className="text-sm text-muted-foreground">Carregando...</p>}
             {parcial && <p className="text-xs text-warning">Parcelas atrasadas — validadas somente; lista parcial.</p>}
             {atrasadas?.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-4">{parcial ? 'Nenhuma parcela confirmada nesta seleção; pode haver pendências nos registros indisponíveis.' : t('common.noData')}</p>
+              <p className="text-sm text-muted-foreground text-center py-4">{parcial ? 'Nenhuma parcela confirmada nesta seleção; pode haver pendências nos registros indisponíveis.' : 'Nenhuma parcela atrasada na seleção validada.'}</p>
             )}
             {atrasadas?.slice(0, 5).map((p) => (
               <div key={p.id} className="flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/20 hover:border-primary/40 transition-colors">

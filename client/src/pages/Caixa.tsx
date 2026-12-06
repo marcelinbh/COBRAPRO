@@ -20,6 +20,7 @@ import { copiarJsonCaixa37, CAIXA37_MAX_ID } from "../../../shared/caixa37";
 import { z } from "zod";
 import { CaixaManutencao45 } from "@/components/CaixaManutencao45";
 import ConferenciaDespesasCaixa from "@/components/ConferenciaDespesasCaixa";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 
 const metadata37Schema = z.object({
   empresaId: z.number().int().positive().max(CAIXA37_MAX_ID),
@@ -53,6 +54,7 @@ function ErroConsultaCaixa({ origem, mensagem, isFetching, refetch }: {
   return (
     <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
       <p>Não foi possível carregar {origem}. {mensagem || "Consulta indisponível."}</p>
+      <p className="mt-1">Esta consulta não confirma presença nem ausência de registros. Atualize somente a leitura antes de concluir sobre o histórico; a falha não autoriza novo cadastro ou lançamento.</p>
       <Button variant="outline" size="sm" className="mt-2 gap-2" aria-label={`Tentar novamente: ${origem}`} disabled={isFetching} onClick={() => void refetch()}>
         <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
         {isFetching ? "Tentando novamente..." : "Tentar novamente"}
@@ -85,6 +87,11 @@ function NovaConta({ onSuccess, disabled = false, atual }: { onSuccess: () => vo
           <DialogTitle className="font-display text-xl tracking-wide">NOVA CONTA</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 mt-2">
+          {mutation.isError && <div>
+            <p role="status" className="text-sm text-muted-foreground">Resultado do cadastro não confirmado. O erro não confirma que a conta foi criada nem que deixou de ser criada. Não reenvie; quando a leitura estiver disponível, confira as contas antes de decidir sobre novo cadastro.</p>
+            <ObservacaoDisponibilidade109 tipo="operacao" compacta />
+          </div>}
+          {mutation.isPending && <p role="status" className="text-sm text-muted-foreground">Cadastro aguardando resposta; fechar esta janela não comprova cancelamento. Aguarde o resultado sem reenviar.</p>}
           <div>
             <Label>{t('cashbox.account')} *</Label>
             <Input className="mt-1" placeholder={t('placeholder.ex_caixa_principal')} value={form.nome} onChange={e => setForm(f => ({ ...f, nome: e.target.value }))} />
@@ -165,12 +172,12 @@ function ConferenciaCaixa({ leituraId }: { leituraId: string }) {
 
         <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-sm text-blue-100 flex gap-2">
           <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-blue-400" />
-          <span>Diagnóstico legado somente leitura. Este leitor não certifica saldo nem vínculo de despesas: usa descrições, pode omitir status pago e dados podem ser limitados. Para despesas por conta use Conferir despesas e caixa; diferenças não autorizam ajuste manual. Parcelas permanecem no diagnóstico legado.</span>
+          <span>Diagnóstico legado somente leitura. Este leitor não certifica saldo nem vínculo de despesas: usa descrições, pode omitir status pago e dados podem ser limitados, inclusive as contas. Vínculos não identificados referem-se somente aos registros analisados; descrições compatíveis não comprovam vínculo ou duplicidade. Para despesas por conta use Conferir despesas e caixa; diferenças não autorizam ajuste manual. Parcelas permanecem no diagnóstico legado.</span>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground">
-            {data?.geradoEm ? `Atualizado em ${formatarData(data.geradoEm)}` : 'Carregue os dados para iniciar a conferência.'}
+            {data?.geradoEm ? `${error || isFetching ? 'Última leitura anterior' : 'Leitura'} em ${formatarData(data.geradoEm)}${error || isFetching ? '; atualização não confirmada. Não use estes números como conferência atual.' : '; completude não certificada.'}` : 'Carregue os dados para iniciar a conferência.'}
           </p>
           <Button variant="outline" size="sm" className="gap-2 self-start" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
@@ -181,8 +188,11 @@ function ConferenciaCaixa({ leituraId }: { leituraId: string }) {
         {error && (
           <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
             Não foi possível conferir o caixa: {error.message}
+            <p className="mt-1">A falha não confirma presença nem ausência de movimentos. Atualize a conferência de leitura; não repita lançamentos para tentar corrigir este aviso.</p>
           </div>
         )}
+
+        {data && (error || isFetching || data.truncado) ? <ObservacaoDisponibilidade109 tipo="parcial" compacta /> : error ? <ObservacaoDisponibilidade109 tipo="consulta" compacta /> : null}
 
         {isFetching && !data && (
           <div className="py-10 text-center text-sm text-muted-foreground">Lendo o livro-caixa e os pagamentos registrados...</div>
@@ -191,21 +201,21 @@ function ConferenciaCaixa({ leituraId }: { leituraId: string }) {
         {data && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Contas</p><p className="font-semibold text-lg">{data.resumo.contas}</p></div>
-              <div className="rounded-lg border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Movimentos</p><p className="font-semibold text-lg">{data.resumo.movimentos}</p></div>
-              <div className="rounded-lg border border-primary/30 bg-primary/5 p-3"><p className="text-xs text-muted-foreground">Divergências</p><p className="font-semibold text-lg text-primary">{data.resumo.divergencias}</p></div>
-              <div className={`rounded-lg border p-3 ${data.resumo.criticas > 0 ? 'border-destructive/40 bg-destructive/10' : 'border-success/30 bg-success/10'}`}><p className="text-xs text-muted-foreground">Críticas</p><p className={`font-semibold text-lg ${data.resumo.criticas > 0 ? 'text-destructive' : 'text-success'}`}>{data.resumo.criticas}</p></div>
+              <div className="rounded-lg border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Contas</p><p className="font-semibold text-lg">{error || isFetching ? '—' : data.resumo.contas}</p></div>
+              <div className="rounded-lg border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">Movimentos</p><p className="font-semibold text-lg">{error || isFetching ? '—' : data.resumo.movimentos}</p></div>
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-3"><p className="text-xs text-muted-foreground">Divergências</p><p className="font-semibold text-lg text-primary">{error || isFetching ? '—' : data.resumo.divergencias}</p></div>
+              <div className={`rounded-lg border p-3 ${error || isFetching ? 'border-border bg-muted/30' : data.resumo.criticas > 0 ? 'border-destructive/40 bg-destructive/10' : 'border-success/30 bg-success/10'}`}><p className="text-xs text-muted-foreground">Críticas</p><p className={`font-semibold text-lg ${error || isFetching ? 'text-muted-foreground' : data.resumo.criticas > 0 ? 'text-destructive' : 'text-success'}`}>{error || isFetching ? '—' : data.resumo.criticas}</p></div>
             </div>
 
             {data.truncado && (
               <div className="rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-sm text-yellow-200 flex gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                A conta possui mais de {data.limitePorOrigem.toLocaleString('pt-BR')} registros em uma das origens. Esta leitura foi limitada e deve ser revisada por período.
+                Leitura limitada a até {data.limitePorOrigem.toLocaleString('pt-BR')} registros por origem; completude não confirmada. Revise os registros analisados e a documentação, sem presumir todo o histórico.
               </div>
             )}
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold">Saldos calculados pelo livro</h3>
+              <h3 className="text-sm font-semibold">Saldos calculados pelo livro{error || isFetching ? ' — última leitura anterior, não confirmada agora' : ' — recorte analisado'}</h3>
               {data.contas.map(conta => (
                 <div key={conta.id} className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-border p-3 text-sm sm:grid-cols-5">
                   <span className="col-span-2 font-medium truncate sm:col-span-1">{conta.nome}</span>
@@ -220,11 +230,11 @@ function ConferenciaCaixa({ leituraId }: { leituraId: string }) {
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">Divergências encontradas</h3>
               {data.divergencias.length === 0 ? (
-                <div className="rounded-lg border border-success/30 bg-success/10 p-4 text-sm text-success flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0" /> Nenhuma divergência foi encontrada nos registros analisados.</div>
+                error || isFetching ? <p role="status" className="text-sm text-muted-foreground">Resultado atual das divergências não confirmado.</p> : <div className="rounded-lg border border-success/30 bg-success/10 p-4 text-sm text-success flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0" /> Nenhuma divergência identificada no recorte analisado; isto não certifica completude nem saldo.</div>
               ) : data.divergencias.map((divergencia, indice) => (
                 <div key={`${divergencia.tipo}-${divergencia.referencia}-${indice}`} className={`rounded-lg border p-3 ${divergencia.severidade === 'critica' ? 'border-destructive/40 bg-destructive/10' : divergencia.severidade === 'atencao' ? 'border-yellow-500/40 bg-yellow-500/10' : 'border-blue-500/30 bg-blue-500/10'}`}>
                   <div className="flex items-start justify-between gap-3">
-                    <div><p className="font-medium text-sm">{divergencia.referencia}</p><p className="text-xs text-muted-foreground mt-1">{divergencia.mensagem}</p></div>
+                    <div><p className="font-medium text-sm">{divergencia.referencia}</p><p className="text-xs text-muted-foreground mt-1">{divergencia.tipo === 'parcela_sem_entrada' ? 'Entrada correspondente à parcela não identificada nos registros analisados; isto não comprova ausência de movimento no histórico completo.' : divergencia.tipo === 'despesa_sem_saida' ? 'Saída de descrição compatível com a despesa não identificada nos registros analisados; isto não comprova ausência de movimento no histórico completo.' : divergencia.tipo === 'movimentos_duplicados' && divergencia.mensagem === 'Há mais de uma saída de caixa vinculada à mesma despesa.' ? 'Mais de uma saída de descrição compatível nos registros analisados; vínculo e duplicidade não são comprovados pela descrição.' : divergencia.mensagem}</p></div>
                     <span className="text-xs uppercase font-semibold shrink-0">{divergencia.severidade}</span>
                   </div>
                   {(divergencia.esperado !== null || divergencia.encontrado !== null) && <p className="text-xs mt-2 text-muted-foreground">Esperado: <strong>{divergencia.esperado === null ? '—' : formatarMoeda(divergencia.esperado)}</strong> · Encontrado: <strong>{divergencia.encontrado === null ? '—' : formatarMoeda(divergencia.encontrado)}</strong></p>}
@@ -262,8 +272,8 @@ export function CaixaEmpresa({ userId, atual }: { userId: number; atual: () => b
   // Um refetch pode falhar mantendo data em cache. Esse cache não é sucesso atual.
   const contasFalha = contasIsError || !!contasError;
   const transacoesFalha = transacoesIsError || !!transacoesError;
-  const contasDisponiveis = !contasFalha && !contasLoading && contas !== undefined;
-  const transacoesDisponiveis = !transacoesFalha && !transacoesLoading && transacoes !== undefined;
+  const contasDisponiveis = !contasFalha && !contasLoading && !contasFetching && contas !== undefined;
+  const transacoesDisponiveis = !transacoesFalha && !transacoesLoading && !transacoesFetching && transacoes !== undefined;
   const contasVisiveis = contasDisponiveis ? contas : undefined;
   const transacoesVisiveis = transacoesDisponiveis ? transacoes : undefined;
 
@@ -279,6 +289,11 @@ export function CaixaEmpresa({ userId, atual }: { userId: number; atual: () => b
       saldoError = "Não foi possível calcular o saldo total com segurança. Atualize as contas antes de lançar valores.";
     }
   }
+
+  const visaoParcial = (contasDisponiveis && (!transacoesDisponiveis || !metadataValida || !!saldoError)) ||
+    (transacoesDisponiveis && (!contasDisponiveis || !metadataValida || !!saldoError));
+  const metadadosRecusados = !metadataValida && !metadata.isError && !metadata.error &&
+    !metadata.isLoading && !metadata.isFetching;
 
   const tipoIcons = { entrada: ArrowUpRight, saida: ArrowDownRight };
   const categoriaLabels: Record<string, string> = {
@@ -315,8 +330,9 @@ export function CaixaEmpresa({ userId, atual }: { userId: number; atual: () => b
         </div>
       </div>
 
+      {visaoParcial ? <ObservacaoDisponibilidade109 tipo="parcial" /> : saldoError || metadadosRecusados ? <ObservacaoDisponibilidade109 tipo="consulta" /> : null}
       {!metadataValida && <div role="status" className="text-sm text-muted-foreground">
-        {metadata.isError || metadata.error ? "Não foi possível carregar os metadados próprios de contas." : "Conferindo os metadados de contas desta empresa..."}
+        {metadata.isError || metadata.error ? "Não foi possível consultar os metadados próprios de contas; esta falha não confirma presença nem ausência de contas." : metadata.isLoading || metadata.isFetching ? "Conferindo os metadados de contas desta empresa..." : "Não foi possível validar os metadados das contas desta empresa. Atualize o seletor; nenhuma conta ou saldo será presumido."}
         <span> A conferência de uma intenção já enviada continua acessível em Aportar ou Transferir. Saldo e extrato antigos não autorizam nova operação.</span>
         <Button variant="outline" size="sm" disabled={metadata.isFetching} onClick={() => void metadata.refetch()}>Atualizar seletor de contas</Button>
       </div>}
@@ -329,14 +345,14 @@ export function CaixaEmpresa({ userId, atual }: { userId: number; atual: () => b
               <Wallet className="h-6 w-6 text-success" />
             </div>
             <div>
-              <div className="text-sm text-muted-foreground">Saldo total do Caixa</div>
+              <div className="text-sm text-muted-foreground">Saldo total das contas ativas</div>
               {saldoTotal !== null ? (
                 <div className={`font-display text-3xl ${saldoTotal >= 0 ? 'text-success' : 'text-primary'}`}>
                   {formatarMoeda(saldoTotal)}
                 </div>
               ) : (
                 <div className="text-sm text-muted-foreground" role={saldoError ? "alert" : "status"}>
-                  {contasFalha ? "Saldo indisponível: falha na consulta de contas." : saldoError || "Carregando saldo..."}
+                  {contasFalha ? "Saldo indisponível: falha na consulta de contas." : saldoError || (contasLoading || contasFetching ? "Conferindo saldo das contas ativas..." : "Saldo não confirmado nesta consulta.")}
                 </div>
               )}
               {saldoTotal !== null && saldoTotal < 0 && (
@@ -354,12 +370,12 @@ export function CaixaEmpresa({ userId, atual }: { userId: number; atual: () => b
           <ErroConsultaCaixa origem="as contas do caixa" mensagem={contasError?.message} isFetching={contasFetching} refetch={refetchContas} />
         ) : !contasDisponiveis ? (
           <div role="status">
-            <p className="text-sm text-muted-foreground mb-3">Carregando contas...</p>
+            <p className="text-sm text-muted-foreground mb-3">{contasLoading || contasFetching ? "Conferindo contas; o resultado atual ainda não está confirmado..." : "Resultado da consulta de contas não confirmado."}</p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[...Array(3)].map((_, i) => <Card key={i} className="border-border animate-pulse"><CardContent className="p-5 h-24" /></Card>)}
             </div>
           </div>
-        ) : contasFetching && <p role="status" className="text-sm text-muted-foreground mb-3">Atualizando contas...</p>}
+        ) : null}
         {saldoError && <Button variant="outline" size="sm" className="mb-3" disabled={contasFetching} onClick={() => void refetchContas()}>Atualizar contas</Button>}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {contasVisiveis?.map(conta => (
@@ -392,7 +408,7 @@ export function CaixaEmpresa({ userId, atual }: { userId: number; atual: () => b
           {contasVisiveis?.length === 0 && (
             <div className="col-span-3 text-center py-8 text-muted-foreground">
               <Wallet className="h-8 w-8 mx-auto mb-2" />
-              <p className="text-sm">{t('common.noData')}</p>
+              <p className="text-sm">Nenhuma conta ativa retornada nesta consulta.</p>
             </div>
           )}
         </div>
@@ -403,16 +419,17 @@ export function CaixaEmpresa({ userId, atual }: { userId: number; atual: () => b
         <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
           {contaSelecionada ? `Transações — ${contasVisiveis?.find(c => c.id === contaSelecionada)?.nome ?? `conta #${contaSelecionada}`}` : 'Últimas Transações'}
         </h2>
+        <p className="text-xs text-muted-foreground mb-3">Até 50 últimas transações no recorte consultado; não representa todo o histórico.</p>
         <Card className="border-border">
           <CardContent className="p-0">
             {transacoesFalha ? (
               <ErroConsultaCaixa origem="as transações do caixa" mensagem={transacoesError?.message} isFetching={transacoesFetching} refetch={refetchTransacoes} />
             ) : !transacoesDisponiveis ? (
-              <p role="status" className="text-center py-12 text-sm text-muted-foreground">Carregando transações...</p>
-            ) : transacoesFetching && <p role="status" className="p-4 text-sm text-muted-foreground">Atualizando transações...</p>}
+              <p role="status" className="text-center py-12 text-sm text-muted-foreground">{transacoesLoading || transacoesFetching ? "Conferindo transações; o resultado atual ainda não está confirmado..." : "Resultado da consulta de transações não confirmado."}</p>
+            ) : null}
             {transacoesVisiveis?.length === 0 && (
               <div className="text-center py-12 text-muted-foreground">
-                <p className="text-sm">{t('common.noData')}</p>
+                <p className="text-sm">Nenhuma transação retornada neste recorte.</p>
               </div>
             )}
             <div className="divide-y divide-border">
@@ -457,6 +474,9 @@ export default function Caixa() {
   const scope = useRef({ userId, epoch: 0 });
   if (scope.current.userId !== userId) scope.current = { userId, epoch: scope.current.epoch + 1 };
   const token = scope.current;
-  if (!userId) return <p role="status">Conferindo a sessão atual da empresa...</p>;
+  if (!userId) return <div>
+    <p role="status">{auth.isError || auth.error ? "Não foi possível confirmar a sessão atual da empresa; a falha não comprova encerramento da sessão ou perda de dados." : auth.isLoading || auth.isFetching ? "Conferindo a sessão atual da empresa..." : "A sessão recebida não pôde ser validada para esta empresa; o conteúdo protegido permanece oculto."}</p>
+    {(auth.isError || auth.error || (!auth.isLoading && !auth.isFetching)) && <ObservacaoDisponibilidade109 tipo="sessao" compacta />}
+  </div>;
   return <CaixaEmpresa key={`${userId}:${token.epoch}`} userId={userId} atual={() => scope.current === token} />;
 }

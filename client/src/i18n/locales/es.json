@@ -2405,7 +2405,15 @@
     "signingIn": "Iniciando sesión...",
     "credentialsInfo": "Tus credenciales fueron enviadas por correo electrónico tras la confirmación de la compra. Revisa también la carpeta de spam.",
     "backToHome": "← Volver a la página principal",
-    "copyright": "© 2026 CobraPro — cobrapro.online. Todos los derechos reservados."
+    "copyright": "© 2026 CobraPro — cobrapro.online. Todos los derechos reservados.",
+    "useCredentials109": "Usa tu correo electrónico y tu contraseña de acceso",
+    "resultadoNaoConfirmado109": "No se pudo confirmar el resultado del intento de acceso. Esto no confirma que la cuenta no exista ni que se haya perdido. Verifica el estado de la sesión; este aviso no indica que debas volver a enviar las credenciales.",
+    "sessaoNaoConfirmada109": "No se pudo confirmar tu sesión. Esto no confirma que se haya eliminado tu cuenta ni que haya terminado el acceso. Volver a consultar la sesión solo verifica el acceso; no repite el intento de inicio de sesión.",
+    "esperaSessao109": "La sesión todavía se está verificando. La demora no confirma un fallo ni el fin del acceso; espera el resultado de la verificación.",
+    "reconsultarSessao109": "Volver a consultar la sesión (solo lectura)",
+    "conferirCredenciais109": "Revisa el correo electrónico y la contraseña; si es necesario, usa “¿Olvidaste tu contraseña?”. Esta respuesta no confirma que la cuenta no exista ni que se haya perdido.",
+    "conferirEndereco109": "Esta respuesta no confirma que la cuenta esté bloqueada. Comprueba que estés en la dirección oficial https://cobrapro.online.",
+    "credentialsInfo109": "Si recibiste las credenciales por correo electrónico, revisa también la carpeta de spam. Si no recuerdas la contraseña, usa “¿Olvidaste tu contraseña?”."
   },
   "install": {
     "addToHomeScreen": "Añadir a la pantalla de inicio",
@@ -2580,5 +2588,42 @@
     "planBtnAnnual": "⚡ SUSCRIBIR ANUAL AHORA",
     "planSavingsQuarter": "R$ 10/trimestre",
     "planSavingsAnnual": "R$ 263/año"
+  },
+  "observacoes109": {
+    "consulta": {
+      "titulo": "Observación: información no disponible",
+      "significado": "No se pudo confirmar una o más informaciones de esta pantalla. Un fallo en la consulta no significa que los registros se hayan eliminado ni que el saldo sea cero.",
+      "proximoPasso": "Usa la opción de actualizar la consulta que ya está disponible en la pantalla. Si el problema persiste, informa al soporte de la pantalla y la hora. No vuelvas a crear un registro ni una deuda que ya exista."
+    },
+    "parcial": {
+      "titulo": "Observación: consulta incompleta",
+      "significado": "No se pudo confirmar parte de los datos. Los importes y las listas identificados como validados son parciales y no representan todos los registros.",
+      "proximoPasso": "Revisa los registros señalados y conserva el historial. No interpretes la información no disponible como saldo cero, pago total o ausencia de deuda; no vuelvas a registrar los datos para intentar corregirlo."
+    },
+    "registro": {
+      "titulo": "Observación: registro encontrado, revisión pendiente",
+      "significado": "Se encontró este registro, pero no se pudieron confirmar sus vínculos ni su estado financiero. Que no esté disponible no significa que se haya eliminado.",
+      "proximoPasso": "Conserva el registro y solicita que se revisen los vínculos de tu empresa. No vuelvas a crear la deuda ni modifiques pagos solo para eliminar el aviso."
+    },
+    "operacao": {
+      "titulo": "Observación: resultado de la operación no confirmado",
+      "significado": "Un fallo en la respuesta no demuestra que no se haya realizado ningún cambio. Es necesario verificar el resultado antes de volver a intentarlo.",
+      "proximoPasso": "No repitas pagos, registros ni mensajes. Revisa el historial o usa la opción de recuperación de la operación que ya existe en la propia pantalla, conservando tu solicitud y su identificador."
+    },
+    "espera": {
+      "titulo": "Observación: verificación todavía en curso",
+      "significado": "La consulta está tardando más de lo esperado. Esto no confirma la eliminación de registros, un saldo cero ni el cierre de la sesión.",
+      "proximoPasso": "Espera a que finalice. Este aviso no cancela ni repite la consulta; puedes seguir usando las funciones disponibles de la plataforma."
+    },
+    "sessao": {
+      "titulo": "Observación: acceso aún no confirmado",
+      "significado": "Un fallo al verificar la sesión no significa, por sí solo, que la contraseña sea incorrecta ni que se hayan perdido los datos de la cuenta.",
+      "proximoPasso": "Usa la opción de volver a consultar la sesión cuando esté disponible. No compartas tu contraseña con el soporte ni vuelvas a crear la cuenta para intentar recuperar el acceso."
+    },
+    "arquivo": {
+      "titulo": "Observación: acceso al archivo no disponible",
+      "significado": "No se pudo confirmar el acceso al archivo. El fallo de acceso no demuestra que se haya eliminado el archivo, pero su contenido tampoco está confirmado en esta consulta.",
+      "proximoPasso": "Conserva la referencia existente y solicita que se revise el acceso. No elimines ni sustituyas el archivo adjunto solo para quitar este aviso."
+    }
   }
 }

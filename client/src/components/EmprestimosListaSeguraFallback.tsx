@@ -1,6 +1,7 @@
 import React from 'react';
 import { trpc } from '@/lib/trpc';
 import { EmprestimosLista64Conectada as EmprestimosListaSegura } from './EmprestimosLista64Conectada';
+import { ObservacaoDisponibilidade109 } from './ObservacaoDisponibilidade109';
 
 // Compatibilidade com o consumidor strict legado; não inicia nem oferece leitura strict.
 type Props = { onRetryStrict?: () => void; isRetryingStrict?: boolean };
@@ -14,7 +15,8 @@ export function EmprestimosListaSeguraFallback(_props: Props = {}) {
     typeof owner !== 'number' || !Number.isInteger(owner) || owner <= 0 || owner > 2147483647)
     return <section className="space-y-3" aria-label="Sessão da leitura segura">
       <h1 className="text-2xl font-bold">Empréstimos</h1>
-      <p role={auth.isError ? 'alert' : 'status'}>Não foi possível confirmar a sessão para exibir a consulta segura.</p>
+      <p role={auth.isError ? 'alert' : 'status'}>{auth.isFetching || auth.isLoading || auth.isPending ? 'Confirmando a sessão para exibir a consulta segura...' : 'Não foi possível confirmar a sessão para exibir a consulta segura.'}</p>
+      <ObservacaoDisponibilidade109 tipo="sessao" compacta />
       <a href="/contratos/novo">Novo empréstimo</a>
       <button type="button" disabled={auth.isFetching} onClick={() => { void auth.refetch(); }}>Confirmar sessão novamente</button>
     </section>;
@@ -33,9 +35,10 @@ function ConsultaListaSegura({ owner }: { owner: number }) {
       <a href="/contratos/novo" className="rounded-lg bg-emerald-600 px-3 py-2 text-white">Novo empréstimo</a>
     </div>
     {safe.isError || wrongOwner ? <div role="alert" className="space-y-3 rounded-lg border p-4">
-      <p>A leitura segura está indisponível para a sessão confirmada. Nenhum total ou ausência de dívida foi confirmado. Não cadastre novamente uma dívida existente.</p>
-      <button type="button" disabled={safe.isFetching} onClick={() => { void safe.refetch(); }}>Tentar consulta segura novamente</button>
-    </div> : safe.isPending || safe.isLoading || safe.isFetching || !safe.data ? <p role="status">Confirmando vínculos da consulta segura...</p> :
+      <p>Não foi possível confirmar a leitura segura para a sessão atual. Nenhum total ou ausência de dívida foi confirmado; a falha não determina a causa. Use Atualizar consulta segura para conferir. Não cadastre novamente uma dívida existente.</p>
+      {wrongOwner && !safe.isError && <ObservacaoDisponibilidade109 tipo="consulta" compacta />}
+      <button type="button" disabled={safe.isFetching} onClick={() => { void safe.refetch(); }}>Atualizar consulta segura</button>
+    </div> : safe.isPending || safe.isLoading || safe.isFetching || !safe.data ? <p role="status">Confirmando os dados da consulta segura... A espera não confirma ausência de dívida nem cancela um pedido anterior.</p> :
       <EmprestimosListaSegura data={safe.data} onRefresh={() => { void safe.refetch(); }} isFetching={safe.isFetching} />}
   </div>;
 }

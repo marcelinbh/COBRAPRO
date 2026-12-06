@@ -13,6 +13,7 @@ import { ShoppingBag, Plus, Package, TrendingUp, AlertCircle } from 'lucide-reac
 import { formatarMoeda } from '../../../shared/finance';
 import { catalogoPertenceAoOwner, validarProdutoForm, type ProdutoForm, type ProdutoInput } from '../lib/vendasProdutoForm';
 import VendasFinanceiro73 from '@/components/VendasFinanceiro73';
+import { ObservacaoDisponibilidade109 } from '@/components/ObservacaoDisponibilidade109';
 
 const EMPTY_FORM: ProdutoForm = Object.freeze({ nome: '', descricao: '', preco: '', estoque: '0' });
 type PedidoProduto = { form: ProdutoForm; input: ProdutoInput; status: 'pending' | 'uncertain' };
@@ -27,7 +28,7 @@ function marcarIncerto(owner: number, request: PedidoProduto) {
   if (pedidosPorOwner.get(owner) === request) listenersPorOwner.get(owner)?.forEach(listener => listener());
 }
 let nextMount = 0;
-const INCERTO = 'Resultado incerto: o produto pode ter sido cadastrado. Repetir ou recadastrar o mesmo produto pode duplicar. Confira o catálogo por leitura; essa consulta não prova execução nem não execução. Para um novo cadastro, use Iniciar outro produto ou Novo Produto: apenas a intenção da interface será separada, sem reenviar o pedido anterior.';
+const INCERTO = 'Resultado incerto: o produto pode ter sido cadastrado. Repetir ou recadastrar o mesmo produto pode duplicar. Confira o catálogo por leitura; essa consulta não prova execução nem não execução e não autoriza repetir o cadastro. Separar a intenção da interface não cancela, resolve ou reenvia o pedido anterior.';
 
 export default function Vendas() {
   const { t } = useTranslation();
@@ -158,6 +159,8 @@ export default function Vendas() {
     setUi({ ...currentUi, financeiro: true });
   }
 
+  const observacaoProduto = inFlight || pedido?.status === 'uncertain' ? 'operacao' : owner === null ? 'sessao' : readError ? 'consulta' : null;
+
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -180,6 +183,7 @@ export default function Vendas() {
               <DialogDescription>Cadastro de produto do catálogo. Não cria venda nem movimenta caixa ou estoque financeiro.</DialogDescription>
             </DialogHeader>
             {pedido?.status === 'uncertain' && <p role="alert" className="text-sm">{INCERTO}</p>}
+            {currentUi.open && observacaoProduto && <ObservacaoDisponibilidade109 tipo={observacaoProduto} compacta />}
             {!pedido && historico.length > 0 && <p role="alert" className="text-sm">Há cadastro anterior com resultado incerto. Repetir o mesmo produto pode duplicar. Este formulário é uma nova ação e não reenvia o pedido anterior.</p>}
             <div className="space-y-4 py-2">
               <div className="space-y-1.5">
@@ -203,6 +207,7 @@ export default function Vendas() {
               <Button className="w-full bg-purple-600 hover:bg-purple-700 text-white" onClick={handleCriarProduto} disabled={blocked}>
                 {pedido?.status === 'pending' ? 'Salvando... — Cadastrar Produto' : 'Cadastrar Produto'}
               </Button>
+              {inFlight && <p role="status" className="text-sm">Cadastro em andamento; ainda não há resultado confirmado. Aguarde a resposta sem repetir o pedido: uma demora não comprova falha nem cancelamento.</p>}
               {pedido?.status === 'uncertain' && <Button disabled={cannotStart} onClick={iniciarOutroProduto}>Iniciar outro produto</Button>}
             </div>
           </DialogContent>
@@ -218,8 +223,10 @@ export default function Vendas() {
           </div>
         </CardContent>
       </Card>
-      <VendasFinanceiro73 owner={owner} />
+      <VendasFinanceiro73 owner={owner} catalogoConfirmado={ready} />
       {currentUi.financeiro && <p role="alert" className="rounded-lg border p-4">Use o financeiro próprio acima para cotar e confirmar uma intenção explícita. Consultar este produto não emite venda nem abre estoque automaticamente.</p>}
+      {!currentUi.open && observacaoProduto && <ObservacaoDisponibilidade109 tipo={observacaoProduto} compacta />}
+      {!currentUi.open && inFlight && <p role="status" className="text-sm">Cadastro em andamento; ainda não há resultado confirmado. Aguarde a resposta sem repetir o pedido: uma demora não comprova falha nem cancelamento.</p>}
       {pedido?.status === 'uncertain' && <div role="alert" className="rounded-lg border p-4 space-y-3">
         <p>{INCERTO}</p>
         <Button disabled={!isCurrent() || owner === null || catalogo.isFetching} onClick={conferirCatalogo}>Conferir catálogo (somente leitura)</Button>
@@ -234,16 +241,17 @@ export default function Vendas() {
       <div>
         <h2 className="text-base font-semibold mb-3">Produtos Cadastrados</h2>
         {owner === null ? <div role="alert" className="rounded-lg border p-4 space-y-3">
-          <p>Não foi possível confirmar a sessão para exibir o catálogo. Cadastro desabilitado.</p>
+          <p>Sessão ainda não confirmada para exibir o catálogo. Cadastro desabilitado enquanto essa confirmação não estiver disponível; isso não confirma encerramento da sessão.</p>
           <Button disabled={auth.isFetching} onClick={() => { if (isCurrent()) void auth.refetch().catch(() => undefined); }}>Confirmar sessão novamente</Button>
         </div> : readError ? <div role="alert" className="rounded-lg border p-4 space-y-3">
-          <p>Não foi possível confirmar o catálogo desta empresa. Isso não significa catálogo vazio. O cadastro de produto continua disponível com sessão confirmada; tente a leitura novamente.</p>
+          <p>Não foi possível confirmar o catálogo desta empresa. Isso não significa catálogo vazio. O cadastro de produto continua independente com sessão confirmada. Conferir por leitura não confirma nem descarta um cadastro incerto e não autoriza repeti-lo.</p>
           <Button disabled={catalogo.isFetching} onClick={conferirCatalogo}>Tentar leitura novamente</Button>
         </div> : !ready ? <div role="status" className="text-center py-8 text-muted-foreground">Carregando produtos...</div> : catalogo.data!.length === 0 ? (
           <Card className="bg-card border-border"><CardContent className="py-12 text-center">
             <Package className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-            <p className="text-muted-foreground">Nenhum produto cadastrado</p>
-            {!pedido && <p className="text-sm text-muted-foreground mt-1">{t('sales.clickNewProduct')}</p>}
+            <p className="text-muted-foreground">Nenhum produto ativo retornado nesta consulta.</p>
+            <p className="text-sm text-muted-foreground mt-1">Esta leitura não confirma nem descarta cadastros com resultado incerto.</p>
+            {!pedido && historico.length === 0 && <p className="text-sm text-muted-foreground mt-1">{t('sales.clickNewProduct')}</p>}
           </CardContent></Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

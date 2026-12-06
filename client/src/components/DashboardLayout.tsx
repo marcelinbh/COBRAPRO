@@ -61,6 +61,7 @@ import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { trpc } from "@/lib/trpc";
 import { BottomNav } from "./BottomNav";
+import { ContextoObservacoes109, ObservacaoConsultas109, ObservacaoDisponibilidade109 } from "./ObservacaoDisponibilidade109";
 import { useTranslation } from 'react-i18next';
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
@@ -164,6 +165,7 @@ export default function DashboardLayout({
           <p>
             {t("authLayout.verificationErrorHelp", { defaultValue: "Uma operação de autenticação falhou. O conteúdo protegido permanece oculto. Reconsultar a sessão não repete a saída da conta nem garante recuperar uma falha de saída." })}
           </p>
+          {!isAdmin && <ObservacaoDisponibilidade109 tipo="sessao" />}
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={retryAuthRead} disabled={loading || retryingAuthRead}>
               {t("authLayout.retryRead", { defaultValue: "Reconsultar sessão" })}
@@ -187,6 +189,7 @@ export default function DashboardLayout({
           <p>
             {t("authLayout.longWaitHelp", { defaultValue: "A verificação está demorando mais que o esperado e continua em andamento. Isso não confirma que sua sessão terminou. O conteúdo protegido permanece oculto; uma resposta válida ainda pode liberar o acesso." })}
           </p>
+          {!isAdmin && <ObservacaoDisponibilidade109 tipo="espera" />}
           <Button type="button" variant="outline" onClick={() => setLocation("/")}>
             {t("authLayout.backToLogin", { defaultValue: "Voltar para login" })}
           </Button>
@@ -209,7 +212,10 @@ export default function DashboardLayout({
           style={{ paddingBottom: "calc(4rem + env(safe-area-inset-bottom))" }}
         >
           <div className="p-4">
-            {children}
+            <ContextoObservacoes109.Provider value={!isAdmin}>
+              <ObservacaoConsultas109 key={`${user.id}:${location}`} />
+              {children}
+            </ContextoObservacoes109.Provider>
           </div>
         </main>
         <BottomNav menuItems={menuItems} />
@@ -226,7 +232,10 @@ export default function DashboardLayout({
       }
     >
       <DashboardLayoutContent setSidebarWidth={setSidebarWidth} menuItems={menuItems}>
-        {children}
+        <ContextoObservacoes109.Provider value={!isAdmin}>
+          <ObservacaoConsultas109 key={`${user.id}:${location}`} />
+          {children}
+        </ContextoObservacoes109.Provider>
       </DashboardLayoutContent>
     </SidebarProvider>
   );

@@ -14,7 +14,7 @@ const editorBoundary67=()=>{
  const parent=new Hooks(),hooks=new Hooks(),apply=deferred(),refresh=deferred();let data=mapearSnapshot67(fixture67(),41),tree:any,editorTree:any;
  const api={criar:vi.fn(async()=>{}),remover:vi.fn(async()=>{}),aplicar:vi.fn((_input:any)=>apply.promise),atualizar:vi.fn(()=>refresh.promise)},onBusy=vi.fn(),fechar=vi.fn();
  const Editor=compile(`${body('components/EtiquetasLista67.tsx')}\nreturn EtiquetasLista67;`,hooks.bindings());
- const Parent=compile(`${body('components/EmprestimosListaSegura.tsx')}\nreturn EmprestimosListaSegura;`,{...parent.bindings(),...controles67,badgeContrato,noArquivo51,referenciaMonetaria51,statusContrato51,REFERENCIA51,rotaAcaoListaEmprestimo62,ExportarLista66:'ExportarLista66'});
+ const Parent=compile(`${body('components/EmprestimosListaSegura.tsx')}\nreturn EmprestimosListaSegura;`,{...parent.bindings(),...controles67,ObservacaoDisponibilidade109:()=>null,badgeContrato,noArquivo51,referenciaMonetaria51,statusContrato51,REFERENCIA51,rotaAcaoListaEmprestimo62,ExportarLista66:'ExportarLista66'});
  const mutation=(fn:any)=>({useMutation:()=>({mutateAsync:fn})});
  const Wrapper=compile(`${body('components/EmprestimosLista64Conectada.tsx')}\nreturn EmprestimosLista64Conectada;`,{React:parent.bindings().React,EmprestimosListaSegura:'Parent67',EtiquetasLista67:'Editor67',CobrancaLote64:'Lote64',trpc:{useUtils:()=>({contratos:{listLeituraSegura:{invalidate:api.atualizar}},client:{}}),cobrancaLista64:{enviar:mutation(vi.fn())},etiquetasLista67:{criar:mutation(api.criar),remover:mutation(api.remover),aplicar:mutation(api.aplicar)}}});
  const render=()=>{
@@ -29,7 +29,7 @@ const settle67=async()=>{await Promise.resolve();await Promise.resolve();};
 describe('67 UI boundary: handlers da fonte, não botões decorativos',()=>{
  it('vencimento/cobrador/etiqueta e pasta usam mesmos items/refs; seleção limpa e busy bloqueia',()=>{
   const hooks=new Hooks(),data=mapearSnapshot67(fixture67(),41), renderCobranca=vi.fn((p:any)=>hooks.bindings().React.createElement('aside',p)),renderEtiquetas=vi.fn(()=>null);
-  const Component=compile(`${body('components/EmprestimosListaSegura.tsx')}\nreturn EmprestimosListaSegura;`,{...hooks.bindings(),...controles67,badgeContrato,noArquivo51,referenciaMonetaria51,statusContrato51,REFERENCIA51,rotaAcaoListaEmprestimo62,ExportarLista66:'ExportarLista66'});
+  const Component=compile(`${body('components/EmprestimosListaSegura.tsx')}\nreturn EmprestimosListaSegura;`,{...hooks.bindings(),...controles67,ObservacaoDisponibilidade109:()=>null,badgeContrato,noArquivo51,referenciaMonetaria51,statusContrato51,REFERENCIA51,rotaAcaoListaEmprestimo62,ExportarLista66:'ExportarLista66'});
   const render=()=>hooks.render(Component,{data,onRefresh:vi.fn(),renderCobranca,renderEtiquetas});let tree=render();
   const change=(label:string,value:string)=>{treeNodes(tree,n=>n.type==='select'&&n.props['aria-label']===label)[0].props.onChange({target:{value}});tree=render();};
   change('Situação de vencimento','atrasados'); change('Cobrador no escopo','7');change('Etiqueta','nome:Prioridade');

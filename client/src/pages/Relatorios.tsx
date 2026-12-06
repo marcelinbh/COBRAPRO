@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Download, BarChart2 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,7 +18,7 @@ import { abertoCentavosRelatorio, adicionarDiasRelatorio, atrasadaRelatorio, dat
 function EstadoLeitura({ leitura, carregando, erro }: { leitura?: LeituraRelatorio<unknown> | null; carregando: boolean; erro?: string }) {
   if (carregando) return <p className="text-sm text-muted-foreground">Carregando e validando a leitura...</p>;
   if (erro) return <p role="alert" className="text-sm text-warning">Indisponível: {erro} Valores não calculados.</p>;
-  if (!leituraValidada(leitura ?? undefined)) return <p role="alert" className="text-sm text-warning">Indisponível para revisão. {leitura?.status === "indisponivel" ? leitura.motivo : "Completude não confirmada."}</p>;
+  if (!leituraValidada(leitura ?? undefined)) return <p role="alert" className="text-sm text-warning">Leitura não validada. {leitura?.status === "indisponivel" ? leitura.motivo : "Completude não confirmada."} Valores e atribuições não confirmados.</p>;
   return null;
 }
 
@@ -114,14 +115,14 @@ export default function Relatorios() {
       <div><Label>Data final (Brasília)</Label><Input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} /></div>
       <div><Label>Modalidade da dívida / projeção</Label><Select value={modalidade} onValueChange={setModalidade}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todas">Todas as modalidades</SelectItem>{modalidades.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent></Select></div>
     </CardContent></Card>
-    {erro && <p role="alert" className="rounded-lg border border-warning/30 p-3 text-warning">Relatório indisponível: {erro} Nenhum zero é presumido.</p>}
+    {erro && <p role="alert" className="rounded-lg border border-warning/30 p-3 text-warning">{!periodoValido ? <>Filtro de período inválido: {erro} Confira as duas datas; a inicial deve ser igual ou anterior à final. A consulta do relatório está desabilitada por este filtro; isso não comprova indisponibilidade da fonte.</> : <>Relatório não validado: {erro} Isso não confirma ausência ou perda de registros; valores desconhecidos não são zero. Use “Tentar leituras indisponíveis”, quando disponível, para reconsultar somente a leitura. Esta ação não repete cadastro, pagamento ou envio, nem confirma o resultado de uma operação anterior.</>}</p>}
     {(recuperarRelatorio || kpisFalhou || recuperarCaixa) && <Button variant="outline" disabled={recuperando} onClick={() => {
       if (recuperando) return;
       if (recuperarRelatorio && !consulta.isFetching) void consulta.refetch();
       if (kpisFalhou && !kpisFetching) void conferirKpis();
       if (recuperarCaixa && !caixaFetching) void conferirCaixa();
     }}>Tentar leituras indisponíveis</Button>}
-    {relatorio && !relatorio.completo && <p role="alert" className="text-sm text-warning">Há seção indisponível para revisão; exportação PDF bloqueada. Leituras válidas do Caixa permanecem visíveis.</p>}
+    {relatorio && relatorio.completo === false && <div><ObservacaoDisponibilidade109 tipo="parcial" compacta /><p role="alert" className="text-sm text-warning">Relatório com seção não validada; PDF bloqueado até todas as fontes exigidas serem validadas. Somente as seções com leitura completa e validada são exibidas. Use “Tentar leituras indisponíveis” para reconsultar somente a leitura; não recadastre nem altere pagamentos para remover o aviso.</p>{vinculos && vinculos.contratos.length > 0 && (!dividas || !projecao) && <p className="mt-2 text-sm text-warning">Contratos encontrados na lista de vínculos validada; a leitura da dívida ou da projeção não foi confirmada. Isso não identifica qual contrato exige conferência nem confirma dívida zero. Preserve os registros encontrados e não recadastre empréstimos para remover o aviso.</p>}</div>}
     <p className="text-xs text-muted-foreground">{relatorio?.base || "Entradas e saídas: exclusivamente ledger. Contas pagas já registradas no Caixa não são somadas de novo. Valores desconhecidos não são apresentados como zero."}</p>
 
     <Card><CardHeader><CardTitle>Caixa do período — ledger completo</CardTitle></CardHeader><CardContent>
@@ -144,7 +145,7 @@ export default function Relatorios() {
 
     <Card><CardHeader><CardTitle>Projeção — dívida aberta de hoje até +30 dias</CardTitle></CardHeader><CardContent>
       <EstadoLeitura leitura={relatorio?.projecao} carregando={carregando} erro={erro} />
-      {projecao && <><Indicador titulo="Total ainda aberto projetado" valor={projecao.aberto} /><p className="text-xs text-muted-foreground mt-3">{projecao.quantidade} parcelas abertas; valor parcial é apenas residual validado. Projeção não garante recebimento.</p>{projecao.parcelas.length === 0 ? <p className="text-sm mt-3">Nenhuma parcela a vencer (vazio confirmado).</p> : <div className="mt-3 space-y-2">{projecao.parcelas.map(p => <div key={p.id} className="border rounded p-2 flex justify-between gap-3"><span>{formatarDataRelatorio(p.dataVencimento)} — {p.clienteNome}</span><span>{formatarMoeda(abertoCentavosRelatorio(p) / 100)}</span></div>)}</div>}</>}
+      {projecao && <><Indicador titulo="Total ainda aberto projetado" valor={projecao.aberto} /><p className="text-xs text-muted-foreground mt-3">{projecao.quantidade} parcelas abertas. Valores correspondem à obrigação/saldo residual validado; parcela com status parcial não significa leitura incompleta. Projeção não garante recebimento.</p>{projecao.parcelas.length === 0 ? <p className="text-sm mt-3">Nenhuma parcela a vencer (vazio confirmado).</p> : <div className="mt-3 space-y-2">{projecao.parcelas.map(p => <div key={p.id} className="border rounded p-2 flex justify-between gap-3"><span>{formatarDataRelatorio(p.dataVencimento)} — {p.clienteNome}</span><span>{formatarMoeda(abertoCentavosRelatorio(p) / 100)}</span></div>)}</div>}</>}
     </CardContent></Card>
 
     <Card><CardHeader><CardTitle>Contratos ativos — capital contratual, não saldo de Caixa</CardTitle></CardHeader><CardContent>
@@ -155,12 +156,14 @@ export default function Relatorios() {
     <Card><CardHeader><div className="flex justify-between gap-3"><CardTitle>Extrato por cliente</CardTitle><Button variant="outline" onClick={exportarExtratoPDF} disabled={!exportavel || !extrato || !clienteNome} className="gap-2"><Download className="h-4 w-4" />Exportar Extrato PDF</Button></div></CardHeader><CardContent>
       <EstadoLeitura leitura={relatorio?.vinculos} carregando={carregando} erro={erro} />
       <Select value={clienteSelecionado} onValueChange={setClienteSelecionado} disabled={!vinculos}><SelectTrigger className="max-w-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Selecione um cliente</SelectItem>{vinculos?.clientes.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.nome}</SelectItem>)}</SelectContent></Select>
+      {vinculos && vinculos.clientes.length === 0 && <p className="mt-3 text-sm">Nenhum cliente nesta leitura completa; selecione outro filtro quando aplicável.</p>}
+      {relatorio && clienteSelecionado !== "todos" && clienteNome && !extrato && <p role="alert" className="mt-3 text-sm text-warning">Cliente {clienteNome} confirmado na lista de vínculos; não foi possível validar seu extrato. Isso não confirma recebimento zero. Preserve esse cadastro; não recadastre nem altere pagamentos para remover o aviso.</p>}
       {clienteSelecionado !== "todos" && <div className="mt-4"><EstadoLeitura leitura={relatorio?.extrato} carregando={carregando} erro={erro} />{extrato && <><div className="grid sm:grid-cols-2 gap-4"><Indicador titulo="Recebido no período (ledger / contrato validado)" valor={extrato.recebidoPeriodo} /><Indicador titulo="Dívida aberta atual do cliente" valor={extrato.aberto} /></div><p className="text-xs text-muted-foreground mt-3">Não atribui eventos sem contrato confirmado. Não infere data ou valor recebido pelo status da parcela.</p>{extrato.parcelas.length === 0 ? <p className="mt-3">Nenhuma parcela deste cliente (vazio confirmado).</p> : extrato.parcelas.map(p => <div key={p.id} className="flex justify-between border-b py-2"><span>Parcela {p.numeroParcela} — {formatarDataRelatorio(p.dataVencimento)} — {p.status}</span><span>{formatarMoeda(abertoCentavosRelatorio(p) / 100)}</span></div>)}</>}</div>}
     </CardContent></Card>
 
     {/* KPIs Globais */}
     <Card><CardHeader><CardTitle>Resumo Geral do Sistema — fontes independentes</CardTitle></CardHeader><CardContent>
-      {kpisFalhou && <p role="alert" className="mb-3 text-sm text-warning">Carteira indisponível para revisão; valores desconhecidos não são apresentados como zero. O saldo e capital do Caixa são consultados separadamente.</p>}
+      {kpisFalhou && <p role="alert" className="mb-3 text-sm text-warning">Resumo global não validado; valores desconhecidos não são zero. Saldo e capital do Caixa são consultados por uma leitura independente.{caixaFalhou && !caixaLoading && !kpisLoading && <> A leitura independente do Caixa também não foi validada. Saldo e capital permanecem indisponíveis; use “Tentar leituras indisponíveis” para reconsultar somente as leituras existentes, sem alterar registros ou pagamentos.</>}</p>}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{[
         { label: "Saldo atual do Caixa", value: kpisFalhou ? (caixaFalhou ? undefined : resumoCaixa?.saldoTotal) : kpis?.saldoTotal },
         { label: "Capital em Circulação", value: kpisFalhou ? (caixaFalhou ? undefined : resumoCaixa?.capitalCirculacao) : kpis?.capitalCirculacao },

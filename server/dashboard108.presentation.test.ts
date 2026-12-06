@@ -31,7 +31,7 @@ describe('Dashboard108 entrada ativa: cobertura explícita, sem escrita',()=>{
   expect(fs.readFileSync(new URL('../client/src/App.tsx',import.meta.url),'utf8')).toContain('import Dashboard from "./pages/Dashboard108";');
  });
  it('parcial mantém partes confirmadas, Caixa e aviso; não publica score/saúde globais',()=>{
-  const html=render();expect(html).toContain('1 de 2 contratos validados; 1 indisponíveis');expect(html).toContain('Subtotais');expect(html).toContain('4.321,00');expect(html).toContain('PRÓPRIO108');expect(html).not.toContain('SCORE_CACHE108');expect(html).not.toContain('dashboard.portfolioHealth');expect(html).toContain('Não representam toda a carteira');expect(html).toContain('Indisponível');expect(mocks.mutate).not.toHaveBeenCalled();
+  const html=render();expect(html).toContain('2 contratos detectados, 1 validados e 1 indisponíveis');expect(html).toContain('Subtotais');expect(html).toContain('4.321,00');expect(html).toContain('PRÓPRIO108');expect(html).not.toContain('SCORE_CACHE108');expect(html).not.toContain('dashboard.portfolioHealth');expect(html).toContain('Não representam toda a carteira');expect(html).toContain('Indisponível');expect(mocks.mutate).not.toHaveBeenCalled();
  });
  it('parcela de hoje mostra obrigação atual, não o valor original do contrato',()=>{
   const html=render();expect(html).toContain('75,00');expect(html).not.toContain('987.654,32');
@@ -56,10 +56,10 @@ describe('Dashboard108 entrada ativa: cobertura explícita, sem escrita',()=>{
  });
  it('resposta de outro owner não publica nome, subtotal nem score',()=>{
   mocks.states.carteiraSegura108.data.userId=99;mocks.states.carteiraSegura108.data.parcelasHoje[0].clienteNome='ALHEIO108';
-  const html=render();expect(html).not.toContain('ALHEIO108');expect(html).not.toContain('Subtotais');expect(html).not.toContain('SCORE_CACHE108');expect(html).toContain('Não foi possível confirmar a carteira desta sessão');
+  const html=render();expect(html).not.toContain('ALHEIO108');expect(html).not.toContain('Subtotais');expect(html).not.toContain('SCORE_CACHE108');expect(html).toContain('Não foi possível confirmar a consulta da carteira desta sessão; isso não comprova ausência ou perda de registros.');
  });
  it.each(['isFetching','isPending','isLoading','isError'])('sessão %s não monta filho nem inicia consultas financeiras',flag=>{
-  mocks.states.auth[flag]=true;const html=render();expect(html).toContain('Confirmando a sessão');expect(mocks.calls.map(c=>c.name)).toEqual(['auth']);expect(html).not.toContain('PRÓPRIO108');
+  mocks.states.auth[flag]=true;const html=render();expect(html).toContain(flag==='isError'?'Não foi possível confirmar a sessão; dados financeiros permanecem ocultos. Reconsulte a sessão.':'Confirmando a sessão para consultar os dados da sua empresa. A confirmação ainda em andamento não confirma saída da conta.');expect(mocks.calls.map(c=>c.name)).toEqual(['auth']);expect(html).not.toContain('PRÓPRIO108');
  });
  it.each([null,undefined,0,-1,2.2,'41',2147483648])('sessão inválida %s não faz leitura financeira',id=>{
   mocks.states.auth.data={id};render();expect(mocks.calls.map(c=>c.name)).toEqual(['auth']);
@@ -81,7 +81,7 @@ describe('Dashboard108 entrada ativa: cobertura explícita, sem escrita',()=>{
  });
  it.each(['isFetching','isLoading','isPending','isError'])('perfil %s não autoriza nenhum global ou consulta de gestor',flag=>{
   mocks.states.perfilSegura108[flag]=true;const html=render();
-  expect(html).toContain('Perfil da sessão não confirmado');expect(html).toContain('PRÓPRIO108');
+  expect(html).toContain(flag==='isError'?'Não foi possível confirmar a leitura do perfil da sessão; dados globais não apresentados.':'Aguardando a leitura do perfil da sessão; dados globais não apresentados.');expect(html).toContain('PRÓPRIO108');
   for(const label of ['4.321,00','dashboard.dailySummary','chart-flow','chart-trend','Subtotais','SCORE_CACHE108','dashboard.portfolioHealth'])expect(html).not.toContain(label);
   for(const name of ['resumoCaixa','fluxoMensal','tendenciaJuros','scoreNegocio'])expect(mocks.calls.find(c=>c.name===name)?.options.enabled).toBe(false);
  });

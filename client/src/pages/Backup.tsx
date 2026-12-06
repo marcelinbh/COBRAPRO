@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Download, Database, AlertCircle, CheckCircle, Users, FileText, DollarSign, Car, Loader2, Calendar } from 'lucide-react';
 import { trpc } from '@/lib/trpc';
 import { toast } from 'sonner';
+import { ContextoObservacoes109, ObservacaoDisponibilidade109 } from '@/components/ObservacaoDisponibilidade109';
 
 function protegerCelulaCsv(value: unknown): string {
   const text = String(value ?? '');
@@ -66,10 +67,26 @@ function downloadJson(data: any, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+function quantidadeConfirmada(value: unknown, consulta: { isSuccess: boolean; isFetching: boolean }): number | undefined {
+  return consulta.isSuccess && !consulta.isFetching && typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : undefined;
+}
+
+function descricaoQuantidade(total: number | undefined, consulta: { isError: boolean; isFetching: boolean }): string {
+  if (total !== undefined) return total === 0
+    ? 'Nenhum registro retornado para esta conta e seleção'
+    : `${total} registros retornados para esta conta e seleção`;
+  if (consulta.isError) return 'Quantidade não confirmada; a última atualização não foi confirmada';
+  if (consulta.isFetching) return 'Consulta em andamento; quantidade ainda não confirmada';
+  return 'Quantidade ainda não confirmada';
+}
+
 const hoje = new Date().toISOString().split('T')[0];
 
 export default function Backup() {
   const { t } = useTranslation();
+  const observacoesAtivas109 = useContext(ContextoObservacoes109);
   const [formato, setFormato] = useState<'csv' | 'json'>('csv');
   const [exportando, setExportando] = useState<string | null>(null);
   const [filtroModalidade, setFiltroModalidade] = useState('todos');
@@ -77,9 +94,22 @@ export default function Backup() {
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState(hoje);
 
-  const { data: clientes } = trpc.backup.exportarClientes.useQuery();
-  const { data: contratos } = trpc.backup.exportarContratos.useQuery({ modalidade: 'todos' });
-  const { data: vendas } = trpc.backup.exportarVendas.useQuery();
+  const clientesConsulta = trpc.backup.exportarClientes.useQuery();
+  const contratosConsulta = trpc.backup.exportarContratos.useQuery({ modalidade: 'todos' });
+  const vendasConsulta = trpc.backup.exportarVendas.useQuery();
+  const clientes = clientesConsulta.data;
+  const contratos = contratosConsulta.data;
+  const vendas = vendasConsulta.data;
+  const totalClientes = quantidadeConfirmada(clientes?.total, clientesConsulta);
+  const totalContratos = quantidadeConfirmada(contratos?.total, contratosConsulta);
+  const totalProdutos = quantidadeConfirmada(vendas?.totalProdutos, vendasConsulta);
+  const totalVeiculos = quantidadeConfirmada(vendas?.totalVeiculos, vendasConsulta);
+  const totalVendas = totalProdutos !== undefined && totalVeiculos !== undefined ? totalProdutos + totalVeiculos : undefined;
+  const quantidades = [totalClientes, totalContratos, totalVendas];
+  const consultasParciais = quantidades.some(total => total !== undefined) && quantidades.some(total => total === undefined);
+  const contratoEncontradoSemVinculoConfirmado = contratosConsulta.isSuccess && !contratosConsulta.isFetching
+    && Array.isArray(contratos?.dados) && contratos.dados.some((contrato: any) => contrato?.id != null && contrato?.cliente_id != null
+      && (contrato.clientes == null || (Array.isArray(contrato.clientes) && contrato.clientes.length === 0)));
 
   const exportarClientesMutation = trpc.backup.exportarClientes.useQuery(undefined, { enabled: false });
   const utils = trpc.useUtils();
@@ -102,7 +132,7 @@ export default function Backup() {
         } else {
           downloadJson(res.dados, `clientes_${date}.json`);
         }
-        toast.success(`${res.total} clientes exportados!`);
+        toast.success(`${res.total} clientes retornados; download solicitado. Confira o arquivo na pasta de downloads.${res.total === 0 ? ' Nenhum registro retornado para esta conta e seleção; o arquivo pode estar vazio.' : ''}`);
       }
 
       else if (tipo === 'contratos') {
@@ -112,7 +142,7 @@ export default function Backup() {
         } else {
           downloadJson(res.dados, `contratos_${date}.json`);
         }
-        toast.success(`${res.total} contratos exportados!`);
+        toast.success(`${res.total} contratos retornados; download solicitado. Confira o arquivo na pasta de downloads.${res.total === 0 ? ' Nenhum registro retornado para esta conta e seleção; o arquivo pode estar vazio.' : ''}`);
       }
 
       else if (tipo === 'contratos_diarios') {
@@ -122,7 +152,7 @@ export default function Backup() {
         } else {
           downloadJson(res.dados, `emprestimos_diarios_${date}.json`);
         }
-        toast.success(`${res.total} empréstimos diários exportados!`);
+        toast.success(`${res.total} empréstimos diários retornados; download solicitado. Confira o arquivo na pasta de downloads.${res.total === 0 ? ' Nenhum registro retornado para esta conta e seleção; o arquivo pode estar vazio.' : ''}`);
       }
 
       else if (tipo === 'parcelas') {
@@ -136,7 +166,7 @@ export default function Backup() {
         } else {
           downloadJson(res.dados, `parcelas_${date}.json`);
         }
-        toast.success(`${res.total} parcelas exportadas!`);
+        toast.success(`${res.total} parcelas retornadas; download solicitado. Confira o arquivo na pasta de downloads.${res.total === 0 ? ' Nenhum registro retornado para esta conta e seleção; o arquivo pode estar vazio.' : ''}`);
       }
 
       else if (tipo === 'vendas') {
@@ -150,7 +180,7 @@ export default function Backup() {
         } else {
           downloadJson({ produtos: res.produtos, veiculos: res.veiculos }, `vendas_${date}.json`);
         }
-        toast.success(`${todos.length} vendas exportadas!`);
+        toast.success(`${todos.length} vendas retornadas; download solicitado. Confira o arquivo na pasta de downloads.${todos.length === 0 ? ' Nenhum registro retornado para esta conta e seleção; o arquivo pode estar vazio.' : ''}`);
       }
 
       else if (tipo === 'transacoes') {
@@ -163,7 +193,7 @@ export default function Backup() {
         } else {
           downloadJson(res.dados, `transacoes_${date}.json`);
         }
-        toast.success(`${res.total} transações exportadas!`);
+        toast.success(`${res.total} transações retornadas; download solicitado. Confira o arquivo na pasta de downloads.${res.total === 0 ? ' Nenhum registro retornado para esta conta e seleção; o arquivo pode estar vazio.' : ''}`);
       }
 
       else if (tipo === 'completo') {
@@ -199,10 +229,10 @@ export default function Backup() {
           },
         };
         downloadJson(backup, `exportacao_parcial_cobrapro_${date}.json`);
-        toast.success(t('toast_success.backup_completo_exportado'));
+        toast.success(<div><p>Download da exportação parcial (JSON) solicitado. Confira o arquivo na pasta de downloads; não permite restauração integral.</p><ContextoObservacoes109.Provider value={observacoesAtivas109}><ObservacaoDisponibilidade109 tipo="parcial" compacta /></ContextoObservacoes109.Provider></div>);
       }
     } catch (e: any) {
-      toast.error('Erro ao exportar: ' + (e?.message || 'Tente novamente'));
+      toast.error(<div><p>{e?.message === 'Exportação expirou após 30 segundos' ? 'A espera local terminou após 30 segundos; a consulta pode continuar. Não foi possível confirmar a conclusão da exportação. Confira os downloads e aguarde a conclusão; isso não comprova perda de dados.' : 'Não foi possível confirmar a conclusão da exportação. Isso não comprova perda de dados. Confira os downloads e aguarde a confirmação do resultado.'}</p>{e?.message && <p>Detalhe informado: {String(e.message)}</p>}<ContextoObservacoes109.Provider value={observacoesAtivas109}><ObservacaoDisponibilidade109 tipo="consulta" compacta /></ContextoObservacoes109.Provider></div>);
     } finally {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
       setExportando(null);
@@ -226,7 +256,7 @@ export default function Backup() {
             <Users className="w-8 h-8 text-blue-400" />
             <div>
               <div className="text-blue-400 text-sm">Clientes</div>
-              <div className="text-2xl font-bold text-blue-300">{clientes?.total ?? '—'}</div>
+              <div className="text-2xl font-bold text-blue-300">{totalClientes ?? '—'}</div>
             </div>
           </div>
         </Card>
@@ -235,7 +265,7 @@ export default function Backup() {
             <FileText className="w-8 h-8 text-emerald-400" />
             <div>
               <div className="text-emerald-400 text-sm">Contratos</div>
-              <div className="text-2xl font-bold text-emerald-300">{contratos?.total ?? '—'}</div>
+              <div className="text-2xl font-bold text-emerald-300">{totalContratos ?? '—'}</div>
             </div>
           </div>
         </Card>
@@ -244,7 +274,7 @@ export default function Backup() {
             <DollarSign className="w-8 h-8 text-purple-400" />
             <div>
               <div className="text-purple-400 text-sm">{t('backup.totalProducts')}</div>
-              <div className="text-2xl font-bold text-purple-300">{vendas?.totalProdutos ?? '—'}</div>
+              <div className="text-2xl font-bold text-purple-300">{totalProdutos ?? '—'}</div>
             </div>
           </div>
         </Card>
@@ -253,11 +283,20 @@ export default function Backup() {
             <Car className="w-8 h-8 text-orange-400" />
             <div>
               <div className="text-orange-400 text-sm">{t('backup.vehicles')}</div>
-              <div className="text-2xl font-bold text-orange-300">{vendas?.totalVeiculos ?? '—'}</div>
+              <div className="text-2xl font-bold text-orange-300">{totalVeiculos ?? '—'}</div>
             </div>
           </div>
         </Card>
       </div>
+      <p className="text-xs text-slate-400">As quantidades se referem somente às projeções retornadas para esta conta e seleção. “—” significa quantidade ainda não confirmada, não zero; dados de consultas anteriores ficam ocultos enquanto a atualização não estiver confirmada.</p>
+      {(contratoEncontradoSemVinculoConfirmado || consultasParciais) && (
+        <div>
+          <ObservacaoDisponibilidade109 tipo={contratoEncontradoSemVinculoConfirmado ? 'registro' : 'parcial'} />
+          <p className="text-sm text-slate-400">{contratoEncontradoSemVinculoConfirmado
+            ? 'Contrato encontrado na resposta, mas os dados do cliente vinculado não foram confirmados nesta consulta. Preserve o registro e não recadastre o empréstimo para remover o aviso.'
+            : 'Somente as seções com quantidade confirmada têm resposta válida para esta apresentação; as demais continuam não confirmadas.'}</p>
+        </div>
+      )}
 
       {/* Formato */}
       <Card className="bg-slate-800/50 border-slate-700 p-5">
@@ -311,11 +350,11 @@ export default function Backup() {
         <h2 className="text-base font-semibold text-white mb-4">Exportar por Módulo</h2>
         <div className="grid grid-cols-2 gap-3">
           {[
-            { tipo: 'clientes', label: 'Clientes', icon: Users, color: 'blue', desc: `${clientes?.total ?? 0} registros` },
-            { tipo: 'contratos', label: 'Todos os Contratos', icon: FileText, color: 'emerald', desc: `${contratos?.total ?? 0} registros` },
+            { tipo: 'clientes', label: 'Clientes', icon: Users, color: 'blue', desc: descricaoQuantidade(totalClientes, clientesConsulta) },
+            { tipo: 'contratos', label: 'Todos os Contratos', icon: FileText, color: 'emerald', desc: descricaoQuantidade(totalContratos, contratosConsulta) },
             { tipo: 'contratos_diarios', label: 'Empréstimos Diários', icon: FileText, color: 'yellow', desc: 'Somente modalidade Diário' },
             { tipo: 'parcelas', label: 'Parcelas', icon: DollarSign, color: 'purple', desc: 'Com filtros de data e status' },
-            { tipo: 'vendas', label: t('backup.sales'), icon: Car, color: 'orange', desc: `${(vendas?.totalProdutos ?? 0) + (vendas?.totalVeiculos ?? 0)} registros` },
+            { tipo: 'vendas', label: t('backup.sales'), icon: Car, color: 'orange', desc: descricaoQuantidade(totalVendas, vendasConsulta) },
             { tipo: 'transacoes', label: 'Transações de Caixa', icon: Database, color: 'pink', desc: 'Com filtro de período' },
           ].map(({ tipo, label, icon: Icon, color, desc }) => (
             <div key={tipo} className={`flex items-center justify-between p-4 bg-${color}-500/10 border border-${color}-500/30 rounded-lg`}>
@@ -349,6 +388,7 @@ export default function Backup() {
             <div>
               <div className="font-semibold text-white">{t('backup.fullBackup')}</div>
               <div className="text-sm text-slate-400">{t('backup.fullBackupSubtitle')}</div>
+              <p className="text-sm text-slate-400 mt-2">Não inclui parcelas nem todas as entidades e campos; não garante snapshot global coerente. Os filtros acima aplicam-se somente às exportações individuais de Parcelas e Transações, não a esta exportação parcial.</p>
             </div>
           </div>
           <Button

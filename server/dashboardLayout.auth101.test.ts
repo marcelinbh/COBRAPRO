@@ -22,21 +22,110 @@ import { describe, expect, it, vi } from 'vitest';
 const PAGE = '../client/src/components/DashboardLayout.tsx';
 const ORIGINAL = '../client/src/components/DashboardLayout.original101.tsx';
 const ORIGINAL_SHA = 'daeaf5bad65975ff078442e6dfaceb91c81b64431d9d436980fa8968ca98ddbd';
-const CANDIDATE_SHA = '164c11b28f67b406c2c14bef3dc5d14ad2eacc5a7fce713335b06eea1ac417f7';
+const CANDIDATE_SHA = '8314d6ed068d9a7c4a59a25d948ce5d8f31291f81a25116fd2a05330b274cd57';
+const ROOT101 = '/home/ubuntu/cobrapro/client/src/components/DashboardLayout.tsx';
+const ROOT101_SHA = '164c11b28f67b406c2c14bef3dc5d14ad2eacc5a7fce713335b06eea1ac417f7';
 const requireHere = createRequire(import.meta.url);
 const ts: typeof TS = requireHere('typescript');
 function hash(bytes: string | Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
-function sources() {
+// APP109: projeção exclusivamente textual para os bindings sources() de 101-01/02/03.
+// Cinco substituições literais, únicas e ancoradas nas regiões do delta do pai.
+// Não transpila/executa ROOT nem fornece esta projeção à fixture executável.
+function inverse109ForTextualPreservation(candidate: string): string {
+  const replacements: [string, string][] = [
+    [
+      [
+        'import { BottomNav } from "./BottomNav";',
+        'import { ContextoObservacoes109, ObservacaoConsultas109, ObservacaoDisponibilidade109 } from "./ObservacaoDisponibilidade109";',
+        "import { useTranslation } from 'react-i18next';",
+      ].join('\n'),
+      [
+        'import { BottomNav } from "./BottomNav";',
+        "import { useTranslation } from 'react-i18next';",
+      ].join('\n'),
+    ],
+    [
+      [
+        '          </p>',
+        '          {!isAdmin && <ObservacaoDisponibilidade109 tipo="sessao" />}',
+        '          <div className="flex flex-wrap gap-2">',
+      ].join('\n'),
+      [
+        '          </p>',
+        '          <div className="flex flex-wrap gap-2">',
+      ].join('\n'),
+    ],
+    [
+      [
+        '          </p>',
+        '          {!isAdmin && <ObservacaoDisponibilidade109 tipo="espera" />}',
+        '          <Button type="button" variant="outline" onClick={() => setLocation("/")}>',
+      ].join('\n'),
+      [
+        '          </p>',
+        '          <Button type="button" variant="outline" onClick={() => setLocation("/")}>',
+      ].join('\n'),
+    ],
+    [
+      [
+        '          <div className="p-4">',
+        '            <ContextoObservacoes109.Provider value={!isAdmin}>',
+        '              <ObservacaoConsultas109 key={`${user.id}:${location}`} />',
+        '              {children}',
+        '            </ContextoObservacoes109.Provider>',
+        '          </div>',
+      ].join('\n'),
+      [
+        '          <div className="p-4">',
+        '            {children}',
+        '          </div>',
+      ].join('\n'),
+    ],
+    [
+      [
+        '      <DashboardLayoutContent setSidebarWidth={setSidebarWidth} menuItems={menuItems}>',
+        '        <ContextoObservacoes109.Provider value={!isAdmin}>',
+        '          <ObservacaoConsultas109 key={`${user.id}:${location}`} />',
+        '          {children}',
+        '        </ContextoObservacoes109.Provider>',
+        '      </DashboardLayoutContent>',
+      ].join('\n'),
+      [
+        '      <DashboardLayoutContent setSidebarWidth={setSidebarWidth} menuItems={menuItems}>',
+        '        {children}',
+        '      </DashboardLayoutContent>',
+      ].join('\n'),
+    ],
+  ];
+  let value = candidate;
+  for (const [from, to] of replacements) {
+    expect(value.split(from), 'Região literal única da inversa APP109').toHaveLength(2);
+    value = value.replace(from, to);
+  }
+  const inverseBytes = Buffer.from(value, 'utf8');
+  expect(hash(inverseBytes)).toBe(ROOT101_SHA);
+  expect(inverseBytes.byteLength).toBe(16727);
+  const rootBytes = readFileSync(ROOT101);
+  expect(hash(rootBytes)).toBe(ROOT101_SHA);
+  expect(rootBytes.byteLength).toBe(16727);
+  expect(inverseBytes.equals(rootBytes)).toBe(true);
+  return value;
+}
+// Sem argumento: somente as três inspeções textuais 101, com inversa validada.
+// A fixture exige 'executable': o candidato retornado continua sendo o TSX 109 inteiro.
+function sources(purpose: 'textual' | 'executable' = 'textual') {
   const candidate = readFileSync(new URL(PAGE, import.meta.url));
   const original = readFileSync(new URL(ORIGINAL, import.meta.url));
   expect(hash(original)).toBe(ORIGINAL_SHA);
   expect(hash(candidate)).toBe(CANDIDATE_SHA);
   expect(original.byteLength).toBe(13643);
-  expect(candidate.byteLength).toBe(16727);
+  expect(candidate.byteLength).toBe(17352);
   for (const value of [original, candidate]) expect(Buffer.from(value.toString('utf8')).equals(value)).toBe(true);
-  return { candidate: candidate.toString('utf8'), original: original.toString('utf8') };
+  const candidateText = candidate.toString('utf8');
+  return { candidate: purpose === 'executable' ? candidateText : inverse109ForTextualPreservation(candidateText),
+    original: original.toString('utf8') };
 }
 
 type Props = Record<string, unknown>;
@@ -193,7 +282,7 @@ function deferred() {
 }
 function fixture(initial: AuthState, options: { mode?: 'candidate' | 'original'; mobile?: boolean } = {}) {
   const mode = options.mode ?? 'candidate';
-  const source = sources()[mode];
+  const source = sources('executable')[mode];
   let state = initial;
   let dirty = false;
   let unmounted = false;
@@ -258,6 +347,9 @@ function fixture(initial: AuthState, options: { mode?: 'candidate' | 'original';
     './BottomNav': { BottomNav: 'BottomNav' },
     './ui/button': { Button: 'Button' },
     './ui/badge': { Badge: 'Badge' },
+    // APP109: somente marcadores JSX/props; sem hooks, efeitos, RPC ou novas queryCalls.
+    './ObservacaoDisponibilidade109': { ContextoObservacoes109: { Provider: 'ContextoObservacoes109.Provider' },
+      ObservacaoConsultas109: 'ObservacaoConsultas109', ObservacaoDisponibilidade109: 'ObservacaoDisponibilidade109' },
     '@/lib/trpc': { trpc: new Proxy({ cobradores: { me: { useQuery: (...args: unknown[]) => {
       queryCalls.push({ path: 'cobradores.me', args }); return { data: null };
     } } } }, { get: (target, key) => key === 'cobradores' ? target.cobradores : forbidden(key) }) },
@@ -564,5 +656,23 @@ describe('APP101 null genuíno layouts válidos e erro agregado de logout', () =
     const f = fixture(auth({ error: FAILURE })); const tree = f.render(); alertClosed(tree);
     click(button(tree, 'Voltar para login')); expect(f.navigation).toEqual(['/']);
     expect(f.protectedInvocations).toBe(0); f.quiet(); f.unmount();
+  });
+});
+
+describe('APP109 escopo do provider no candidato inteiro', () => {
+  it('109-01 provider recebe false para admin e true para user em mobile e desktop', () => {
+    for (const mobile of [true, false]) {
+      for (const user of [ADMIN, USER]) {
+        const f = fixture(auth({ user }), { mobile });
+        const tree = f.render();
+        const providers = elements(tree).filter(node => node.type === 'ContextoObservacoes109.Provider');
+        expect(providers).toHaveLength(1);
+        expect(providers[0].props.value).toBe(user.role !== 'admin');
+        expect(elements(tree).filter(node => node.type === 'ObservacaoConsultas109')).toHaveLength(1);
+        expect(f.queryCalls).toEqual(mobile ? [] : [{ path: 'cobradores.me', args: [] }]);
+        expect(f.forbidden).not.toHaveBeenCalled();
+        f.unmount();
+      }
+    }
   });
 });

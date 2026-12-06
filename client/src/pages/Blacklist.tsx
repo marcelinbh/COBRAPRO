@@ -64,7 +64,7 @@ export default function Blacklist() {
         </div>
       </div>
 
-      {unavailable && <div role="alert" className="rounded-lg border border-yellow-500/30 p-4"><p className="font-semibold">Blacklist indisponível</p><p className="text-sm text-muted-foreground">{unavailable}</p><p className="text-xs text-muted-foreground mt-2">Nenhuma consulta foi concluída. A liberação exige acesso de assinante confirmado e configuração privada aprovada.</p></div>}
+      {unavailable && <div role="alert" className="rounded-lg border border-yellow-500/30 p-4"><p className="font-semibold">Disponibilidade da Blacklist não confirmada</p><p className="text-sm text-muted-foreground">{unavailable}</p><p className="text-xs text-muted-foreground mt-2">Não foi possível confirmar a disponibilidade da Blacklist nesta leitura. Isso não confirma ausência ou perda de registros. Consulte o responsável se o aviso persistir; não recadastre para tentar corrigir.</p></div>}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <Kpi icon={<Users className="h-5 w-5 text-red-500" />} label="Total Registros" value={safeStats?.total ?? null} />
@@ -90,12 +90,12 @@ export default function Blacklist() {
 
           {buscaAtiva && safeStats && (
             <div className="mt-4 space-y-3">
-              {buscaError ? <div role="alert" className="text-destructive text-sm">Consulta não concluída: {buscaError.message}</div> : buscando ? <div className="text-center py-8 text-muted-foreground">Consultando...</div>
+              {buscaError ? <div role="alert" className="text-destructive text-sm">Resultado da consulta não confirmado: {buscaError.message}</div> : buscando ? <div className="text-center py-8 text-muted-foreground">Consultando...</div>
                 : resultados && resultados.length > 0 ? <>
-                  <p className="text-sm text-muted-foreground">{resultados.length} resultado(s) encontrado(s).</p>
+                  <p className="text-sm text-muted-foreground">{resultados.length} resultado(s) exibido(s), até 3 por consulta.</p>
                   {resultados.map((registro) => <BlacklistCard key={registro.id} registro={registro} />)}
                 </>
-                : resultados ? <div className="text-center py-8"><CheckCircle className="h-12 w-12 text-green-500 mx-auto mb-3" /><p className="text-lg font-semibold text-foreground">Nenhum registro ativo encontrado</p><p className="text-sm text-muted-foreground mt-1">O documento consultado não consta como inadimplente ou em negociação.</p></div> : <p className="text-sm text-muted-foreground">Consulta ainda não concluída.</p>}
+                : resultados ? <div className="text-center py-8"><CheckCircle className="h-12 w-12 text-green-500 mx-auto mb-3" /><p className="text-lg font-semibold text-foreground">Nenhum registro ativo ou em negociação retornado nesta consulta</p><p className="text-sm text-muted-foreground mt-1">Registros resolvidos não são exibidos aqui.</p></div> : <p className="text-sm text-muted-foreground">Resultado da consulta ainda não confirmado.</p>}
             </div>
           )}
 

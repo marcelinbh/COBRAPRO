@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 
 const TIPO_DIVIDA_LABELS: Record<string, string> = {
   emprestimo: "Empréstimo",
@@ -104,6 +105,7 @@ export default function BlacklistMeus() {
   const [deletarId, setDeletarId] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState("todos");
   const [fotoSelecionada, setFotoSelecionada] = useState<{ blacklistId: number; fotoId: number; contexto: ContextoFoto89 } | null>(null);
+  const [fotosIndisponiveis109, setFotosIndisponiveis109] = useState<string[]>([]);
   const client = useQueryClient();
   const auth = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnMount: false, refetchOnWindowFocus: false });
   const registroFotos = registroFoto89(client);
@@ -212,6 +214,12 @@ export default function BlacklistMeus() {
   const filtrados = registros?.filter((r) =>
     statusFilter === "todos" ? true : r.status === statusFilter
   ) ?? [];
+  const listaConfirmada109 = listagem.isSuccess && !listagem.isError && Array.isArray(registros);
+  const listaAnterior109 = listagem.isError && !!registros?.length;
+  const resultadoNaoConfirmado109 = deletar.isError || atualizar.isError;
+  const fotoIndisponivel109 = filtrados.some((r) => r.fotos?.some((foto) =>
+    fotosIndisponiveis109.includes(`${r.id}:${foto.id}:${foto.url}`)
+  ));
 
   return (
     <div className="space-y-6 p-6">
@@ -230,7 +238,7 @@ export default function BlacklistMeus() {
             <div>
               <h1 className="text-xl font-bold text-foreground">Meus Registros</h1>
               <p className="text-sm text-muted-foreground">
-                {registros?.length ?? 0} registro(s) cadastrado(s) por você
+                {listaConfirmada109 ? `${registros.length} registro(s) carregado(s), até 100 por leitura` : "Quantidade de registros não confirmada nesta leitura"}
               </p>
             </div>
           </div>
@@ -256,21 +264,33 @@ export default function BlacklistMeus() {
             <SelectItem value="resolvido">Resolvido</SelectItem>
           </SelectContent>
         </Select>
-        <span className="text-sm text-muted-foreground">{filtrados.length} resultado(s)</span>
+        <span className="text-sm text-muted-foreground">{listaConfirmada109 ? `${filtrados.length} resultado(s) neste lote` : "Resultados não confirmados nesta leitura"}</span>
       </div>
 
       <p className="text-sm text-muted-foreground">
         Excluir o registro não remove suas fotos automaticamente. Remova cada foto explicitamente antes de excluir o registro.
+        {" "}Fotos não exibidas não comprovam ausência; referências não validadas podem não aparecer.
       </p>
-      {(fotoIncerta || listagem.isError) && (
+      {(fotoIncerta || listagem.isError || resultadoNaoConfirmado109 || fotoIndisponivel109) && (
         <div role="alert" className="rounded-lg border border-yellow-500/30 p-4 space-y-2">
-          <p>Fotos não confirmadas. Confira a lista antes de uma nova remoção; nenhuma tentativa será repetida automaticamente.</p>
+          {fotoIncerta ? <ObservacaoDisponibilidade109 tipo={contexto.exigeLeitura && contexto.pares.size === 0 ? "consulta" : "operacao"} compacta />
+            : resultadoNaoConfirmado109 ? <ObservacaoDisponibilidade109 tipo="consulta" compacta />
+            : listaAnterior109 ? <ObservacaoDisponibilidade109 tipo="parcial" compacta />
+            : !listagem.isError && fotoIndisponivel109 ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}
+          {listagem.isError && <p>Não foi possível confirmar a lista de registros e fotos; isso não demonstra que foram removidos. {listaAnterior109 ? "Registros exibidos são da última leitura confirmada; a atualização não foi confirmada." : "Não é possível afirmar que a lista esteja vazia."} Não repita inclusões ou exclusões para corrigir este aviso.</p>}
+          {fotoIncerta && <p>Fotos não confirmadas. Confira a lista antes de uma nova remoção; não reenvie a remoção sem conferir. Nenhuma tentativa será repetida automaticamente.</p>}
+          {resultadoNaoConfirmado109 && <p>Resultado da exclusão ou alteração não confirmado. Não repita o envio. Confira Meus Registros antes de outra ação; se não puder confirmar, consulte o responsável.</p>}
+          {fotoIndisponivel109 && <p>Há referência de foto detectada em registro deste lote, mas não foi possível carregar o conteúdo. Isso não comprova perda da foto; preserve a referência e consulte o responsável se persistir.</p>}
+          {(fotoIncerta || listagem.isError) && <>
           <Button variant="outline" disabled={fotoPendente || listagem.isFetching || contexto.sessao === null} onClick={conferirFotos}>
             Conferir fotos
           </Button>
+          <p className="text-xs text-muted-foreground">Esta conferência apenas consulta a lista; não repete a remoção.</p>
+          </>}
         </div>
       )}
-      {fotoPendente && <p role="status">Aguardando confirmação das fotos...</p>}
+      {fotoPendente && <p role="status">Aguardando confirmação das fotos... A operação continua em andamento; não faça outro envio.</p>}
+      {(deletar.isPending || atualizar.isPending) && <p role="status">Aguardando resposta da exclusão ou alteração. Não repita o envio enquanto aguarda.</p>}
 
       {/* Lista */}
       {isLoading ? (
@@ -279,22 +299,26 @@ export default function BlacklistMeus() {
             <div key={i} className="h-24 rounded-lg bg-muted animate-pulse" />
           ))}
         </div>
+      ) : !listaConfirmada109 && filtrados.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Lista de registros não confirmada. Não é possível afirmar que esteja vazia; confira a lista antes de outra ação e consulte o responsável se a dúvida persistir.</p>
       ) : filtrados.length === 0 ? (
         <Card className="border-border/50">
           <CardContent className="py-16 text-center">
             <ShieldAlert className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-lg font-semibold text-foreground">Nenhum registro encontrado</p>
+            <p className="text-lg font-semibold text-foreground">{statusFilter === "todos" ? "Nenhum registro retornado neste lote" : "Nenhum registro deste lote corresponde ao filtro"}</p>
             <p className="text-sm text-muted-foreground mt-1">
               {statusFilter === "todos"
-                ? "Você ainda não cadastrou nenhum devedor na blacklist"
-                : `Nenhum registro com status "${statusFilter}"`}
+                ? "Esta leitura confirmada retornou uma lista vazia; a listagem é limitada a 100 registros."
+                : `Filtro aplicado ao lote carregado: "${statusFilter}"`}
             </p>
+            {statusFilter === "todos" && registros?.length === 0 && (
             <Button className="mt-4 bg-red-600 hover:bg-red-700" asChild>
               <Link href="/blacklist/nova">
                 <Plus className="h-4 w-4 mr-2" />
-                Fazer primeira inclusão
+                Nova Inclusão
               </Link>
             </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -407,6 +431,14 @@ export default function BlacklistMeus() {
                             src={foto.url}
                             alt={`Foto ${index + 1}`}
                             className="w-12 h-12 object-cover rounded-lg border border-border hover:opacity-80 transition-opacity"
+                            onError={() => {
+                              const referencia = `${r.id}:${foto.id}:${foto.url}`;
+                              setFotosIndisponiveis109((atuais) => atuais.includes(referencia) ? atuais : [...atuais, referencia]);
+                            }}
+                            onLoad={() => {
+                              const referencia = `${r.id}:${foto.id}:${foto.url}`;
+                              setFotosIndisponiveis109((atuais) => atuais.includes(referencia) ? atuais.filter((item) => item !== referencia) : atuais);
+                            }}
                           />
                         </a>
                         <Button

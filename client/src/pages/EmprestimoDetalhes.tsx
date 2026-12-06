@@ -29,6 +29,7 @@ import { idContratoAcao62 } from '@/lib/acoesListaEmprestimo62';
 import { gerarComprovanteRecebimentoPDF79 } from '@/lib/gerarComprovante';
 import { useComprovantes35Ro } from '@/lib/useComprovantes35Ro';
 import { Comprovantes35Ro } from '@/components/Comprovantes35Ro';
+import { ObservacaoDisponibilidade109 } from '@/components/ObservacaoDisponibilidade109';
 import type { EntradaRecebimentoProspectivo, ResultadoRecebimentoProspectivo } from '../../../server/services/cicloEmprestimosRpc';
 import type { EntradaRecebimentoLegado, ResultadoRecebimentoLegado } from '../../../server/services/recebimentosLegadosRpc';
 
@@ -54,6 +55,12 @@ function consultaPronta78(q: Consulta78): boolean {
   return !q.isError && !q.error && !q.isPending && !q.isLoading && !q.isFetching &&
     q.fetchStatus !== 'paused' && q.fetchStatus !== 'fetching' &&
     q.status !== 'pending' && q.status !== 'error' && q.isSuccess !== false && q.data !== undefined;
+}
+
+/** Apenas rótulo visual; não normaliza DTO, cotação ou valor financeiro. */
+function moedaFicha109(value: number | string | null | undefined): string {
+  return value == null || String(value).trim() === '' || !Number.isFinite(Number(value))
+    ? 'Valor não confirmado' : formatarMoeda(value);
 }
 
 /** Somente identidade e leitura: nenhum journal, capacidade, writer ou invalidação. */
@@ -460,6 +467,8 @@ export default function EmprestimoDetalhes() {
   const gerandoPDF = comprovante79.ocupada;
 
   // Pending/paused e ausência de resposta não comprovam exclusão do contrato.
+  const registroDetectado109 = leitura78.pronta && !leitura78.busy && consultaPronta78(ficha78) &&
+    fichaPropria78(ficha78.data, leitura78.ownerId, emprestimoId);
   const leituraEmAndamento = emprestimoId > 0 && !isError && (
     isLoading || isPending || emprestimo === undefined || (isFetching && emprestimo === null)
   );
@@ -467,12 +476,13 @@ export default function EmprestimoDetalhes() {
     return (
       <div className="space-y-6">
         <p role="status" aria-live="polite">Carregando ficha do empréstimo...</p>
+        <p className="text-sm text-muted-foreground">A leitura ainda não foi confirmada. Aguarde ou volte para Empréstimos; não recadastre a dívida nem repita operações financeiras por este aviso.</p>
         <div className="animate-pulse space-y-4">
           <div className="h-12 bg-muted rounded-lg" />
           <div className="h-48 bg-muted rounded-lg" />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={isFetching || leitura78.busy} onClick={repetirFicha78}>Tentar novamente</Button>
+          <Button variant="outline" disabled={isFetching || leitura78.busy} onClick={repetirFicha78}>Reconsultar ficha</Button>
           <Button variant="outline" onClick={() => setLocation('/emprestimos')}>Voltar para Empréstimos</Button>
         </div>
       </div>
@@ -481,8 +491,10 @@ export default function EmprestimoDetalhes() {
 
   if (isError) {
     return <div role="alert" className="space-y-4 rounded-lg border p-4">
+      <ObservacaoDisponibilidade109 tipo="consulta" compacta />
       <p>Não foi possível carregar a ficha do empréstimo. A consulta precisa ser conferida; isso não significa que o contrato foi apagado. Não cadastre novamente a mesma dívida.</p>
-      <Button variant="outline" disabled={isFetching || leitura78.busy} onClick={repetirFicha78}>Tentar novamente</Button>
+      <p>Não foi possível validar os dados ou vínculos necessários nesta consulta; nenhum saldo ou elegibilidade pode ser concluído por esta falha.</p>
+      <Button variant="outline" disabled={isFetching || leitura78.busy} onClick={repetirFicha78}>Reconsultar ficha</Button>
       <Button variant="outline" onClick={() => setLocation('/emprestimos')}>Voltar para Empréstimos</Button>
     </div>;
   }
@@ -490,7 +502,9 @@ export default function EmprestimoDetalhes() {
   if (!emprestimo) {
     return (
       <div className="text-center py-16">
-        <p className="text-muted-foreground mb-4">{t('loanDetails.loanNotFound')}</p>
+        <p className="text-muted-foreground mb-4">{emprestimoId === 0
+          ? 'O endereço tem identificação inválida. Volte para Empréstimos e abra a ficha pela lista.'
+          : 'Nenhum empréstimo foi localizado para esta identificação na conta consultada. Isso não comprova exclusão ou inexistência em outra conta. Não recadastre a dívida por este resultado.'}</p>
         <Button onClick={() => setLocation('/emprestimos')}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Voltar para Empréstimos
@@ -505,6 +519,15 @@ export default function EmprestimoDetalhes() {
   const isAtrasado = diasAtraso > 0;
   const statusBadge = badgeContrato(statusContrato51(emprestimo), isAtrasado);
   const parcela = emprestimo.todasParcelas?.find((p: any) => ['pendente', 'atrasada', 'vencendo_hoje', 'parcial'].includes(p.status)) ?? emprestimo.todasParcelas?.find((p: any) => ['paga', 'pago'].includes(p.status));
+  const parcelasConfirmadas109 = Array.isArray(emprestimo.todasParcelas);
+  const atrasoConfirmado109 = Array.isArray(emprestimo.parcelasComAtraso) && emprestimo.parcelasComAtraso.every((p: any) =>
+    typeof p.diasAtraso === 'number' && Number.isFinite(p.diasAtraso) && typeof p.jurosAtraso === 'number' && Number.isFinite(p.jurosAtraso));
+  const abertasConfirmadas109 = typeof emprestimo.parcelasAbertas === 'number' && Number.isSafeInteger(emprestimo.parcelasAbertas) && emprestimo.parcelasAbertas >= 0;
+  const apresentacaoParcial109 = !parcelasConfirmadas109 || !atrasoConfirmado109 || !abertasConfirmadas109 ||
+    [emprestimo.totalReceber, emprestimo.totalPago, emprestimo.valorPrincipal, emprestimo.lucroPrevisto,
+      emprestimo.lucroRealizado, emprestimo.valorJurosParcela].some(value => value == null || String(value).trim() === '' || !Number.isFinite(Number(value)));
+  const estadoFinanceiroConfirmado109 = typeof emprestimo.arquivado === 'boolean' &&
+    ['ativo', 'quitado', 'encerrado_por_cancelamento'].includes(String(emprestimo.statusObrigacao));
   const atualizarFinanceiro = () => {
     void refetch();
     void utils.contratos.listComParcelas.invalidate();
@@ -545,6 +568,9 @@ export default function EmprestimoDetalhes() {
 
   return (
     <div className="space-y-6">
+      {apresentacaoParcial109 ? <ObservacaoDisponibilidade109 tipo="parcial" compacta />
+        : !estadoFinanceiroConfirmado109 ? <ObservacaoDisponibilidade109 tipo={registroDetectado109 ? 'registro' : 'consulta'} compacta />
+        : aba === 'comprovante' && comprovante79.erro ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -565,20 +591,20 @@ export default function EmprestimoDetalhes() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="p-6 rounded-lg bg-gradient-to-br from-red-500/10 to-orange-500/10 border border-red-500/20">
           <p className="text-sm text-muted-foreground mb-2">Restante a Receber</p>
-          <p className="text-4xl font-bold text-red-400 mb-1">{formatarMoeda(emprestimo.totalReceber)}</p>
-          <p className="text-xs text-muted-foreground">{emprestimo.parcelasAbertas} parcelas pendentes</p>
+          <p className="text-4xl font-bold text-red-400 mb-1">{moedaFicha109(emprestimo.totalReceber)}</p>
+          <p className="text-xs text-muted-foreground">{abertasConfirmadas109 ? `${emprestimo.parcelasAbertas} parcelas pendentes` : 'Contagem de parcelas não confirmada'}</p>
         </div>
         <div className="p-6 rounded-lg bg-gradient-to-br from-orange-500/10 to-yellow-500/10 border border-orange-500/20">
           <p className="text-sm text-muted-foreground mb-2">Juros por Atraso</p>
-          <p className="text-4xl font-bold text-orange-400 mb-1">{isAtrasado ? formatarMoeda(jurosAtraso) : 'R$ 0,00'}</p>
-          <p className="text-xs text-muted-foreground">{emprestimo.status !== 'ativo' ? statusBadge.label : isAtrasado ? `${diasAtraso} dias de atraso` : 'Em dia'}</p>
+          <p className="text-4xl font-bold text-orange-400 mb-1">{!atrasoConfirmado109 ? 'Valor não confirmado' : isAtrasado ? moedaFicha109(jurosAtraso) : 'R$ 0,00'}</p>
+          <p className="text-xs text-muted-foreground">{!atrasoConfirmado109 ? 'Situação de atraso não confirmada' : emprestimo.status !== 'ativo' ? statusBadge.label : isAtrasado ? `${diasAtraso} dias de atraso` : 'Em dia'}</p>
         </div>
       </div>
 
       <section aria-label="Composição da obrigação" className="rounded-lg border p-3 text-sm space-y-1">
         <p>Obrigação registrada51: {referenciaMonetaria51(emprestimo.obrigacaoAtual)}</p>
         <p>A — obrigação adicional não desembolsada: {referenciaMonetaria51(emprestimo.obrigacaoAdicional)}. Não compõe capital, juros ou lucro.</p>
-        <p>{contagens.pagas} pagas reais · {contagens.canceladas} canceladas · {contagens.arquivadas} arquivadas (atributo separado).</p>
+        <p>{parcelasConfirmadas109 ? `${contagens.pagas} pagas reais · ${contagens.canceladas} canceladas · ${contagens.arquivadas} arquivadas (atributo separado).` : 'Contagens de parcelas não confirmadas.'}</p>
         <p className="text-xs text-muted-foreground">{REFERENCIA51} Restante a receber acima conserva a apresentação validada do reader.</p>
       </section>
       {/* Abas */}
@@ -605,15 +631,15 @@ export default function EmprestimoDetalhes() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="p-4 rounded-lg bg-muted/50 border border-border">
                 <p className="text-xs text-muted-foreground mb-1">Emprestado</p>
-                <p className="text-xl font-bold text-foreground">{formatarMoeda(emprestimo.valorPrincipal)}</p>
+                <p className="text-xl font-bold text-foreground">{moedaFicha109(emprestimo.valorPrincipal)}</p>
               </div>
               <div className="p-4 rounded-lg bg-muted/50 border border-border">
                 <p className="text-xs text-muted-foreground mb-1">Lucro Previsto</p>
-                <p className="text-xl font-bold text-green-400">{formatarMoeda(emprestimo.lucroPrevisto)}</p>
+                <p className="text-xl font-bold text-green-400">{moedaFicha109(emprestimo.lucroPrevisto)}</p>
               </div>
               <div className="p-4 rounded-lg bg-muted/50 border border-border">
                 <p className="text-xs text-muted-foreground mb-1">Lucro Realizado</p>
-                <p className="text-xl font-bold text-green-500">{formatarMoeda(emprestimo.lucroRealizado)}</p>
+                <p className="text-xl font-bold text-green-500">{moedaFicha109(emprestimo.lucroRealizado)}</p>
               </div>
               <div className="p-4 rounded-lg bg-muted/50 border border-border">
                 <p className="text-xs text-muted-foreground mb-1">{t('common.dueDate')}</p>
@@ -622,7 +648,7 @@ export default function EmprestimoDetalhes() {
             </div>
             <div className="p-4 rounded-lg bg-muted/50 border border-border">
               <p className="text-sm font-semibold text-foreground mb-2">Só Juros (por parcela)</p>
-              <p className="text-3xl font-bold text-amber-400">{formatarMoeda(emprestimo.valorJurosParcela)}</p>
+              <p className="text-3xl font-bold text-amber-400">{moedaFicha109(emprestimo.valorJurosParcela)}</p>
             </div>
             {emprestimo.parcelasComAtraso?.length > 0 && (
               <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 space-y-3">
@@ -665,11 +691,11 @@ export default function EmprestimoDetalhes() {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {[
-                { label: 'Total a Receber', value: formatarMoeda(emprestimo.totalReceber) },
-                { label: 'Total Pago', value: formatarMoeda(emprestimo.totalPago), cls: 'text-green-500' },
-                { label: 'Parcelas Pagas', value: `${contagens.pagas}/${emprestimo.todasParcelas?.length ?? emprestimo.numeroParcelas}` },
+                { label: 'Total a Receber', value: moedaFicha109(emprestimo.totalReceber) },
+                { label: 'Total Pago', value: moedaFicha109(emprestimo.totalPago), cls: 'text-green-500' },
+                { label: 'Parcelas Pagas', value: parcelasConfirmadas109 ? `${contagens.pagas}/${emprestimo.todasParcelas?.length}` : 'Contagem não confirmada' },
                 { label: 'Taxa de Juros', value: `${emprestimo.taxaJuros}% ${emprestimo.tipoTaxa}` },
-                { label: 'Parcelas Abertas', value: String(emprestimo.parcelasAbertas) },
+                { label: 'Parcelas Abertas', value: abertasConfirmadas109 ? String(emprestimo.parcelasAbertas) : 'Contagem não confirmada' },
                 { label: 'Data de Criação', value: formatarData(emprestimo.dataCriacao) },
               ].map(({ label, value, cls }) => (
                 <div key={label} className="p-4 rounded-lg bg-muted/50 border border-border">
@@ -697,6 +723,7 @@ export default function EmprestimoDetalhes() {
                   ))}
                 </div>
               </div>
+              <p className="text-sm text-muted-foreground">Pendentes é um filtro de status; parciais e parcelas que vencem hoje aparecem em Todas. Parcial indica recebimento parcial, não falha de consulta. Confira o residual em Receber / conferir.</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -733,6 +760,13 @@ export default function EmprestimoDetalhes() {
                             </td>
                           </tr>
                     ))}
+                    {!parcelasConfirmadas109 && <tr><td colSpan={6} className="px-3 py-4 text-muted-foreground">Lista de parcelas não confirmada nesta consulta; não conclua que está vazia.</td></tr>}
+                    {Array.isArray(emprestimo.todasParcelas) && (emprestimo.todasParcelas.length === 0 ||
+                      !emprestimo.todasParcelas.some((p: any) => filtroStatus === 'todas' || (filtroStatus === 'arquivada' ? arquivada51(p) : statusParcela51(p) === filtroStatus))) && (
+                      <tr><td colSpan={6} className="px-3 py-4 text-muted-foreground">{emprestimo.todasParcelas.length === 0
+                        ? 'Nenhuma parcela foi retornada para esta ficha na leitura confirmada; isso não certifica ausência de pagamentos.'
+                        : 'Nenhuma parcela corresponde ao filtro atual. Selecione Todas para conferir os demais estados.'}</td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -768,8 +802,8 @@ export default function EmprestimoDetalhes() {
                 {disponivel79 && <option value={disponivel79.operationId}>{disponivel79.operationId}</option>}
               </select>
             </label>
-            {!referencia79 && <p role="status" className="text-sm text-muted-foreground">Sem referência válida selecionada, o comprovante permanece indisponível. Storage perdido ou só chave idempotente não permitem recuperar a prova aqui. Este seletor admite22/0034; recebimentos35 usam a seção própria abaixo, sem fallback.</p>}
-            {comprovante79.erro && <p role="alert" className="text-sm">Não foi possível confirmar a prova. A falha não significa ausência de pagamento; a intenção preservada não foi alterada.</p>}
+            {!referencia79 && <p role="status" className="text-sm text-muted-foreground">Sem referência local válida selecionada, este PDF não pode ser confirmado aqui; isso não informa se houve pagamento. Não faça novo recebimento para obter comprovante. Este seletor admite22/0034; recebimentos35 usam a seção própria abaixo, sem fallback.</p>}
+            {comprovante79.erro && <p role="alert" className="text-sm">Não foi possível confirmar a prova. A falha não significa ausência de pagamento; a intenção preservada não foi alterada. Confira a referência preservada e a sessão antes de solicitar novamente apenas o PDF; não repita o financeiro.</p>}
             <Button className="gap-2 w-full" size="lg" onClick={handleGerarComprovante} disabled={gerandoPDF || !referencia79 || !comprovante79.pronta}>
               <Download className="h-4 w-4" />
               {gerandoPDF ? 'Gerando PDF...' : 'Gerar Comprovante em PDF'}

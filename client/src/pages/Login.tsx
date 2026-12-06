@@ -5,11 +5,13 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ObservacaoConsultas109, ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
+import { PRAZO_OBSERVACAO109_MS } from "@/lib/observacoesDisponibilidade109";
 import { toast } from "sonner";
 import { Eye, EyeOff, Lock, Mail, Infinity, Clock, Zap, BarChart3 } from "lucide-react";
 
 const LOGIN_TIMEOUT_MS = 15_000;
-const LOGIN_UNAVAILABLE_MESSAGE = "Login temporariamente indisponível. Tente novamente.";
+const LOGIN_UNAVAILABLE_MESSAGE = "Não foi possível confirmar o resultado da tentativa de acesso. Isso não confirma que a conta não existe ou foi perdida. Verifique o estado da sessão; este aviso não orienta reenviar as credenciais.";
 
 /** Deadline inclui o corpo; abort sozinho não garante que uma Promise trave menos. */
 async function requestLogin(email: string, password: string) {
@@ -55,11 +57,13 @@ function isLoginSuccess(data: unknown): boolean {
 
 export default function Login() {
   const { t } = useTranslation();
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, error, refresh } = useAuth();
   const [, setLocation] = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ email: "", password: "" });
+  const [observacaoLogin, setObservacaoLogin] = useState<"resultado" | "credenciais" | "endereco" | null>(null);
+  const [esperaSessao, setEsperaSessao] = useState(false);
 
   useEffect(() => {
     if (!loading && isAuthenticated) {
@@ -67,9 +71,17 @@ export default function Login() {
     }
   }, [loading, isAuthenticated, setLocation]);
 
+  useEffect(() => {
+    setEsperaSessao(false);
+    if (!loading) return;
+    const timer = setTimeout(() => setEsperaSessao(true), PRAZO_OBSERVACAO109_MS);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setObservacaoLogin(null);
     try {
       const { res, data } = await requestLogin(form.email, form.password);
       if (!res.ok) {
@@ -77,10 +89,14 @@ export default function Login() {
           ? (data as Record<string, unknown>).error : undefined;
         toast.error([400, 401, 403, 429].includes(res.status) && typeof error === "string" && error.length > 0
           ? error : LOGIN_UNAVAILABLE_MESSAGE);
+        setObservacaoLogin([400, 401, 403, 429].includes(res.status) && typeof error === "string" && error.length > 0
+          ? (res.status === 400 || res.status === 401 ? "credenciais" : res.status === 403 ? "endereco" : null)
+          : "resultado");
         return;
       }
       if (res.status !== 200 || !isLoginSuccess(data)) {
         toast.error(LOGIN_UNAVAILABLE_MESSAGE);
+        setObservacaoLogin("resultado");
         return;
       }
 
@@ -88,10 +104,14 @@ export default function Login() {
       window.location.href = "/dashboard";
     } catch {
       toast.error(LOGIN_UNAVAILABLE_MESSAGE);
+      setObservacaoLogin("resultado");
     } finally {
       setSubmitting(false);
     }
   };
+
+  const tipoObservacao = observacaoLogin === "resultado" ? "consulta"
+    : error ? "sessao" : loading && esperaSessao ? "espera" : null;
 
   return (
     <div className="min-h-screen flex bg-[#0A0A0A]">
@@ -180,8 +200,36 @@ export default function Login() {
           <div className="bg-[#161616] border border-white/8 rounded-2xl p-8 shadow-2xl">
             <h2 className="text-2xl font-bold text-white mb-1">{t('login.enterPlatform')}</h2>
             <p className="text-white/40 text-sm mb-7">
-              {t('login.useCredentials')}
+              {t('login.useCredentials109', { defaultValue: 'Use seu e-mail e sua senha de acesso' })}
             </p>
+
+            {tipoObservacao ? (
+              <div>
+                <ObservacaoDisponibilidade109 tipo={tipoObservacao} compacta />
+                <p role="status" className="text-white/60 text-sm mb-3">
+                  {observacaoLogin === "resultado"
+                    ? t('login.resultadoNaoConfirmado109', { defaultValue: LOGIN_UNAVAILABLE_MESSAGE })
+                    : error
+                      ? t('login.sessaoNaoConfirmada109', { defaultValue: 'Não foi possível confirmar sua sessão. Isso não confirma que sua conta foi excluída ou que o acesso terminou. Reconsultar a sessão apenas verifica o acesso; não repete a tentativa de login.' })
+                      : t('login.esperaSessao109', { defaultValue: 'Ainda verificando a sessão. A demora não confirma falha nem encerramento do acesso; aguarde o resultado da verificação.' })}
+                </p>
+                {(observacaoLogin === "resultado" || error) && (
+                  <Button type="button" variant="outline" onClick={refresh} disabled={loading || submitting} className="mb-4">
+                    {t('login.reconsultarSessao109', { defaultValue: 'Reconsultar sessão (somente leitura)' })}
+                  </Button>
+                )}
+              </div>
+            ) : <ObservacaoConsultas109 />}
+            {observacaoLogin === "credenciais" && (
+              <p role="status" className="text-white/60 text-sm mb-4">
+                {t('login.conferirCredenciais109', { defaultValue: 'Confira o e-mail e a senha; se necessário, use “Esqueceu a senha?”. Esta resposta não confirma que a conta não existe ou foi perdida.' })}
+              </p>
+            )}
+            {observacaoLogin === "endereco" && (
+              <p role="status" className="text-white/60 text-sm mb-4">
+                {t('login.conferirEndereco109', { defaultValue: 'Esta resposta não confirma bloqueio da conta. Confira se está no endereço oficial https://cobrapro.online.' })}
+              </p>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Email */}
@@ -251,7 +299,7 @@ export default function Login() {
             {/* Info box */}
             <div className="mt-5 bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
               <p className="text-white/30 text-xs leading-relaxed">
-                {t('login.credentialsInfo')}
+                {t('login.credentialsInfo109', { defaultValue: 'Se recebeu credenciais por e-mail, confira também a caixa de spam. Se não lembrar a senha, use “Esqueceu a senha?”.' })}
               </p>
             </div>
 

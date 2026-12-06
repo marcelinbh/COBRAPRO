@@ -15,6 +15,7 @@ import { dataHojeBrasilia, dataVencimentoCivil, formatarData, formatarMoeda } fr
 import { statusCalendarioParcela } from "../../../shared/parcelasCalendar";
 import { useLocation, useSearch } from "wouter";
 import { RecebimentoValidado } from "@/components/RecebimentoValidado";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -136,6 +137,8 @@ export default function Calendario() {
   const isError = !!auth.isError || !!auth.error || !!session.isError || !!session.error || !!query.isError || !!query.error ||
     (authPronta && consultaCalendarioPronta90(session) && !scope) ||
     (identidadePronta && consultaCalendarioPronta90(query) && !cobertura) || !routePronta;
+  // Apresentação apenas: resposta auth rejeitada não prova ausência de conta/registro.
+  const leituraNaoConfirmada109 = isError || (consultaCalendarioPronta90(auth) && ownerId === null);
   // Retentar apenas auth: dados/sessão são montados automaticamente após readiness.
   // Não usa resultado tardio de Promise, não chama query antiga após await.
   const refetch = async () => {
@@ -157,6 +160,8 @@ export default function Calendario() {
   });
   const koletores = pronta && coletoresQuery && consultaCalendarioPronta90(coletoresQuery) && Array.isArray(coletoresQuery.data)
     ? coletoresQuery.data : [];
+  // Observa a mesma consulta auxiliar; não corrige endpoint nem infere vínculos.
+  const listaCobradoresConfirmada109 = !!(pronta && coletoresQuery && consultaCalendarioPronta90(coletoresQuery) && Array.isArray(coletoresQuery.data));
   // Mesmo se a leitura dos cobradores falhar, Todos precisa continuar acessível.
   const mostrarFiltroKoletor = koletores.length > 0 || filtroKoletor !== 'todos';
   // Filtrar por cobrador
@@ -241,9 +246,10 @@ export default function Calendario() {
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
-  if (!pronta) return <div role={isError ? 'alert' : 'status'} className="space-y-3">
-    <h1>Calendário</h1><p>{isError ? 'Consulta indisponível; valores não confirmados. Não cadastre novamente uma dívida existente.' : 'Confirmando calendário...'}</p>
-    <Button disabled={isFetching} onClick={() => void refetch()}>Tentar novamente</Button>
+  if (!pronta) return <div role={leituraNaoConfirmada109 ? 'alert' : 'status'} className="space-y-3">
+    <h1>Calendário</h1><p>{leituraNaoConfirmada109 ? 'Não foi possível confirmar esta leitura do calendário. Isto não confirma presença, ausência ou perda de registros. Reconsulte a leitura; não repita cadastro ou recebimento por causa deste aviso. Se houve envio financeiro, confira a intenção original e o histórico.' : 'Confirmando calendário... A confirmação continua em andamento; valores e ações permanecem ocultos até uma resposta válida.'}</p>
+    {leituraNaoConfirmada109 && <ObservacaoDisponibilidade109 tipo="consulta" compacta />}
+    <Button disabled={isFetching} onClick={() => void refetch()}>Reconsultar calendário</Button>
   </div>;
   return (
     <div className="space-y-6" key={dadosEpoch.epoch}>
@@ -252,11 +258,13 @@ export default function Calendario() {
         <h2>Cobertura de leitura — pré-filtro</h2>
         <p>{cobertura!.coverage.scopedContracts} contratos no escopo · {cobertura!.coverage.validatedContracts} comprovados B · {cobertura!.coverage.unavailableContracts} indisponíveis A.</p>
         <p>{cobertura!.coverage.validatedParcelas} parcelas comprovadas de {cobertura!.coverage.scopedParcelas} no escopo; {cobertura!.coverage.returnedParcelas} B retornadas após arquivo.</p>
+        <p>B: dados financeiros comprovados nesta leitura. A: contrato encontrado no escopo, cuja leitura financeira não foi validada.</p>
+        {parcial ? <ObservacaoDisponibilidade109 tipo="parcial" compacta /> : (filtroKoletorBloqueado || !listaCobradoresConfirmada109) && <ObservacaoDisponibilidade109 tipo="consulta" compacta />}
         {parcial && <p role="alert">{AVISO_COBERTURA90}</p>}
         <p>Totais globais: {cobertura!.totals.global === null ? (parcial ? 'desconhecidos' : 'não calculados') : 'não confirmados'}.</p>
         {parcial && <p>Correspondência de A a qualquer dia, mês ou filtro: desconhecida. Contagens de pendências globais: desconhecidas. A não é colocado em nenhum dia.</p>}
         {cobertura!.unavailableContracts.map(a => <div key={a.contratoId} role="note" data-calendario90-placeholder="A">
-          <span>Contrato #{a.contratoId}</span> · <span>{a.reason}</span> · <span>{a.message}</span>
+          <span>Contrato #{a.contratoId} encontrado; não foi possível validar seus dados financeiros. Solicite revisão do contrato indicado antes de receber/cobrar; não recadastre a dívida.</span> · <span>{a.reason}</span> · <span>{a.message}</span>
         </div>)}
       </section>
       <div className="flex items-center justify-between">
@@ -309,6 +317,7 @@ export default function Calendario() {
         </div>
       </div>
 
+      {!listaCobradoresConfirmada109 && <p role="status">Lista de cobradores não confirmada; isso não comprova ausência de cobradores. Mantenha ou selecione Todos; nenhum vínculo será inferido.</p>}
       <div role="group" aria-label="Arquivo do calendário" className="flex gap-2">
         {(['operacional', 'historico', 'todos'] as const).map(a => <Button key={a} aria-pressed={arquivo === a} variant={arquivo === a ? 'default' : 'outline'} onClick={() => trocarArquivo(a)}>{a === 'operacional' ? 'Operacionais' : a === 'historico' ? 'Histórico' : 'Todos'}</Button>)}
       </div>

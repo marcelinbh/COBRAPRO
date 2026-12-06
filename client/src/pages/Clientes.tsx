@@ -5,6 +5,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { clienteCreateInput, clienteUpdateInput, clienteTextoOpcional, clienteCorrespondeBusca } from "@shared/clientesInput";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -161,6 +162,8 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
   const [documentos, setDocumentos] = useState<DocumentoSalvo[]>([]);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [uploadNaoConfirmado, setUploadNaoConfirmado] = useState(false);
+  const escopoObservacaoUpload109 = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fotoInputRef = useRef<HTMLInputElement>(null);
 
@@ -183,6 +186,8 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
 
   // Popular campos ao editar
   useEffect(() => {
+    escopoObservacaoUpload109.current += 1;
+    setUploadNaoConfirmado(false);
     if (clienteEditar) {
       setNome(clienteEditar.nome || "");
       setCpf(clienteEditar.cpfCnpj || "");
@@ -220,6 +225,7 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
       setDocumentos([]);
     }
     setAba("dados");
+    return () => { escopoObservacaoUpload109.current += 1; };
   }, [clienteEditar, open]);
 
   // Busca CEP automática
@@ -243,14 +249,16 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
   // Upload de foto
   const handleFotoChange = async (file: File) => {
     if (!file.type.startsWith("image/")) { toast.error(t('toast_error.selecione_uma_imagem')); return; }
+    const escopoUpload109 = escopoObservacaoUpload109.current;
     setUploadingFoto(true);
+    setUploadNaoConfirmado(false);
     try {
       const preview = URL.createObjectURL(file);
       setFotoPreview(preview);
       const url = await uploadFile(file, "clientes/fotos");
       setFotoUrl(url);
       toast.success(t('toast_success.foto_carregada'));
-    } catch { toast.error(t('toast_error.erro_ao_fazer_upload_da_foto')); }
+    } catch { if (escopoObservacaoUpload109.current === escopoUpload109) setUploadNaoConfirmado(true); toast.error(t('toast_error.erro_ao_fazer_upload_da_foto')); }
     setUploadingFoto(false);
   };
 
@@ -258,7 +266,9 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
   const handleDocumentoUpload = async (files: FileList | File[]) => {
     const fileArr = Array.from(files);
     if (fileArr.length === 0) return;
+    const escopoUpload109 = escopoObservacaoUpload109.current;
     setUploadingDoc(true);
+    setUploadNaoConfirmado(false);
     try {
       const novos: DocumentoSalvo[] = [];
       for (const file of fileArr) {
@@ -274,7 +284,7 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
       setDocumentos(prev => [...prev, ...novos]);
       setDocDescricao("");
       toast.success(`${novos.length} documento(s) enviado(s)!`);
-    } catch { toast.error(t('toast_error.erro_ao_fazer_upload_dos_documentos')); }
+    } catch { if (escopoObservacaoUpload109.current === escopoUpload109) setUploadNaoConfirmado(true); toast.error(t('toast_error.erro_ao_fazer_upload_dos_documentos')); }
     setUploadingDoc(false);
   };
 
@@ -342,6 +352,11 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
+  const resultadoNaoConfirmado = createMutation.isError || updateMutation.isError || uploadNaoConfirmado;
+  const documentosNaoInterpretaveis = (() => {
+    if (!clienteEditar?.documentosUrls) return false;
+    try { return !Array.isArray(JSON.parse(clienteEditar.documentosUrls)); } catch { return true; }
+  })();
 
   const formatFileSize = (bytes?: number) => {
     if (!bytes) return "";
@@ -384,6 +399,13 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
 
         {/* Conteúdo */}
         <div className="flex-1 overflow-y-auto min-h-0 px-6 py-4 space-y-4">
+          {resultadoNaoConfirmado ? <ObservacaoDisponibilidade109 tipo="operacao" compacta /> : documentosNaoInterpretaveis ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}
+          {(isPending || uploadingFoto || uploadingDoc || resultadoNaoConfirmado) && (
+            <p className="text-xs text-muted-foreground" role="status">Aguarde a resposta ou confira o cadastro e os anexos por leitura antes de repetir. O resultado pode não estar confirmado; este aviso não autoriza reenvio.</p>
+          )}
+          {documentosNaoInterpretaveis && (
+            <p className="text-xs text-muted-foreground">A informação registrada de anexos não pôde ser interpretada; isso não confirma ausência ou perda de arquivos. Confira antes de alterar anexos, sem salvar uma lista vazia para corrigir o aviso.</p>
+          )}
 
           {/* ─── ABA DADOS PESSOAIS ─── */}
           {aba === "dados" && (
@@ -409,7 +431,7 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
                   <Camera className="h-3.5 w-3.5" />
                   {fotoUrl ? "Trocar foto" : "Adicionar foto"}
                 </Button>
-                <p className="text-xs text-muted-foreground">{t('clientes.photoWillBeSaved')}</p>
+                <p className="text-xs text-muted-foreground">A foto é enviada ao selecioná-la; aguarde o upload e confirme o vínculo ao concluir. Upload e vínculo ao cadastro são etapas distintas.</p>
                 <input ref={fotoInputRef} type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && handleFotoChange(e.target.files[0])} />
               </div>
 
@@ -560,6 +582,7 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
           {/* ─── ABA DOCUMENTOS ─── */}
           {aba === "documentos" && (
             <>
+              <p className="text-xs text-muted-foreground">Os anexos selecionados só são vinculados ao cadastro após a confirmação de Concluir. O total confirmado pode ser menor que o selecionado; confira os arquivos listados antes de repetir.</p>
               <div>
                 <Label className="text-xs">{t('clientes.docDescription')}</Label>
                 <Input
@@ -609,7 +632,7 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
               {/* Documentos salvos */}
               {documentos.length > 0 && (
                 <div>
-                  <p className="text-sm font-semibold mb-2">Documentos Salvos ({documentos.length})</p>
+                  <p className="text-sm font-semibold mb-2">Documentos selecionados para vincular ao concluir ({documentos.length})</p>
                   <div className="space-y-2">
                     {documentos.map((doc, idx) => (
                       <div key={idx} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border border-border">
@@ -837,9 +860,9 @@ export default function Clientes() {
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center" role="alert">
                     <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
-                    <p className="text-muted-foreground">Não foi possível carregar os clientes. Tente novamente.</p>
+                    <p className="text-muted-foreground">A consulta dos clientes não foi confirmada. Isso não indica que os clientes foram apagados. Reconsultar apenas atualiza a leitura da lista.</p>
                     <Button variant="outline" className="mt-4" onClick={() => void refetch({ cancelRefetch: false })} disabled={isFetching}>
-                      {isFetching ? "Tentando novamente..." : "Tentar novamente"}
+                      {isFetching ? "Reconsultando..." : "Reconsultar lista"}
                     </Button>
                   </td>
                 </tr>
@@ -848,9 +871,9 @@ export default function Clientes() {
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center">
                     <User className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
-                    <p className="text-muted-foreground">{t('clients.noClientsFound')}</p>
+                    <p className="text-muted-foreground">{clientes.length > 0 ? "Nenhum cliente corresponde à busca ou aos filtros; revise-os." : "Nenhum cliente retornado no escopo desta consulta da conta atual. Isso não indica perda de registros."}</p>
                     <Button className="mt-4 gap-2 bg-green-600 hover:bg-green-700" onClick={() => { setClienteEditar(null); setShowNovoModal(true); }}>
-                      <Plus className="h-4 w-4" /> {t('clients.registerFirstClient')}
+                      <Plus className="h-4 w-4" /> {clientes.length > 0 ? "Cadastrar cliente" : t('clients.registerFirstClient')}
                     </Button>
                   </td>
                 </tr>
@@ -879,14 +902,14 @@ export default function Clientes() {
                   <td className="px-6 py-4 text-sm text-foreground">{cliente.telefone || "—"}</td>
                   <td className="px-6 py-4">
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border border-blue-500/30 bg-blue-500/15 text-blue-500">
-                      {cliente.tipoCliente || cliente.profissao || "Empréstimo"}
+                      {cliente.tipoCliente || "Tipo não confirmado"}
                     </span>
                   </td>
                   <td className="px-6 py-4">
-                    <StatusBadge status={cliente.ativo !== false} />
+                    {typeof cliente.ativo === "boolean" ? <StatusBadge status={cliente.ativo} /> : <span className="text-xs text-muted-foreground">Status não confirmado</span>}
                   </td>
                   <td className="px-6 py-4">
-                    <ScoreBadge score={cliente.score ?? 700} />
+                    {typeof cliente.score === "number" && Number.isFinite(cliente.score) ? <ScoreBadge score={cliente.score} /> : <span className="text-xs text-muted-foreground">Score não confirmado</span>}
                   </td>
                   <td className="px-6 py-4 text-sm text-muted-foreground">
                     {cliente.createdAt ? new Date(cliente.createdAt).toLocaleDateString("pt-BR") : "—"}
@@ -937,6 +960,10 @@ export default function Clientes() {
                 <p className="text-sm text-muted-foreground mt-2">Esta ação não pode ser desfeita.</p>
               </div>
             </div>
+            {deleteClienteMutation.isError && <ObservacaoDisponibilidade109 tipo="operacao" compacta />}
+            {(deleteClienteMutation.isPending || deleteClienteMutation.isError) && (
+              <p className="text-xs text-muted-foreground" role="status">Aguarde a resposta ou confira o cadastro na lista antes de repetir a exclusão. O resultado não está confirmado; não reenvie por causa deste aviso.</p>
+            )}
             <div className="flex gap-3 justify-end">
               <Button variant="outline" onClick={() => setDeleteClienteId(null)}>{t('common.cancel')}</Button>
               <Button
@@ -958,6 +985,7 @@ export default function Clientes() {
             <DialogTitle>Importar Clientes via CSV</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            {!importResultado && createClienteMutation.isError && <ObservacaoDisponibilidade109 tipo="operacao" compacta />}
             {!importResultado ? (
               <>
                 <div className="p-3 rounded-lg bg-muted/50 border border-border text-xs text-muted-foreground space-y-1">
@@ -997,21 +1025,26 @@ export default function Clientes() {
                     <span className="text-sm">Importando clientes...</span>
                   </div>
                 )}
+                {(importando || createClienteMutation.isError) && (
+                  <p className="text-xs text-muted-foreground" role="status">Aguarde o resultado e confira as linhas por leitura na lista. Não repita o CSV enquanto os resultados não estiverem confirmados.</p>
+                )}
               </>
             ) : (
               <div className="space-y-3">
+                {importResultado.erros > 0 && <ObservacaoDisponibilidade109 tipo={importResultado.ok > 0 ? "parcial" : "operacao"} compacta />}
                 <div className="flex items-center gap-3 p-4 rounded-lg bg-success/10 border border-success/20">
                   <div className="text-center flex-1">
                     <div className="text-2xl font-bold text-success">{importResultado.ok}</div>
-                    <div className="text-xs text-muted-foreground">importados com sucesso</div>
+                    <div className="text-xs text-muted-foreground">criações com resposta de sucesso</div>
                   </div>
                   {importResultado.erros > 0 && (
                     <div className="text-center flex-1">
                       <div className="text-2xl font-bold text-destructive">{importResultado.erros}</div>
-                      <div className="text-xs text-muted-foreground">erros</div>
+                      <div className="text-xs text-muted-foreground">linhas com erro ou resultado não confirmado</div>
                     </div>
                   )}
                 </div>
+                <p className="text-xs text-muted-foreground">Linhas rejeitadas localmente (nome vazio) não foram enviadas; erro após envio não confirma que o cadastro deixou de ser criado. Confira as linhas na lista antes de repetir o CSV.</p>
                 {importResultado.mensagens.length > 0 && (
                   <div className="max-h-32 overflow-y-auto space-y-1">
                     {importResultado.mensagens.map((m, i) => (

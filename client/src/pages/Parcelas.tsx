@@ -24,6 +24,7 @@ import {
 import { formatarMoeda, formatarData, dataHojeBrasilia, dataVencimentoCivil, diferencaDiasCivis } from "../../../shared/finance";
 import { protegerValorDePlanilha } from "@/lib/spreadsheetSafety";
 import { RecebimentoValidado } from "@/components/RecebimentoValidado";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 // Excel e PDF são carregados sob demanda para reduzir o bundle inicial.
 
 // Templates padrão (mesmos do Cobra Fácil)
@@ -426,16 +427,19 @@ export default function Parcelas() {
       {/* Cobertura é PRÉ-FILTRO e aparece antes de qualquer controle comercial. */}
       <div key="cobertura90" aria-live="polite">
         {!pronta || cobertura === null ? <div role={isError ? 'alert' : 'status'} className="space-y-3">
-          <h1>Parcelas</h1><p>{isError ? 'Consulta indisponível; valores não confirmados. Não cadastre novamente uma dívida existente.' : 'Confirmando parcelas...'}</p>
-          <Button disabled={isFetching || !!retryOcupado || !!retryFlight.current} onClick={() => void refetch()}>Tentar novamente</Button>
+          <h1>Parcelas</h1><p>{contratoIdFiltro === 0 ? 'Referência de contrato inválida no endereço; a consulta de parcelas não foi iniciada para esse filtro. Acesse Parcelas pelo menu; reconsultar não corrige a referência.' : isError ? 'Não foi possível validar esta consulta; valores não confirmados. Isso não confirma existência ou ausência de parcelas nem exclusão de registros. Reconsultar dados não repete um recebimento. Não cadastre novamente uma dívida existente.' : 'Confirmando parcelas... Valores e contagens ainda não confirmados; a verificação não confirma saldo zero nem exclusão de registros.'}</p>
+          {isError && contratoIdFiltro !== 0 && <ObservacaoDisponibilidade109 tipo="consulta" compacta />}
+          <Button disabled={isFetching || !!retryOcupado || !!retryFlight.current} onClick={() => void refetch()}>Reconsultar parcelas</Button>
         </div> : (
       <section aria-label="Cobertura de leitura" className="space-y-2 border rounded-lg p-3">
         {parcial && <p role="alert">{AVISO_COBERTURA90}</p>}
+        {parcial && <ObservacaoDisponibilidade109 tipo="parcial" compacta />}
         <p>Cobertura antes dos filtros: {cobertura.coverage.scopedContracts} contratos no escopo · {cobertura.coverage.validatedContracts} comprovados · {cobertura.coverage.unavailableContracts} indisponíveis; {cobertura.coverage.validatedParcelas} de {cobertura.coverage.scopedParcelas} parcelas comprovadas.</p>
         <p>Totais globais da carteira: desconhecidos / não calculados (global null). Subtotal APENAS de B comprovado exibido: {valorConfirmado51(somaOperacional51(filtradas ?? []))} — referência51, não cotação.</p>
         {parcial && <p>Correspondência dos contratos indisponíveis aos filtros é desconhecida. A busca por nome filtra somente B; não exclui placeholders.</p>}
         {cobertura.unavailableContracts.map(a => <div key={a.contratoId} role="note">
-          <p>Contrato #{a.contratoId}: {a.message}</p><p>Razão: {a.reason}</p>
+          <p>Contrato #{a.contratoId} encontrado no escopo autorizado, mas sua leitura financeira não pôde ser validada. {a.message}</p>
+          <p>Residual financeiro não validado nesta leitura; requer conferência. Código: {a.reason}. Preserve a referência e o histórico; não recadastre a dívida.</p>
         </div>)}
       </section>
         )}
@@ -446,7 +450,7 @@ export default function Parcelas() {
         <div className="flex items-center gap-3 p-3 rounded-lg border border-primary/30 bg-primary/5">
           <Filter className="h-4 w-4 text-primary shrink-0" />
           <span className="text-sm text-primary font-medium">
-            Exibindo apenas parcelas do Contrato #{contratoIdFiltro}
+            Filtro por referência de contrato #{contratoIdFiltro}; não confirma sua existência.
           </span>
           <button
             className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
@@ -460,7 +464,7 @@ export default function Parcelas() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-3xl text-foreground tracking-wide">{t('installments.title')}</h1>
-          <p className="text-sm text-muted-foreground mt-1">{filtradas?.length ?? 0} {t('installments.installments')}</p>
+          <p className="text-sm text-muted-foreground mt-1">{filtradas?.length ?? 0} {t('installments.installments')} validadas exibidas{parcial ? ' · leitura parcial' : ''}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" disabled={parcial || !!exportFlight.current || exportOcupado?.selecao === selecao} onClick={exportarExcel} className="gap-1.5 text-xs">
@@ -476,6 +480,7 @@ export default function Parcelas() {
 
       <p className="text-sm text-muted-foreground">Recebimentos de empréstimos novos e parcelas antigas íntegras exigem cotação validada e disponibilidade do fluxo seguro. Registros inconsistentes ficam bloqueados para revisão. A primeira renovação mensal prospectiva elegível pode ser acessada em Receber / conferir; parcelas renovadas permitem somente conferir/repetir uma intenção já preservada na sessão, sem cobrar principal novamente. Descontos e alterações financeiras manuais continuam indisponíveis. Os valores originais da listagem não representam saldos atualizados após pagamentos parciais; confirme a cotação do diálogo. Cobrar nesta listagem permanece bloqueado porque não há cotação autoritativa vinculada à mensagem. Lembretes manuais sem total permanecem disponíveis.</p>
       <p className="text-sm text-muted-foreground">{REFERENCIA51} A é exibida separadamente, nunca como capital/juros/lucro.</p>
+      <p className="text-sm text-muted-foreground">O status financeiro “Parcial” indica pagamento parcial e “Pendente” indica parcela pendente; não são estados da consulta. Leitura parcial indica cobertura incompleta dos dados.</p>
       <div role="group" aria-label="Arquivo das parcelas" className="flex gap-2">
         {(['operacional', 'historico', 'todos'] as const).map(a => <Button key={a} aria-pressed={arquivo === a} variant={arquivo === a ? 'default' : 'outline'} onClick={() => setArquivo(a)}>{a === 'operacional' ? 'Operacionais' : a === 'historico' ? 'Histórico' : 'Todos'}</Button>)}
       </div>
@@ -568,7 +573,7 @@ export default function Parcelas() {
       {!isLoading && parcelas !== undefined && filtradas?.length === 0 && (
         <div className="text-center py-16">
           <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground">{parcial ? 'Nenhuma parcela B comprovada corresponde aos filtros; há contratos indisponíveis. Não é vazio confirmado.' : cobertura.coverage.scopedParcelas === 0 ? t('parcelas.noParcelas') : 'Nenhuma parcela comprovada corresponde aos filtros.'}</p>
+          <p className="text-muted-foreground">{parcial ? 'Nenhuma parcela B comprovada corresponde aos filtros; há contratos indisponíveis. Não é vazio confirmado. Revise busca, status, modalidade e a aba de arquivo.' : cobertura.coverage.scopedParcelas === 0 ? 'Nenhuma parcela no escopo autorizado desta leitura completa; isso não confirma ausência de contratos.' : 'Nenhuma parcela comprovada corresponde aos filtros. Revise busca, status, modalidade e a aba de arquivo.'}</p>
         </div>
       )}
 

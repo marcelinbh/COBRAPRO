@@ -70,6 +70,8 @@ function realComponents108() {
   vm.runInNewContext(transpiled, {
     exports, React, useEffect, useState, QueryClient, QueryClientProvider, trpc,
     DashboardConteudo108: ChildProbe108,
+    ObservacaoDisponibilidade109: () => null,
+    ObservacaoConsultas109: () => null,
     Button: ({ children }: { children: React.ReactNode }) => React.createElement('div', null, children),
   }, { filename: 'Dashboard108.real-session.vm.js' });
   return exports as { default: React.ComponentType };
@@ -125,14 +127,14 @@ async function mount108(owner: number) {
   expect(mounted).toHaveLength(1);
   expect(requests.filter(r => r.owner === owner && r.path !== 'auth.me').map(r => r.path).sort()).toEqual([...financialPaths].sort());
 }
-async function beginAuthRefetch108(owner: number) {
+async function beginAuthRefetch108(owner: number, expectedStatus = 'Confirmando a sessão') {
   transportOwner = owner;
   let completion!: Promise<unknown>;
   await act(async () => {
     completion = outer.refetchQueries({ predicate: q => JSON.stringify(q.queryKey).includes('auth') });
   });
   await flush108();
-  expect(host.container.textContent).toContain('Confirmando a sessão');
+  expect(host.container.textContent).toContain(expectedStatus);
   expect(host.container.textContent).not.toContain('owner=');
   return { completion };
 }
@@ -227,11 +229,11 @@ describe('Dashboard108 real session lifecycle: React19 + TanStack5 + tRPC11', ()
     const refetch = await beginAuthRefetch108(41);
     await act(async () => { latest('auth.me').fail(); });
     await refetch.completion; await flush108();
-    expect(host.container.textContent).toContain('Confirmando a sessão');
+    expect(host.container.textContent).toContain('Não foi possível confirmar a sessão; dados financeiros permanecem ocultos. Reconsulte a sessão.');
     expect(host.container.textContent).not.toContain('owner=');
     expect(own.getQueryCache().getAll()).toHaveLength(0);
     const count = requests.filter(r => r.path !== 'auth.me').length;
-    const retry = await beginAuthRefetch108(41);
+    const retry = await beginAuthRefetch108(41, 'Não foi possível confirmar a sessão; dados financeiros permanecem ocultos. Reconsulte a sessão.');
     await reply108(latest('auth.me'), { id: 0 }); await retry.completion;
     expect(mounted).toHaveLength(1);
     expect(requests.filter(r => r.path !== 'auth.me')).toHaveLength(count);

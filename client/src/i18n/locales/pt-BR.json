@@ -2405,7 +2405,15 @@
     "signingIn": "Entrando...",
     "credentialsInfo": "Suas credenciais foram enviadas por e-mail após a confirmação da compra. Verifique também a caixa de spam.",
     "backToHome": "← Voltar para a página inicial",
-    "copyright": "© 2026 CobraPro — cobrapro.online. Todos os direitos reservados."
+    "copyright": "© 2026 CobraPro — cobrapro.online. Todos os direitos reservados.",
+    "useCredentials109": "Use seu e-mail e sua senha de acesso",
+    "resultadoNaoConfirmado109": "Não foi possível confirmar o resultado da tentativa de acesso. Isso não confirma que a conta não existe ou foi perdida. Verifique o estado da sessão; este aviso não orienta reenviar as credenciais.",
+    "sessaoNaoConfirmada109": "Não foi possível confirmar sua sessão. Isso não confirma que sua conta foi excluída ou que o acesso terminou. Reconsultar a sessão apenas verifica o acesso; não repete a tentativa de login.",
+    "esperaSessao109": "Ainda verificando a sessão. A demora não confirma falha nem encerramento do acesso; aguarde o resultado da verificação.",
+    "reconsultarSessao109": "Reconsultar sessão (somente leitura)",
+    "conferirCredenciais109": "Confira o e-mail e a senha; se necessário, use “Esqueceu a senha?”. Esta resposta não confirma que a conta não existe ou foi perdida.",
+    "conferirEndereco109": "Esta resposta não confirma bloqueio da conta. Confira se está no endereço oficial https://cobrapro.online.",
+    "credentialsInfo109": "Se recebeu credenciais por e-mail, confira também a caixa de spam. Se não lembrar a senha, use “Esqueceu a senha?”."
   },
   "install": {
     "addToHomeScreen": "Adicionar à Tela de Início",
@@ -2580,5 +2588,42 @@
     "planBtnAnnual": "⚡ ASSINAR ANUAL AGORA",
     "planSavingsQuarter": "R$ 10/trimestre",
     "planSavingsAnnual": "R$ 263/ano"
+  },
+  "observacoes109": {
+    "consulta": {
+      "titulo": "Observação: informação indisponível",
+      "significado": "Não foi possível confirmar uma ou mais informações desta tela. Uma falha de consulta não significa que os registros foram apagados nem que o saldo seja zero.",
+      "proximoPasso": "Use a atualização de consulta já disponível na tela. Se o problema continuar, informe ao suporte a tela e o horário. Não recrie um cadastro ou uma dívida já existente."
+    },
+    "parcial": {
+      "titulo": "Observação: consulta incompleta",
+      "significado": "Parte dos dados não pôde ser confirmada. Valores e listas identificados como validados são parciais e não representam todos os registros.",
+      "proximoPasso": "Confira os registros sinalizados e preserve o histórico. Não trate uma informação indisponível como saldo zero, quitação ou ausência de dívida; não recadastre para tentar corrigir."
+    },
+    "registro": {
+      "titulo": "Observação: registro encontrado, conferência pendente",
+      "significado": "Este registro foi encontrado, mas seus vínculos ou seu estado financeiro não puderam ser confirmados. Indisponível não significa que ele foi apagado.",
+      "proximoPasso": "Preserve o registro e solicite a conferência dos vínculos da sua empresa. Não recrie a dívida nem altere pagamentos somente para remover o aviso."
+    },
+    "operacao": {
+      "titulo": "Observação: resultado da operação não confirmado",
+      "significado": "Uma falha de resposta não comprova que nenhuma alteração ocorreu. O resultado precisa ser conferido antes de uma nova tentativa.",
+      "proximoPasso": "Não repita pagamentos, cadastros ou mensagens. Confira o histórico ou use a recuperação da operação existente na própria tela, preservando seu pedido e identificador."
+    },
+    "espera": {
+      "titulo": "Observação: verificação ainda em andamento",
+      "significado": "A consulta está demorando mais que o esperado. Isso não confirma exclusão de registros, saldo zero ou encerramento da sessão.",
+      "proximoPasso": "Aguarde a conclusão. Este aviso não cancela nem repete a consulta; você pode continuar usando as funções disponíveis da plataforma."
+    },
+    "sessao": {
+      "titulo": "Observação: acesso ainda não confirmado",
+      "significado": "Uma falha de verificação da sessão não significa, por si só, senha incorreta ou perda dos dados da conta.",
+      "proximoPasso": "Use a reconsulta de sessão quando ela estiver disponível. Não informe sua senha ao suporte e não recrie a conta para tentar recuperar o acesso."
+    },
+    "arquivo": {
+      "titulo": "Observação: acesso ao arquivo indisponível",
+      "significado": "Não foi possível confirmar o acesso ao arquivo. A falha de acesso não comprova que o arquivo foi excluído, mas seu conteúdo também não está confirmado nesta consulta.",
+      "proximoPasso": "Preserve a referência existente e solicite a conferência do acesso. Não apague ou substitua o anexo somente para remover este aviso."
+    }
   }
 }

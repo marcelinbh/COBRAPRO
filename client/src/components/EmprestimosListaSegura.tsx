@@ -4,6 +4,7 @@ import { badgeContrato } from "@/lib/statusEmprestimoBadge";
 import { noArquivo51, referenciaMonetaria51, statusContrato51, REFERENCIA51, type Arquivo51 } from "@/lib/obrigacoes51Apresentacao";
 import { rotaAcaoListaEmprestimo62 } from "@/lib/acoesListaEmprestimo62";
 import { ExportarLista66 } from "./ExportarLista66";
+import { ObservacaoDisponibilidade109 } from "./ObservacaoDisponibilidade109";
 import { agruparClientes67, filtrarLista67, rotuloVencimento67, situacaoVencimento67, type Vencimento67 } from '@/lib/emprestimosListaControles67';
 import type { EditorLista67, RenderEtiquetas67 } from './EtiquetasLista67';
 
@@ -54,6 +55,12 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
     limparSelecao(); setEditor({ contratoId: id, etiquetas: m.etiquetas }); setEditorAberto(true);
   };
   const totals = data.totals.values;
+  // Somente apresentação do snapshot admitido; ausência de metadados não vira zero ou confirmação.
+  const registrosIndisponiveis = data.items.some(item => item.kind === 'unavailable');
+  const resumoIndisponivel = data.items.some(item => item.kind === 'validated' && !item.resumoParcelas);
+  const organizacaoIndisponivel = org?.state !== 'confirmed' || data.items.some(item => item.kind === 'validated' &&
+    (metadataContrato(item.id)?.cobrador.state !== 'confirmed' || metadataContrato(item.id)?.etiquetas.state !== 'confirmed'));
+  const consultaParcial = !!data.warning || !data.coverage.complete || registrosIndisponiveis || resumoIndisponivel || organizacaoIndisponivel || totals === null;
   const escolherVisiveis = (atrasados = false) => {
     if (loteEmCurso || etiquetasEmCurso) return;
     const candidatos = items.filter(item => candidatoCobranca64(item) && (!atrasados || (
@@ -70,8 +77,8 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
   const renderItem = (item: ListaSeguraEmprestimos['items'][number]) => item.kind === 'unavailable' ?
         <article key={item.id} aria-label={`Empréstimo ${item.id} indisponível`} className="min-w-0 break-words rounded-xl border border-border bg-card p-4 text-card-foreground">
           <h3 className="font-semibold">Empréstimo #{item.id}</h3>
-          <p className="mt-2 text-sm leading-relaxed">{item.message}</p>
-          <p className="mt-2 text-sm text-muted-foreground">Cliente, contato, valores e ações não estão disponíveis. Não cadastre novamente.</p>
+          <p className="mt-2 text-sm leading-relaxed">Registro encontrado: empréstimo #{item.id} detectado nesta consulta; seus vínculos e dados financeiros não puderam ser confirmados.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Cliente, contato, valores e ações permanecem indisponíveis. Use Atualizar consulta segura para conferir; não recadastre a mesma dívida.</p>
         </article> :
         <article key={item.id} aria-label={`Empréstimo ${item.id} — ${item.clienteNome}`} className="min-w-0 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:p-5">
           <header className="min-w-0 space-y-3 border-b border-border pb-4">
@@ -110,7 +117,7 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
                 <p className="mt-1 text-xs text-muted-foreground">Referência da consulta: <time dateTime={item.resumoParcelas.dataReferencia}>{dataCivil(item.resumoParcelas.dataReferencia)}</time></p>
                 {item.resumoParcelas.arquivadas > 0 && <p className="mt-1 text-xs text-muted-foreground">Arquivo é um atributo separado: não representa pagamento ou cancelamento.</p>}
               </div>
-            </> : <p className="mt-2 text-sm text-muted-foreground">Resumo de parcelas indisponível nesta leitura.</p>}
+            </> : <p className="mt-2 text-sm text-muted-foreground">Resumo de parcelas não confirmado nesta leitura; isso não comprova ausência de parcelas ou vencimentos.</p>}
           </div>
           <div className="mt-4 space-y-1 text-sm leading-relaxed">
             <p>Obrigação registrada51: {referenciaMonetaria51(item.obrigacaoAtual)}</p>
@@ -130,14 +137,17 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
         </article>;
   return <section aria-label="Consulta segura de empréstimos" className="min-w-0 space-y-5">
     <p role="status" className="text-sm text-muted-foreground">Modo de leitura segura. Esta consulta não autoriza recebimentos nem alterações financeiras.</p>
-    {data.warning && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-relaxed">{data.warning}</p>}
+    {consultaParcial && <div className="space-y-2">
+      <ObservacaoDisponibilidade109 tipo="parcial" compacta />
+      <p className="text-sm leading-relaxed text-muted-foreground">Dados financeiros, resumos ou organização sinalizados como indisponíveis não confirmam ausência. Use Atualizar consulta segura; operações financeiras exigem validação própria na ficha.</p>
+    </div>}
     <div className="flex flex-wrap gap-3 items-center justify-between">
       <h2 className="min-w-0 text-sm font-semibold leading-relaxed">Empréstimos: {data.coverage.scopedContracts} no escopo; {data.coverage.validatedContracts} validados; {data.coverage.unavailableContracts} indisponíveis</h2>
       <button type="button" disabled={isFetching || loteEmCurso || etiquetasEmCurso} onClick={() => { if (!loteEmCurso && !etiquetasEmCurso) { limparSelecao(); onRefresh(); } }} className="min-h-11 rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Atualizar consulta segura</button>
     </div>
     <div aria-label="Totais validados somente" className="rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5">
       <h3 className="mb-3 text-sm font-semibold">Totais — validados somente</h3>
-      {totals === null ? <p>Valores indisponíveis: nenhum empréstimo deste escopo pôde ser validado.</p> : <div className="grid gap-3 sm:grid-cols-3">
+      {totals === null ? <p>Valores não confirmados nesta consulta; indisponível não significa saldo zero.</p> : <div className="grid gap-3 sm:grid-cols-3">
         <p className="min-w-0 break-words rounded-lg bg-muted/40 p-3 tabular-nums">Capital (validados somente): {moeda(totals.capital)}</p>
         <p className="min-w-0 break-words rounded-lg bg-muted/40 p-3 tabular-nums">A receber (validados somente): {moeda(totals.totalReceber)}</p>
         <p className="min-w-0 break-words rounded-lg bg-muted/40 p-3 tabular-nums">Recebido (validados somente): {moeda(totals.totalPago)}</p>

@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useContext, useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { ArrowLeft, ShieldAlert, Upload, X, User, MapPin, FileText, Camera } from "lucide-react";
 import { Link } from "wouter";
+import { ContextoObservacoes109, ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 
 const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"
@@ -48,6 +49,7 @@ function formatPhone(value: string) {
 }
 
 export default function BlacklistNova() {
+  const observacoesAtivas109 = useContext(ContextoObservacoes109);
   const [, navigate] = useLocation();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -139,6 +141,7 @@ export default function BlacklistNova() {
       });
 
       // Upload das fotos
+      let fotosNaoConfirmadas109 = false; // Somente apresentação; não controla o envio.
       for (const foto of fotos) {
         try {
           await adicionarFoto.mutateAsync({
@@ -147,11 +150,19 @@ export default function BlacklistNova() {
             mimeType: foto.mimeType,
           });
         } catch (err) {
+          fotosNaoConfirmadas109 = true;
           console.warn("Erro ao fazer upload de foto:", err);
         }
       }
 
-      toast.success("Registro incluído com sucesso!", { description: `${form.nome} foi adicionado à blacklist CobraPro` });
+      if (fotosNaoConfirmadas109) {
+        toast.warning("Inclusão do registro confirmada; fotos não confirmadas", {
+          description: <><ContextoObservacoes109.Provider value={observacoesAtivas109}><ObservacaoDisponibilidade109 tipo="parcial" compacta /></ContextoObservacoes109.Provider><p>O registro foi confirmado pelo recibo de inclusão, mas uma ou mais fotos não tiveram confirmação. Confira Meus Registros; não refaça a inclusão nem reenvie fotos para corrigir este aviso. Se a dúvida persistir, consulte o responsável.</p></>,
+          duration: 10000,
+        });
+      } else {
+        toast.success("Inclusão do registro confirmada", { description: "Esta confirmação se refere ao registro; confira as fotos em Meus Registros antes de qualquer novo envio." });
+      }
 
       navigate("/blacklist");
     } catch (err: unknown) {
@@ -183,6 +194,13 @@ export default function BlacklistNova() {
           </div>
         </div>
       </div>
+
+      {criar.isError && (
+        <div>
+          <ObservacaoDisponibilidade109 tipo="consulta" />
+          <p className="text-sm text-muted-foreground">Resultado da inclusão não confirmado. Não repita o envio. Confira Meus Registros antes de outra ação; se não puder confirmar, consulte o responsável.</p>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Dados do Devedor */}
@@ -445,7 +463,7 @@ export default function BlacklistNova() {
 
             {fotos.length > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
-                {fotos.length} foto(s) selecionada(s). As fotos serão enviadas ao salvar.
+                {fotos.length} foto(s) selecionada(s). As fotos serão enviadas ao salvar. Seleção e prévia não confirmam upload; uma foto não confirmada não pede refazer a inclusão do registro nem reenviar a foto.
               </p>
             )}
           </CardContent>

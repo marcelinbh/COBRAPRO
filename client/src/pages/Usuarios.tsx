@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Users, Plus, Edit, TrendingUp, DollarSign, AlertTriangle, Award } from "lucide-react";
+import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 
 const PERFIL_LABELS: Record<string, string> = {
   admin: "Admin",
@@ -32,6 +33,12 @@ function formatMoeda(v: number | string | null | undefined) {
   return new Intl.NumberFormat(i18n.language === "es" ? "es-ES" : "pt-BR", { style: "currency", currency: "BRL" }).format(n);
 }
 
+// Apenas apresentação: não adapta campos REST nem modifica valores enviados.
+function campoFinanceiroConfirmado109(valor: unknown) {
+  return (typeof valor === "number" || (typeof valor === "string" && valor.trim() !== ""))
+    && Number.isFinite(Number(valor));
+}
+
 export default function Usuarios() {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<"lista" | "performance">("lista");
@@ -40,9 +47,9 @@ export default function Usuarios() {
   const [mesSelecionado] = useState(new Date().getMonth() + 1);
   const [anoSelecionado] = useState(new Date().getFullYear());
 
-  const { data: cobradores = [], refetch, isPending: listaPendente, isFetching: buscandoLista, isError: erroLista } = trpc.cobradores.list.useQuery();
+  const { data: cobradores = [], refetch, isPending: listaPendente, isFetching: buscandoLista, isError: erroLista, isSuccess: listaConfirmada } = trpc.cobradores.list.useQuery();
   const carregandoLista = listaPendente || buscandoLista;
-  const { data: performance = [], refetch: refetchPerformance, isPending: performancePendente, isFetching: buscandoPerformance, isError: erroPerformance } = trpc.cobradores.performance.useQuery({
+  const { data: performance = [], refetch: refetchPerformance, isPending: performancePendente, isFetching: buscandoPerformance, isError: erroPerformance, isSuccess: performanceConfirmada } = trpc.cobradores.performance.useQuery({
     mes: mesSelecionado,
     ano: anoSelecionado,
   });
@@ -94,6 +101,29 @@ export default function Usuarios() {
     }
   }
 
+  const camposFinanceirosNaoConfirmados = !carregandoLista && listaConfirmada && cobradores.some((k) =>
+    !campoFinanceiroConfirmado109(k.limiteEmprestimo) || !campoFinanceiroConfirmado109(k.comissaoPercentual));
+  const camposEdicaoNaoConfirmados = editando != null && editando.id != null &&
+    (!campoFinanceiroConfirmado109(editando.limiteEmprestimo) || !campoFinanceiroConfirmado109(editando.comissaoPercentual));
+  const operacaoPendente = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
+  const leituraParcial = (!carregandoLista && listaConfirmada && !carregandoPerformance && erroPerformance)
+    || (!carregandoPerformance && performanceConfirmada && !carregandoLista && erroLista);
+  // submittedAt já pertence às mutations; evita exibir um erro antigo após uma solicitação posterior.
+  const ultimaMutacao = deleteMutation.submittedAt > Math.max(createMutation.submittedAt, updateMutation.submittedAt)
+    ? deleteMutation
+    : updateMutation.submittedAt > createMutation.submittedAt ? updateMutation : createMutation;
+  const codigoErroOperacao = ultimaMutacao.error?.data?.code;
+  const observacaoOperacao = operacaoPendente ? (
+    <p role="status" className="text-sm text-muted-foreground">Operação em andamento. Aguarde a confirmação; não envie novamente. Fechar a janela não confirma cancelamento.</p>
+  ) : ultimaMutacao.isError && codigoErroOperacao === "NOT_FOUND" ? (
+    <p role="alert" className="text-sm text-muted-foreground">O cobrador selecionado não foi encontrado no escopo desta conta. Reconsulte a lista; isso não comprova exclusão nem autoriza buscar em outra conta ou recadastrar.</p>
+  ) : ultimaMutacao.isError && codigoErroOperacao !== "BAD_REQUEST" ? (
+    <div>
+      <ObservacaoDisponibilidade109 tipo="consulta" compacta />
+      <p role="alert" className="text-sm text-muted-foreground">Não foi possível confirmar o resultado da última solicitação. Reconsulte a lista e solicite conferência se a dúvida persistir; uma consulta vazia não comprova que nada foi gravado. Não reenvie o cadastro, a edição ou a desativação.</p>
+    </div>
+  ) : null;
+
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
@@ -109,6 +139,8 @@ export default function Usuarios() {
           <Plus className="w-4 h-4 mr-2" /> Novo Cobrador
         </Button>
       </div>
+
+      {!modalOpen && observacaoOperacao}
 
       {/* Tabs */}
       <div className="flex gap-2 border-b border-border">
@@ -126,6 +158,14 @@ export default function Usuarios() {
         </button>
       </div>
 
+      {!modalOpen && (leituraParcial || (tab === "lista" && camposFinanceirosNaoConfirmados)) && (
+        <div>
+          <ObservacaoDisponibilidade109 tipo="parcial" compacta />
+          {leituraParcial && <p className="text-sm text-muted-foreground">A {erroLista ? "lista de cobradores" : "performance"} não pôde ser confirmada, embora a outra consulta tenha retornado. Uma leitura não substitui a outra; use a reconsulta da aba afetada, sem repetir operações.</p>}
+          {tab === "lista" && camposFinanceirosNaoConfirmados && <p className="text-sm text-muted-foreground">Cobradores foram retornados, mas limite ou comissão de alguns registros não puderam ser validados nesta apresentação. Os campos sinalizados como não confirmados não representam zero. Preserve os cadastros e solicite conferência antes de corrigir esses valores; não recadastre para remover o aviso.</p>}
+        </div>
+      )}
+
       {tab === "lista" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {carregandoLista && (
@@ -133,18 +173,20 @@ export default function Usuarios() {
           )}
           {erroLista && !carregandoLista && (
             <div role="alert" className="col-span-full text-center py-12 text-muted-foreground">
-              <p>Não foi possível carregar os cobradores.</p>
-              <Button onClick={() => refetch({ cancelRefetch: false })} disabled={buscandoLista} variant="outline" className="mt-4">Tentar novamente</Button>
+              <p>Não foi possível confirmar a lista de cobradores desta conta. Isso não comprova ausência ou perda de registros.</p>
+              {ultimaMutacao.isSuccess && <p className="mt-2">A última operação recebeu confirmação; a falha desta leitura não desfaz essa confirmação.</p>}
+              <p className="mt-2">Reconsultar lista atualiza apenas a leitura; não repete operações.</p>
+              <Button onClick={() => refetch({ cancelRefetch: false })} disabled={buscandoLista} variant="outline" className="mt-4">Reconsultar lista</Button>
             </div>
           )}
-          {!carregandoLista && !erroLista && cobradores.length === 0 && (
+          {!carregandoLista && listaConfirmada && cobradores.length === 0 && (
             <div className="col-span-full text-center py-12 text-muted-foreground">
               <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
-              <p>Nenhum cobrador cadastrado ainda.</p>
-              <Button onClick={abrirNovo} variant="outline" className="mt-4">Adicionar primeiro cobrador</Button>
+              <p>Nenhum cobrador retornado para esta conta nesta consulta.</p>
+              <Button onClick={abrirNovo} variant="outline" className="mt-4">Adicionar cobrador</Button>
             </div>
           )}
-          {!carregandoLista && !erroLista && cobradores.map((k) => (
+          {!carregandoLista && listaConfirmada && cobradores.map((k) => (
             <Card key={k.id} className={`border-border bg-card ${!k.ativo ? "opacity-50" : ""}`}>
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">
@@ -165,11 +207,11 @@ export default function Usuarios() {
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">{t('users.commission')}</p>
-                    <p className="text-foreground font-medium">{parseFloat(k.comissaoPercentual ?? "0").toFixed(1)}%</p>
+                    <p className="text-foreground font-medium">{campoFinanceiroConfirmado109(k.comissaoPercentual) ? `${parseFloat(k.comissaoPercentual ?? "0").toFixed(1)}%` : "Não confirmado"}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">Limite</p>
-                    <p className="text-foreground font-medium">{formatMoeda(k.limiteEmprestimo)}</p>
+                    <p className="text-foreground font-medium">{campoFinanceiroConfirmado109(k.limiteEmprestimo) ? formatMoeda(k.limiteEmprestimo) : "Não confirmado"}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">Status</p>
@@ -205,17 +247,18 @@ export default function Usuarios() {
           )}
           {erroPerformance && !carregandoPerformance && (
             <div role="alert" className="text-center py-12 text-muted-foreground">
-              <p>Não foi possível carregar a performance.</p>
-              <Button onClick={() => refetchPerformance({ cancelRefetch: false })} disabled={buscandoPerformance} variant="outline" className="mt-4">Tentar novamente</Button>
+              <p>Não foi possível validar a performance desta conta. Não interprete esta falha como valores zerados ou ausência de movimentos.</p>
+              <p className="mt-2">Reconsultar performance atualiza apenas a leitura; não repete operações nem confirma o resultado de uma gravação.</p>
+              <Button onClick={() => refetchPerformance({ cancelRefetch: false })} disabled={buscandoPerformance} variant="outline" className="mt-4">Reconsultar performance</Button>
             </div>
           )}
-          {!carregandoPerformance && !erroPerformance && performance.length === 0 && (
+          {!carregandoPerformance && performanceConfirmada && performance.length === 0 && (
             <div className="text-center py-12 text-muted-foreground">
               <TrendingUp className="w-12 h-12 mx-auto mb-3 opacity-30" />
-              <p>{t('users.noPerformanceData')}</p>
+              <p>Nenhum cobrador ativo retornado para compor a performance desta conta. Isso não confirma ausência de contratos ou pagamentos.</p>
             </div>
           )}
-          {!carregandoPerformance && !erroPerformance && performance.map((p) => (
+          {!carregandoPerformance && performanceConfirmada && performance.map((p) => (
             <Card key={p.koletor.id} className="border-border bg-card">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -286,9 +329,10 @@ export default function Usuarios() {
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="bg-card border-border max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editando ? t('users.editUser') : t('users.newUser')}</DialogTitle>
+            <DialogTitle>{editando ? "Editar Cobrador" : "Novo Cobrador"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            {modalOpen && observacaoOperacao}
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <Label>Nome *</Label>
@@ -315,6 +359,12 @@ export default function Usuarios() {
                   </SelectContent>
                 </Select>
               </div>
+              {camposEdicaoNaoConfirmados && (
+                <div className="col-span-2">
+                  <ObservacaoDisponibilidade109 tipo="registro" compacta />
+                  <p className="text-sm text-muted-foreground">Cobrador {editando.nome} (ID {editando.id}) encontrado. Limite ou comissão não puderam ser validados nesta apresentação; os valores iniciais destes campos não confirmam os valores cadastrados. Não use esses campos para correção sem conferência e não recadastre o cobrador.</p>
+                </div>
+              )}
               <div>
                 <Label>{t('users.commissionPercent')}</Label>
                 <Input type="number" value={form.comissaoPercentual} onChange={(e) => setForm({ ...form, comissaoPercentual: parseFloat(e.target.value) || 0 })} className="bg-background border-border" />
@@ -331,7 +381,7 @@ export default function Usuarios() {
             <div className="flex gap-2 justify-end">
               <Button variant="outline" onClick={() => setModalOpen(false)}>Cancelar</Button>
               <Button onClick={salvar} disabled={createMutation.isPending || updateMutation.isPending}>
-                {editando ? "Salvar" : "Criar Usuário"}
+                {editando ? "Salvar" : "Criar Cobrador"}
               </Button>
             </div>
           </div>
