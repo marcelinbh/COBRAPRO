@@ -188,6 +188,9 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
   useEffect(() => {
     escopoObservacaoUpload109.current += 1;
     setUploadNaoConfirmado(false);
+    // A nova geração não herda o busy de writers que continuam no escopo anterior.
+    setUploadingFoto(false);
+    setUploadingDoc(false);
     if (clienteEditar) {
       setNome(clienteEditar.nome || "");
       setCpf(clienteEditar.cpfCnpj || "");
@@ -256,10 +259,16 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
       const preview = URL.createObjectURL(file);
       setFotoPreview(preview);
       const url = await uploadFile(file, "clientes/fotos");
+      if (escopoObservacaoUpload109.current !== escopoUpload109) return;
       setFotoUrl(url);
       toast.success(t('toast_success.foto_carregada'));
-    } catch { if (escopoObservacaoUpload109.current === escopoUpload109) setUploadNaoConfirmado(true); toast.error(t('toast_error.erro_ao_fazer_upload_da_foto')); }
-    setUploadingFoto(false);
+    } catch {
+      if (escopoObservacaoUpload109.current !== escopoUpload109) return;
+      setUploadNaoConfirmado(true);
+      toast.error(t('toast_error.erro_ao_fazer_upload_da_foto'));
+    } finally {
+      if (escopoObservacaoUpload109.current === escopoUpload109) setUploadingFoto(false);
+    }
   };
 
   // Upload de documentos
@@ -281,11 +290,17 @@ function NovoClienteModal({ open, onClose, onSuccess, clienteEditar }: NovoClien
           descricao: docDescricao || undefined,
         });
       }
+      if (escopoObservacaoUpload109.current !== escopoUpload109) return;
       setDocumentos(prev => [...prev, ...novos]);
       setDocDescricao("");
       toast.success(`${novos.length} documento(s) enviado(s)!`);
-    } catch { if (escopoObservacaoUpload109.current === escopoUpload109) setUploadNaoConfirmado(true); toast.error(t('toast_error.erro_ao_fazer_upload_dos_documentos')); }
-    setUploadingDoc(false);
+    } catch {
+      if (escopoObservacaoUpload109.current !== escopoUpload109) return;
+      setUploadNaoConfirmado(true);
+      toast.error(t('toast_error.erro_ao_fazer_upload_dos_documentos'));
+    } finally {
+      if (escopoObservacaoUpload109.current === escopoUpload109) setUploadingDoc(false);
+    }
   };
 
   const removerDocumento = (idx: number) => {

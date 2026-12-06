@@ -119,7 +119,7 @@ describe('Clientes109 real AST upload observation scope (not ReactDOM/E2E)', () 
   it('close and reopen of the same client ignores a late photo observation', async () => {
     const h = harness109(); const client = { id: 1, nome: 'A' }; h.change(client); const operation = h.probe.photo(photo);
     h.change(client, false); h.change(client, true); h.pending[0].reject(new Error('late')); await operation;
-    expect(h.state.setUploadNaoConfirmado).toBe(false); expect(h.toasts).toEqual([{ kind: 'error', text: 'toast_error.erro_ao_fazer_upload_da_foto' }]);
+    expect(h.state.setUploadNaoConfirmado).toBe(false); expect(h.toasts).toEqual([]);
   });
   it('A to B ignores a late document observation', async () => {
     const h = harness109(); h.change({ id: 1, nome: 'A' }); const operation = h.probe.documents([document109]);
@@ -133,6 +133,6 @@ describe('Clientes109 real AST upload observation scope (not ReactDOM/E2E)', () 
   });
   it('unmount cleanup ignores a late flag without claiming backend cancellation', async () => {
     const h = harness109(); const operation = h.probe.photo(photo); h.unmount(); h.pending[0].reject(new Error('late')); await operation;
-    expect(h.state.setUploadNaoConfirmado).toBe(false); expect(h.state.setUploadingFoto).toBe(false); expect(h.toasts).toHaveLength(1);
+    expect(h.state.setUploadNaoConfirmado).toBe(false); expect(h.state.setUploadingFoto).toBe(true); expect(h.toasts).toHaveLength(0);
   });
 });
