@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { intent115Schema, type Intent115 } from '../../../shared/reconciliacao115';
 import { loadJournal115, saveJournal115, clearJournal115 } from '@/lib/reconciliacao115Journal';
+import { TutorialVerificacao117 } from '@/components/TutorialVerificacao117';
+import { evidenciaOpcional117 } from '../../../shared/evidenciaOpcional117';
 
 /** Nunca monta leitura financeira enquanto a sessão está indefinida ou em revalidação. */
 export default function ReconciliacaoVinculos115() {
@@ -70,7 +72,7 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
     quote.data.contratoId === contratoId && quote.data.contaId === contaId ? quote.data : undefined;
   const resetQuote = () => { setQuoteRequest(null); setConfirmedChoice(false); };
   const chosen = freshList?.contratos.find(c => c.contratoId === contratoId);
-  const applyEnabled = !frozen && !!freshList && chosen?.estado === 'pendente' && !!freshQuote?.elegivel && confirmedChoice && motivo.trim().length >= 20 && evidencia.trim().length >= 20;
+  const applyEnabled = !frozen && !!freshList && chosen?.estado === 'pendente' && !!freshQuote?.elegivel && confirmedChoice && motivo.trim().length >= 20 && evidencia.trim().length <= 1000;
 
   const finish = async (intent: Intent115, message: string) => {
     if (!active.current) return;
@@ -104,7 +106,7 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
       else {
         if (!applyEnabled || !freshQuote || contratoId === null) return;
         intent = intent115Schema.parse({ idempotencyKey: crypto.randomUUID(), contratoId, contaId,
-          estadoHash: freshQuote.estadoHash, motivo: motivo.trim(), evidencia: evidencia.trim() });
+          estadoHash: freshQuote.estadoHash, motivo: motivo.trim(), evidencia: evidenciaOpcional117(evidencia) });
         saveJournal115(window.sessionStorage, owner, scope, intent);
         setJournal({ intent, error: '' });
       }
@@ -136,7 +138,7 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
 
   return <section className="space-y-5">
     <div><h1 className="text-2xl font-bold">Corrigir vínculos antigos</h1>
-      <p className="text-sm text-muted-foreground">Associação documentada à conta de Caixa da sua empresa. Esta operação não altera valores, pagamentos ou saldos.</p>
+      <p className="text-sm text-muted-foreground">Associação à conta de Caixa original confirmada pelo responsável da sua empresa. Documento é opcional. Esta operação não altera valores, pagamentos ou saldos.</p>
       <a className="text-sm underline" href="/emprestimos">Voltar aos empréstimos</a></div>
     {notice && <p role="status" className="rounded-lg border p-3">{notice}</p>}
     {journal.error && <p role="alert" className="rounded-lg border border-destructive p-3">{journal.error}</p>}
@@ -152,7 +154,7 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
         <p className="text-sm">{freshList.total} contrato(s) encontrados. Página com {freshList.contratos.length} registro(s).</p>
         {!freshList.total && <p>Nenhum contrato com conta ausente foi encontrado nesta consulta. Isso não certifica os demais campos financeiros.</p>}
         <div className="space-y-2">{freshList.contratos.map(c => <div key={c.contratoId} className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-3">
-          <div><p className="font-medium">Contrato #{c.contratoId}</p><p className="text-sm text-muted-foreground">{c.motivo}</p>
+          <div><p className="font-medium">Contrato #{c.contratoId}</p><p className="text-sm text-muted-foreground">{c.motivo === 'selecao_e_documentacao_humana_obrigatorias' ? 'Conta original a confirmar pelo responsável. Documento é opcional.' : c.motivo}</p>
             {!!c.candidatas.length && <p className="text-sm">Referências encontradas: {c.candidatas.map(a => `${a.nome} (#${a.id})`).join(', ')}. Não comprovam sozinhas a conta original.</p>}</div>
           <Button variant="outline" disabled={frozen || c.estado !== 'pendente'} onClick={() => { setContratoId(c.contratoId); setConta(''); setMotivo(''); setEvidencia(''); resetQuote(); setNotice(''); }}>Conferir vínculo</Button>
         </div>)}</div>
@@ -161,22 +163,23 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
       </>}
       <Button variant="outline" disabled={busy || list.isFetching} onClick={() => void list.refetch()}>Atualizar vínculos</Button>
     </CardContent></Card>
-    {contratoId !== null && <Card><CardHeader><CardTitle>Documentar a conta do contrato #{contratoId}</CardTitle></CardHeader><CardContent className="space-y-4">
-      <label className="block space-y-1"><span>Conta de Caixa comprovada</span>
+    {!journal.intent && !journal.error && <TutorialVerificacao117 key={`${owner}:${scope}:${contratoId ?? 'nenhum'}`} contratoId={contratoId} disabled={frozen || !freshList || !chosen} />}
+    {contratoId !== null && <Card><CardHeader><CardTitle>Confirmar a conta do contrato #{contratoId}</CardTitle></CardHeader><CardContent className="space-y-4">
+      <label className="block space-y-1"><span>Conta de Caixa original</span>
         <select className="w-full rounded-md border bg-background p-2" value={conta} disabled={frozen || !freshList || !chosen} onChange={e => { setConta(e.target.value); resetQuote(); }}>
           <option value="">Selecione a conta da própria empresa</option>{freshList?.contas.map(a => <option key={a.id} value={a.id}>{a.nome} (#{a.id})</option>)}
         </select></label>
       <label className="block space-y-1"><span>Motivo da correção</span><Textarea value={motivo} disabled={frozen} minLength={20} maxLength={500} onChange={e => { setMotivo(e.target.value); setConfirmedChoice(false); }} placeholder="Explique a informação original que está sendo corrigida (mínimo 20 caracteres)." /></label>
-      <label className="block space-y-1"><span>Referência do documento ou registro original</span><Textarea value={evidencia} disabled={frozen} minLength={20} maxLength={1000} onChange={e => { setEvidencia(e.target.value); setConfirmedChoice(false); }} placeholder="Identifique o documento e a data que comprovam esta conta. Não inclua senhas ou dados de cartão." /></label>
-      <p className="text-sm text-muted-foreground">Não selecione uma conta só porque é a única disponível. Se faltar documentação, preserve o contrato até recuperar essa informação específica.</p>
+      <label className="block space-y-1"><span>Documento ou registro original (opcional)</span><Textarea value={evidencia} disabled={frozen} maxLength={1000} onChange={e => { setEvidencia(e.target.value); setConfirmedChoice(false); }} placeholder="Se tiver, informe uma referência do documento ou registro. Pode deixar vazio. Não inclua senhas ou dados de cartão." /></label>
+      <p className="text-sm text-muted-foreground">Sem documento, você pode confirmar a conta original como responsável. Será registrado: “Sem documento informado. Conta original confirmada pelo responsável nesta operação.” Não selecione uma conta só porque é a única disponível; se não souber a origem, confira com o responsável antes de continuar.</p>
       <Button variant="outline" disabled={frozen || !freshList || !chosen || !Number.isInteger(contaId) || contaId <= 0 || quote.isFetching} onClick={() => {
         if (quoteRequest?.contratoId === contratoId && quoteRequest.contaId === contaId) void quote.refetch();
         else setQuoteRequest({ sessionScope: scope, contratoId, contaId });
       }}>Conferir possibilidade de correção</Button>
       {quoteRequest && (quote.isFetching ? <p role="status">Conferindo os vínculos atuais, sem alterá-los...</p> : quote.isError ? <p role="alert">Não foi possível confirmar a correção. Nenhuma alteração foi autorizada por esta consulta.</p> : freshQuote ? <div className="space-y-3">
-        <p role="status">{freshQuote.motivo} {freshQuote.elegivel && `Parcelas com conta ausente a vincular: ${freshQuote.parcelasVincular}.`}</p>
+        <p role="status">{freshQuote.motivo === 'selecao_e_documentacao_humana_obrigatorias' ? 'Vínculo elegível para confirmação do responsável. Documento é opcional.' : freshQuote.motivo} {freshQuote.elegivel && `Parcelas com conta ausente a vincular: ${freshQuote.parcelasVincular}.`}</p>
         {freshQuote.elegivel && <label className="flex items-start gap-2"><input type="checkbox" checked={confirmedChoice} disabled={frozen} onChange={e => setConfirmedChoice(e.target.checked)} />
-          <span>Confirmo que a documentação indicada comprova a conta selecionada para este contrato. Esta é uma correção específica de vínculo, não um novo pagamento.</span></label>}
+          <span>Confirmo, como responsável, que a conta selecionada é a conta original deste contrato. O documento é opcional; se não for informado, o registro indicará essa ausência. Esta é uma correção específica de vínculo, não um novo pagamento.</span></label>}
       </div> : null)}
       <Button disabled={!applyEnabled} onClick={() => void send()}>Registrar correção de vínculo</Button>
     </CardContent></Card>}

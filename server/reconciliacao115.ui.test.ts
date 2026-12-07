@@ -7,6 +7,7 @@ import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import { intent115Schema, type Intent115, type Lista115, type Quote115 } from '../shared/reconciliacao115';
 import { loadJournal115, saveJournal115, clearJournal115 } from '../client/src/lib/reconciliacao115Journal';
+import { evidenciaOpcional117 } from '../shared/evidenciaOpcional117';
 
 /** AST/VM + SSR/handler tests ONLY: no browser, E2E, network, SQL or production.
  * Production frontend modules are NEVER imported (nor their transitive secrets).
@@ -35,7 +36,9 @@ function evaluate(text: string, bindings: Record<string, unknown>) {
 const Button = ({ variant: _variant, ...props }: any) => React.createElement('button', props);
 const Card = (props: any) => React.createElement('div', props);
 const Textarea = (props: any) => React.createElement('textarea', props);
-const primitives = { Button, Card, CardContent: Card, CardHeader: Card, CardTitle: Card, Textarea };
+const tutorialSource = fs.readFileSync(new URL('../client/src/components/TutorialVerificacao117.tsx', import.meta.url), 'utf8');
+const TutorialVerificacao117 = evaluate(declarations(tutorialSource, ['TutorialVerificacao117']), { Button, useState: React.useState }).TutorialVerificacao117;
+const primitives = { Button, Card, CardContent: Card, CardHeader: Card, CardTitle: Card, Textarea, TutorialVerificacao117 };
 const owner = 41;
 const scope = 'a'.repeat(64);
 const otherScope = 'b'.repeat(64);
@@ -117,7 +120,7 @@ function form115(storage = storage115(), props: { owner: number; scope: string; 
   };
   const api = evaluate(declarations(source, ['Formulario115']), {
     ...primitives, trpc, useState, useEffect, useRef, intent115Schema,
-    loadJournal115, saveJournal115, clearJournal115, window: { sessionStorage: storage }, crypto: { randomUUID },
+    loadJournal115, saveJournal115, clearJournal115, evidenciaOpcional117, window: { sessionStorage: storage }, crypto: { randomUUID },
   });
   let tree: React.ReactNode;
   const render = () => {
@@ -301,17 +304,23 @@ describe('reconciliacao115 UI real AST/VM: local contracts, no browser/productio
     expect(h.apply).not.toHaveBeenCalled();
   });
 
-  it('requires both trimmed documents >=20 characters and fresh explicit confirmation after edits/account changes', async () => {
+  it('requires a trimmed reason >=20 and fresh explicit confirmation, but the document is optional117', async () => {
     const h = form115(); await prepare(h);
     const confirm = () => h.change(h.find(e => e.type === 'input' && e.props.type === 'checkbox'), true);
-    for (const [motivo, evidencia] of [['x'.repeat(19), 'y'.repeat(20)], ['x'.repeat(20), 'y'.repeat(19)], [' '.repeat(22), 'y'.repeat(20)]]) {
+    for (const [motivo, evidencia] of [['x'.repeat(19), 'y'.repeat(20)], ['x'.repeat(20), 'y'.repeat(1001)], [' '.repeat(22), 'y'.repeat(20)]]) {
       docs(h, motivo, evidencia); confirm();
       expect(h.button(applyLabel).props.disabled).toBe(true);
     }
     docs(h, ` ${'x'.repeat(20)} `, ` ${'y'.repeat(20)} `);
     expect(h.button(applyLabel).props.disabled).toBe(true);
     confirm(); expect(h.button(applyLabel).props.disabled).toBe(false);
-    expect(h.all().filter(e => e.type === Textarea).every(e => e.props.minLength === 20)).toBe(true);
+    expect(h.find(e => e.type === Textarea && e.props.maxLength === 500).props.minLength).toBe(20);
+    const document = h.find(e => e.type === Textarea && e.props.maxLength === 1000);
+    expect(document.props.minLength).toBeUndefined(); expect(document.props.required).not.toBe(true);
+    for (const reference of ['', ' ', 'abc']) {
+      docs(h, 'x'.repeat(20), reference); expect(h.button(applyLabel).props.disabled).toBe(true);
+      confirm(); expect(h.button(applyLabel).props.disabled).toBe(false);
+    }
     h.change(h.find(e => e.type === 'select'), '10');
     expect(h.quoteQuery.mock.calls.at(-1)?.[1]).toMatchObject({ enabled: false });
     expect(h.button(applyLabel).props.disabled).toBe(true);
@@ -478,5 +487,53 @@ describe('reconciliacao115 UI real AST/VM: local contracts, no browser/productio
     expect(storage.removeItem).not.toHaveBeenCalled();
     expect(h.list.refetch).not.toHaveBeenCalled();
     expect(onSessionInvalid).not.toHaveBeenCalled();
+  });
+});
+
+describe('documento opcional117 — formulário real AST/VM, sem execução financeira', () => {
+  it.each(['', '   ', 'abc', ' Extrato original de novembro de 2026 '])('aceita referência %j somente após confirmação específica e salva descrição verdadeira', async reference => {
+    const h = form115(); await prepare(h);
+    docs(h, intent.motivo, reference);
+    expect(h.button(applyLabel).props.disabled).toBe(true);
+    h.button(applyLabel).props.onClick(); await settle();
+    expect(h.apply).not.toHaveBeenCalled();
+    h.change(h.find(e => e.type === 'input' && e.props.type === 'checkbox'), true);
+    expect(h.button(applyLabel).props.disabled).toBe(false);
+    h.apply.mockRejectedValueOnce(new Error('Resposta local perdida'));
+    await h.click(applyLabel);
+    const saved = loadJournal115(h.storage, owner, scope)!;
+    expect(intent115Schema.safeParse(saved).success).toBe(true);
+    expect(saved).toMatchObject({ contratoId: 7, contaId: 9, motivo: intent.motivo, evidencia: evidenciaOpcional117(reference) });
+    if (!reference.trim()) {
+      expect(saved.evidencia).toBe('Sem documento informado. Conta original confirmada pelo responsável nesta operação.');
+      expect(saved.evidencia).not.toContain('comprova');
+    }
+    const first = JSON.stringify(h.apply.mock.calls[0][0]);
+    h.apply.mockRejectedValueOnce(new Error('Ainda sem resposta'));
+    await h.click('Reenviar o mesmo pedido');
+    expect(JSON.stringify(h.apply.mock.calls[1][0])).toBe(first);
+    expect(JSON.stringify(loadJournal115(h.storage, owner, scope))).toBe(JSON.stringify(saved));
+  });
+
+  it('sem documento não ignora lista/cotação stale, conflito, conta divergente ou pedido pendente', async () => {
+    const h = form115(); await prepare(h); docs(h, intent.motivo, '');
+    h.change(h.find(e => e.type === 'input' && e.props.type === 'checkbox'), true);
+    const cases: Array<() => () => void> = [
+      () => { h.list.isFetching = true; return () => { h.list.isFetching = false; }; },
+      () => { h.quote.isError = true; return () => { h.quote.isError = false; }; },
+      () => { h.quote.data!.elegivel = false; return () => { h.quote.data!.elegivel = true; }; },
+      () => { h.quote.data!.contaId = 10; return () => { h.quote.data!.contaId = 9; }; },
+      () => { h.list.data!.contratos[0].estado = 'conflito'; return () => { h.list.data!.contratos[0].estado = 'pendente'; }; },
+    ];
+    for (const change of cases) {
+      const restore = change(); h.render(); expect(h.button(applyLabel).props.disabled).toBe(true);
+      h.button(applyLabel).props.onClick(); await settle(); expect(h.apply).not.toHaveBeenCalled();
+      restore(); h.render(); expect(h.button(applyLabel).props.disabled).toBe(false);
+    }
+    h.apply.mockRejectedValueOnce(new Error('Sem confirmação'));
+    await h.click(applyLabel);
+    expect(h.button(applyLabel).props.disabled).toBe(true);
+    expect(h.button('Conferir vínculo').props.disabled).toBe(true);
+    expect(h.apply).toHaveBeenCalledTimes(1);
   });
 });
