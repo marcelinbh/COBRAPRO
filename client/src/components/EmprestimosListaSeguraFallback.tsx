@@ -21,10 +21,10 @@ export function EmprestimosListaSeguraFallback(_props: Props = {}) {
       <button type="button" disabled={auth.isFetching} onClick={() => { void auth.refetch(); }}>Confirmar sessão novamente</button>
     </section>;
   // Remount por owner; sem owner em input da RPC. Em auth revalidation o filho é desmontado.
-  return <ConsultaListaSegura key={owner} owner={owner} />;
+  return <ConsultaListaSegura key={owner} owner={owner} podeReconciliar={auth.data?.role === 'user'} />;
 }
 
-function ConsultaListaSegura({ owner }: { owner: number }) {
+function ConsultaListaSegura({ owner, podeReconciliar }: { owner: number; podeReconciliar: boolean }) {
   const safe = trpc.contratos.listLeituraSegura.useQuery(undefined, {
     enabled: true, retry: false, staleTime: 0, gcTime: 0, refetchOnMount: 'always',
   });
@@ -34,6 +34,7 @@ function ConsultaListaSegura({ owner }: { owner: number }) {
       <h1 className="text-2xl font-bold">Empréstimos — leitura segura</h1>
       <a href="/contratos/novo" className="rounded-lg bg-emerald-600 px-3 py-2 text-white">Novo empréstimo</a>
     </div>
+    {podeReconciliar && <a href="/reconciliacao-vinculos" className="inline-block text-sm underline">Corrigir vínculos antigos de Caixa</a>}
     {safe.isError || wrongOwner ? <div role="alert" className="space-y-3 rounded-lg border p-4">
       <p>Não foi possível confirmar a leitura segura para a sessão atual. Nenhum total ou ausência de dívida foi confirmado; a falha não determina a causa. Use Atualizar consulta segura para conferir. Não cadastre novamente uma dívida existente.</p>
       {wrongOwner && !safe.isError && <ObservacaoDisponibilidade109 tipo="consulta" compacta />}

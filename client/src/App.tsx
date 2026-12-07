@@ -26,7 +26,7 @@ const APP_ROUTES = [
   "/scores", "/veiculos", "/backup", "/install", "/analise-risco", "/vendas-telefone",
   "/assinaturas", "/whatsapp", "/perfil", "/relatorio-diario", "/inadimplencia",
   "/notificacoes-automaticas", "/onboarding", "/admin/login-logs", "/blacklist",
-  "/blacklist/nova", "/blacklist/meus", "/404",
+  "/blacklist/nova", "/blacklist/meus", "/reconciliacao-vinculos", "/404",
 ];
 
 if (typeof window !== "undefined") {
@@ -103,6 +103,7 @@ import AdminLoginLogs from "./pages/AdminLoginLogs";
 import Blacklist from "./pages/Blacklist";
 import BlacklistNova from "./pages/BlacklistNova";
 import BlacklistMeus from "./pages/BlacklistMeus";
+import ReconciliacaoVinculos115 from "./pages/ReconciliacaoVinculos115";
 
 // ─── Stable wrapper components (avoid inline functions in Route) ──────────────
 const DashboardPage = () => <DashboardLayout><Dashboard /></DashboardLayout>;
@@ -140,6 +141,7 @@ const AdminLoginLogsPage = () => <AdminLoginLogs />;
 const BlacklistPage = () => <DashboardLayout><Blacklist /></DashboardLayout>;
 const BlacklistNovaPage = () => <DashboardLayout><BlacklistNova /></DashboardLayout>;
 const BlacklistMeusPage = () => <DashboardLayout><BlacklistMeus /></DashboardLayout>;
+const ReconciliacaoVinculosPage = () => <DashboardLayout><ReconciliacaoVinculos115 /></DashboardLayout>;
 
 function Router() {
   return (
@@ -191,6 +193,7 @@ function Router() {
       <Route path="/blacklist" component={BlacklistPage} />
       <Route path="/blacklist/nova" component={BlacklistNovaPage} />
       <Route path="/blacklist/meus" component={BlacklistMeusPage} />
+      <Route path="/reconciliacao-vinculos" component={ReconciliacaoVinculosPage} />
 
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
