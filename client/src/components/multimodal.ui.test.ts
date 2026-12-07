@@ -528,3 +528,34 @@ describe("datas do cadastro sem campos vazios inesperados", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+describe("cadastro116 — centavos opcionais no formulário multimodal real", () => {
+  for (const modalidade of ["mensal", "semanal", "quinzenal", "diario", "tabela_price"] as const) {
+    it.each([["1000", "1000.00"], ["1000,50", "1000.50"], ["1000.50", "1000.50"], [" 1000,5 ", "1000.50"]])(`${modalidade}: %s mantém prévia e payload exatos`, async (entrada, esperado) => {
+      const r = await createUI(); fill(r, modalidade, { principal: entrada, taxa: "10,5" });
+      expect(r.text()).toContain("Valor do empréstimo (R$)");
+      expect(r.text()).toContain("Centavos são opcionais");
+      expect(r.text()).not.toContain("Principal (decimal)");
+      const input = r.nodes("input")[0];
+      expect(input.props.value).toBe(entrada); expect(input.props.placeholder).toBe("1000");
+      expect(input.props.inputMode).toBe("decimal"); expect(input.props.pattern).toBeUndefined();
+      expect(r.text()).toContain(`Prévia: principal ${esperado}`);
+      const calculo = calcularMultimodal(esperado, "10.50", 3, modalidade);
+      expect(r.text()).toContain(`total ${calculo.totalContrato}`);
+      await r.click("Confirmar cadastro");
+      const p = h.criar.mock.calls[0][0];
+      expect(p.valorPrincipal).toBe(esperado); expect(p.taxaJuros).toBe("10.50");
+      expect(p.clienteId).toBe(1); expect(p.contaCaixaId).toBe(3);
+      expect(p.multaAtraso).toBe("2.0000"); expect(p.jurosMoraDiario).toBe("0.0330");
+      expect(JSON.parse(data.get(key("criar"))!).payload).toEqual(p);
+      r.unmount(); const novamente = await createUI(); await novamente.click("Conferir/repetir");
+      expect(h.criar.mock.calls.map(c => c[0])).toEqual([p, p]);
+      expect(crypto.randomUUID).toHaveBeenCalledOnce();
+    });
+  }
+  it.each(["", " ", "0", "1000,001", "1.000,50", "1e3", "-1000"])("principal inválido %j continua editável, sem persistir ou enviar", async principal => {
+    const r = await createUI(); fill(r, "mensal", { principal }); await r.click("Confirmar cadastro");
+    expect(h.criar).not.toHaveBeenCalled(); expect(h.validar).not.toHaveBeenCalled(); expect(data.size).toBe(0);
+    expect(r.nodes("input")[0].props.value).toBe(principal);
+  });
+});

@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { cicloRpc, chaveIntencao, guardarIntencao, lerIntencao, dinheiroIntencao, escopoFinanceiroAtual, type IntencaoPersistida } from "./EmprestimoSeguroRpc";
+import { cicloRpc, chaveIntencao, guardarIntencao, lerIntencao, escopoFinanceiroAtual, type IntencaoPersistida } from "./EmprestimoSeguroRpc";
+import { valorCadastroEmprestimo116 } from "../../../shared/cadastroEmprestimo116";
 import type { EntradaEmprestimoProspectivo } from "../../../server/services/emprestimosRpc";
 import { assertRecoveryEvidence, canCloseRejectedIntent, recoveryRequest, type RecoveryEvidence } from "../../../shared/financialIntentRecovery";
 
@@ -58,7 +59,7 @@ export function EmprestimoSeguroCriar({ onSuccess }: { onSuccess: (id: number) =
         const vencimentos = datas.split(/[\s,;]+/).filter(Boolean);
         if (!clienteId || !contaId || !inicio || !vencimentos.length || vencimentos.length > 60) throw new Error("Cliente, conta, início e 1..60 datas civis são obrigatórios.");
         const payload: EntradaEmprestimoProspectivo = { idempotencyKey: crypto.randomUUID(), clienteId: Number(clienteId), contaCaixaId: Number(contaId),
-          modalidade: "mensal", tipoTaxa: "mensal", valorPrincipal: dinheiroIntencao(principal), taxaJuros: dinheiroIntencao(taxa),
+          modalidade: "mensal", tipoTaxa: "mensal", valorPrincipal: valorCadastroEmprestimo116(principal), taxaJuros: valorCadastroEmprestimo116(taxa),
           numeroParcelas: vencimentos.length, dataInicio: inicio, dataDesembolso: inicio, vencimentos };
         // TODA validação determinística do adaptador (agenda/catálogo/rateio) antes de persistir.
         const validation = await cicloRpc.validarCriacao.mutate(payload);
@@ -133,8 +134,8 @@ export function EmprestimoSeguroCriar({ onSuccess }: { onSuccess: (id: number) =
     </div> : <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
       <label><Label>Cliente</Label><select className="w-full border p-2 rounded bg-background" value={clienteId} onChange={e => setCliente(e.target.value)}><option value="">Selecione</option>{clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
       <label><Label>Conta de desembolso e recebimento</Label><select className="w-full border p-2 rounded bg-background" value={contaId} onChange={e => setConta(e.target.value)}><option value="">Selecione</option>{contas.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
-      <label><Label>Principal (decimal)</Label><Input value={principal} onChange={e => setPrincipal(e.target.value)} placeholder="1000.00" /></label>
-      <label><Label>Taxa mensal (%)</Label><Input value={taxa} onChange={e => setTaxa(e.target.value)} /></label>
+      <label><Label>Valor do empréstimo (R$)</Label><Input inputMode="decimal" value={principal} onChange={e => setPrincipal(e.target.value)} placeholder="1000" /><span className="text-xs text-muted-foreground">Centavos são opcionais. Ex.: 1000 ou 1000,50.</span></label>
+      <label><Label>Taxa mensal (%)</Label><Input inputMode="decimal" value={taxa} onChange={e => setTaxa(e.target.value)} /></label>
       <label><Label>Início = desembolso</Label><Input type="date" value={inicio} onChange={e => setInicio(e.target.value)} /></label>
       <label><Label>Vencimentos YYYY-MM-DD separados por vírgula</Label><Input value={datas} onChange={e => setDatas(e.target.value)} placeholder="2027-01-15, 2027-02-15" /></label>
     </fieldset>}

@@ -201,3 +201,28 @@ describe('cadastro normal: recuperação e isolamento sem gate de saldo', () => 
     form.props.onSuccess(31); expect(h.location).toHaveBeenCalledWith('/emprestimos/31');
   });
 });
+
+describe('cadastro116 — mensal anterior sem exigir casas decimais', () => {
+  it.each([['1000', '1000.00'], ['1000,50', '1000.50'], ['1000.50', '1000.50'], [' 1000,5 ', '1000.50']])('%s gera valor exato %s e preserva replay', async (entrada, esperado) => {
+    const r = await createUI(); fill(r, entrada, '10,5');
+    expect(r.text()).toContain('Valor do empréstimo (R$)'); expect(r.text()).toContain('Centavos são opcionais');
+    expect(r.text()).not.toContain('Principal (decimal)');
+    expect(r.nodes('input')[0].props.placeholder).toBe('1000');
+    expect(r.nodes('input')[0].props.value).toBe(entrada);
+    expect(r.nodes('input')[0].props.inputMode).toBe('decimal');
+    await r.click('Cadastrar empréstimo');
+    const p = h.criar.mock.calls[0][0];
+    expect(p.valorPrincipal).toBe(esperado); expect(p.taxaJuros).toBe('10.50');
+    expect(p.clienteId).toBe(1); expect(p.contaCaixaId).toBe(1);
+    expect(JSON.parse(data.get(chaveIntencao(h.user.id, 'criar'))!).payload).toEqual(p);
+    const novamente = await createUI(); await novamente.click('Conferir/repetir');
+    expect(h.criar.mock.calls.map(c => c[0])).toEqual([p, p]);
+  });
+  it.each(['', ' ', '0', '1000,001', '1.000,50', '1e3', '-1000'])('recusa %j sem enviar ou substituir por zero', async principal => {
+    const r = await createUI(); fill(r, principal); await r.click('Cadastrar empréstimo');
+    expect(h.criar).not.toHaveBeenCalled(); expect(data.size).toBe(0);
+    if (principal === '0') expect(h.validar).toHaveBeenCalledOnce();
+    else expect(h.validar).not.toHaveBeenCalled();
+    expect(r.nodes('input')[0].props.value).toBe(principal);
+  });
+});

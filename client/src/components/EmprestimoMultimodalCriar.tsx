@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { multimodalRpc, percentualMultimodal, useIntencaoMultimodal } from "./EmprestimoMultimodalRpc";
-import { dinheiroIntencao } from "./EmprestimoSeguroRpc";
+import { valorCadastroEmprestimo116 } from "../../../shared/cadastroEmprestimo116";
 import { calcularMultimodal, gerarAgendaMultimodal, tipoTaxaMultimodal, validarEntradaCriacaoMultimodal, type ModalidadeMultimodal, type EntradaMultimodal } from "../../../shared/emprestimosMultimodalCalculo";
 import { dataHojeBrasilia } from "../../../shared/finance";
 
@@ -46,7 +46,7 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
   async function atualizar() { await Promise.all([clientesQ.refetch(), contasQ.refetch(), capacidadesQ.refetch()]); }
   let previa: ReturnType<typeof calcularMultimodal> | null = null, datas: string[] = [], erroPrevia = "";
   if (principal && primeira && numero) {
-    try { previa = calcularMultimodal(dinheiroIntencao(principal), dinheiroIntencao(taxa), Number(numero), modalidade); datas = gerarAgendaMultimodal(primeira, Number(numero), modalidade); }
+    try { previa = calcularMultimodal(valorCadastroEmprestimo116(principal), valorCadastroEmprestimo116(taxa), Number(numero), modalidade); datas = gerarAgendaMultimodal(primeira, Number(numero), modalidade); }
     catch (e) { erroPrevia = (e as Error).message; }
   }
   async function novoPayload(): Promise<EntradaMultimodal> {
@@ -58,7 +58,7 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
     if (!primeira) throw new Error("Informe a data do primeiro vencimento.");
     const payload: EntradaMultimodal = {
       idempotencyKey: crypto.randomUUID(), clienteId: Number(clienteId), contaCaixaId: Number(contaId), modalidade,
-      tipoTaxa: tipoTaxaMultimodal[modalidade], valorPrincipal: dinheiroIntencao(principal), taxaJuros: dinheiroIntencao(taxa),
+      tipoTaxa: tipoTaxaMultimodal[modalidade], valorPrincipal: valorCadastroEmprestimo116(principal), taxaJuros: valorCadastroEmprestimo116(taxa),
       numeroParcelas: Number(numero), dataInicio: inicio, dataDesembolso: inicio, vencimentos: gerarAgendaMultimodal(primeira, Number(numero), modalidade),
       multaAtraso: percentualMultimodal(multa), jurosMoraDiario: percentualMultimodal(mora),
     };
@@ -98,7 +98,7 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
       <label><Label>Modalidade e regra de juros</Label><select className="w-full border p-2 rounded bg-background" value={modalidade} onChange={e => setModalidade(e.target.value as ModalidadeMultimodal)}>{Object.entries(nomes).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></label>
       <label><Label>Cliente da empresa</Label><select className="w-full border p-2 rounded bg-background" value={clienteId} onChange={e => setCliente(e.target.value)}><option value="">Selecione</option>{clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
       <label><Label>Conta própria de desembolso e recebimento</Label><select className="w-full border p-2 rounded bg-background" value={contaId} onChange={e => setConta(e.target.value)}><option value="">Selecione</option>{contas.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
-      <label><Label>Principal (decimal)</Label><Input inputMode="decimal" value={principal} onChange={e => setPrincipal(e.target.value)} placeholder="1000.00" /></label>
+      <label><Label>Valor do empréstimo (R$)</Label><Input inputMode="decimal" value={principal} onChange={e => setPrincipal(e.target.value)} placeholder="1000" /><span className="text-xs text-muted-foreground">Centavos são opcionais. Ex.: 1000 ou 1000,50.</span></label>
       <label><Label>{modalidade === "diario" ? "Taxa única (%)" : modalidade === "tabela_price" ? "Taxa mensal Price (%)" : "Taxa do período (%)"}</Label><Input inputMode="decimal" value={taxa} onChange={e => setTaxa(e.target.value)} /></label>
       <label><Label>Número de parcelas (1 a 60)</Label><Input type="number" min={1} max={60} value={numero} onChange={e => setNumero(e.target.value)} /></label>
       <label><Label>Data de início e desembolso</Label><Input type="date" value={inicio} onChange={e => setInicio(e.target.value)} /></label>
