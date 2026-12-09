@@ -17,6 +17,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({
 }) }));
 import { EmprestimosListaSegura, candidatoCobranca64 } from './EmprestimosListaSegura';
 import { ExportarLista66 } from './ExportarLista66';
+import { MarcaCobraPro129 } from './Workspace129';
 
 const BASE121 = 'e0212c55bc60475bf7b0e7b1a0219ca80f7602f8';
 const validado = (id: number, modalidade = 'mensal', patch: Partial<EmprestimoValidadoLista> = {}): EmprestimoValidadoLista => ({
@@ -257,7 +258,7 @@ describe('Navegação121: desktop, mobile e koletor sem alteração de guardas',
     const entries = nodes(menu, n => ts.isObjectLiteralExpression(n) && n.properties.some(p => ts.isPropertyAssignment(p) && p.name.getText(ast) === 'path' && ts.isStringLiteral(p.initializer) && p.initializer.text === '/ajuda'));
     expect(entries).toHaveLength(1);
     const renderMenu = code(ast, 'DashboardLayoutContent');
-    expect(renderMenu).toContain('filteredMenuItems.map');
+    expect(renderMenu).toContain('displayMenuItems.map');
     expect(renderMenu).toContain('onClick={() => setLocation(item.path)}');
   });
 
@@ -266,7 +267,7 @@ describe('Navegação121: desktop, mobile e koletor sem alteração de guardas',
     for (const language of ['pt-BR', 'es']) {
       const textos = conteudoAjuda121(language).textos;
       const header = compile(`${code(ast, 'MobileHeader')}\nreturn MobileHeader;`, {
-        React, CircleHelp: () => React.createElement('svg', { 'aria-hidden': true }), useLocation: () => ['/ajuda', vi.fn()],
+        React, MarcaCobraPro129, CircleHelp: () => React.createElement('svg', { 'aria-hidden': true }), useLocation: () => ['/ajuda', vi.fn()],
       });
       const html = renderToStaticMarkup(React.createElement(header, { menuItems: [{ path: '/ajuda', label: textos.menu }] }));
       expect(html).toContain('href="/ajuda"');

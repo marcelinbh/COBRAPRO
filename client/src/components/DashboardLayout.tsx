@@ -54,6 +54,7 @@ import {
   Shield,
   ShieldAlert,
   CircleHelp,
+  Search,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -65,6 +66,9 @@ import { BottomNav } from "./BottomNav";
 import { ContextoObservacoes109, ObservacaoConsultas109, ObservacaoDisponibilidade109 } from "./ObservacaoDisponibilidade109";
 import { useTranslation } from 'react-i18next';
 import { conteudoAjuda121 } from '@/lib/conteudoAjuda121';
+import { filtrarRecursos129, grupoDoCaminho129, itemAtivo129, textosNavegacao129, tituloGrupo129 } from '@/lib/navegacao129';
+import { MarcaCobraPro129, WorkspaceHeader129 } from './Workspace129';
+import './workspace129.css';
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
 const DEFAULT_WIDTH = 280;
@@ -208,7 +212,7 @@ export default function DashboardLayout({
   // Mobile: layout sem sidebar, com bottom nav
   if (isMobile) {
     return (
-      <div className="flex flex-col min-h-screen bg-background">
+      <div className="cp-shell129 flex flex-col min-h-screen bg-background">
         <MobileHeader menuItems={menuItems} />
         <main
           className="flex-1 overflow-y-auto"
@@ -228,6 +232,7 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider
+      className="cp-shell129"
       style={
         {
           "--sidebar-width": `${sidebarWidth}px`,
@@ -251,14 +256,10 @@ function MobileHeader({ menuItems }: { menuItems: any[] }) {
 
   return (
     <header
-      className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border flex min-w-0 items-center justify-between gap-2 px-4 h-14"
+      className="cp-mobile-header129 sticky top-0 z-40 backdrop-blur border-b flex min-w-0 items-center justify-between gap-2 px-4"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
-      <img
-        src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
-        alt="CobraPro"
-        className="h-8 w-auto max-w-20 shrink-0 object-contain"
-      />
+      <MarcaCobraPro129 />
       <span className="min-w-0 truncate text-sm font-medium text-muted-foreground">
         {activeItem?.label ?? "CobraPro"}
       </span>
@@ -283,8 +284,10 @@ function DashboardLayoutContent({
   setSidebarWidth,
   menuItems,
 }: DashboardLayoutContentProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
+  const [buscaNavegacao, setBuscaNavegacao] = useState('');
+  const textos129 = textosNavegacao129(i18n.language);
   const [location, setLocation] = useLocation();
   const { state, toggleSidebar } = useSidebar();
   const isCollapsed = state === "collapsed";
@@ -306,11 +309,13 @@ function DashboardLayoutContent({
     return true;
   });
   
-  const activeMenuItem = filteredMenuItems.find(item => item.path === location);
+  const activeMenuItem = itemAtivo129(filteredMenuItems, location);
+  const displayMenuItems = filtrarRecursos129(filteredMenuItems, buscaNavegacao);
 
   useEffect(() => {
     if (isCollapsed) {
       setIsResizing(false);
+      setBuscaNavegacao('');
     }
   }, [isCollapsed]);
 
@@ -349,7 +354,7 @@ function DashboardLayoutContent({
       <div className="relative" ref={sidebarRef}>
         <Sidebar
           collapsible="icon"
-          className="border-r-0"
+          className="cp-sidebar129 border-r-0"
           disableTransition={isResizing}
         >
           <SidebarHeader className="border-b border-sidebar-border">
@@ -363,40 +368,38 @@ function DashboardLayoutContent({
               </button>
               {!isCollapsed ? (
                 <div className="flex items-center justify-between flex-1 min-w-0">
-                  <img
-                    src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
-                    alt="CobraPro"
-                    className="h-9 w-auto object-contain"
-                  />
-                  <LanguageSwitcher compact={false} />
+                  <MarcaCobraPro129 />
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-1">
-                  <img
-                    src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
-                    alt="CobraPro"
-                    className="h-7 w-7 object-contain rounded"
-                  />
+                  <MarcaCobraPro129 compact />
                 </div>
               )}
             </div>
-            {isCollapsed && (
-              <div className="flex justify-center pb-2">
-                <LanguageSwitcher compact={true} />
-              </div>
-            )}
+            <div className={`flex pb-2 ${isCollapsed ? 'justify-center' : 'justify-end px-2'}`}>
+              <LanguageSwitcher compact={true} />
+            </div>
           </SidebarHeader>
 
           <SidebarContent className="gap-0">
+            {!isCollapsed && <label className="cp-nav-search129">
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only">{textos129.buscar}</span>
+              <input type="search" value={buscaNavegacao} onChange={e => setBuscaNavegacao(e.target.value)} placeholder={textos129.buscar} />
+            </label>}
             <SidebarMenu className="px-2 py-1">
-              {filteredMenuItems.map(item => {
-                const isActive = location === item.path;
+              {displayMenuItems.map((item, index) => {
+                const isActive = activeMenuItem?.path === item.path;
+                const grupo129 = grupoDoCaminho129(item.path);
+                const primeiroDoGrupo129 = index === 0 || grupoDoCaminho129(displayMenuItems[index - 1].path).id !== grupo129.id;
                 // item.label já é o resultado de t("menu.*") — usar diretamente
                 const translatedLabel = item.label;
                 return (
                   <SidebarMenuItem key={item.path}>
+                    {!isCollapsed && primeiroDoGrupo129 && <div className="cp-nav-group129">{tituloGrupo129(grupo129, i18n.language)}</div>}
                     <SidebarMenuButton
                       isActive={isActive}
+                      aria-current={isActive ? 'page' : undefined}
                       onClick={() => setLocation(item.path)}
                       tooltip={translatedLabel}
                       className={`h-10 transition-all font-normal`}
@@ -410,6 +413,7 @@ function DashboardLayoutContent({
                 );
               })}
             </SidebarMenu>
+            {displayMenuItems.length === 0 && !isCollapsed && <p role="status" className="cp-empty129">{textos129.semResultado}</p>}
           </SidebarContent>
 
           <SidebarFooter className="p-3 space-y-2">
@@ -461,6 +465,7 @@ function DashboardLayoutContent({
       </div>
 
       <SidebarInset>
+        <WorkspaceHeader129 menuItems={filteredMenuItems} />
         <main className="flex-1 p-4 md:p-6">{children}</main>
       </SidebarInset>
     </>

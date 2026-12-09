@@ -1,194 +1,70 @@
-import { useLocation } from "wouter";
-import {
-  LayoutDashboard,
-  DollarSign,
-  CreditCard,
-  Users,
-  MoreHorizontal,
-} from "lucide-react";
-import { useState } from "react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useAuth } from "@/_core/hooks/useAuth";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  FileText,
-  Wallet,
-  CalendarDays,
-  BarChart3,
-  Settings,
-  UserCog,
-  RefreshCw,
-  Calculator,
-  Receipt,
-  ShoppingBag,
-  FileCheck,
-  Star,
-  Car,
-  Database,
-  AlertTriangle,
-  Smartphone,
-  Tv2,
-  MessageCircle,
-  LogOut,
-} from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { useLocation } from 'wouter';
+import { MoreHorizontal, LogOut, Search } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useAuth } from '@/_core/hooks/useAuth';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { trpc } from '@/lib/trpc';
+import { filtrarMenuKoletor129, itemAtivo129, textosNavegacao129 } from '@/lib/navegacao129';
+import { ListaRecursos129, MarcaCobraPro129, type ItemMenu129 } from './Workspace129';
 
-const primaryNavItems = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
-  { icon: DollarSign, label: "Empréstimos", path: "/emprestimos" },
-  { icon: CreditCard, label: "Parcelas", path: "/parcelas" },
-  { icon: Users, label: "Clientes", path: "/clientes" },
-];
+const PRIMARY_PATHS129 = ['/dashboard', '/emprestimos', '/parcelas', '/clientes'];
 
-const allMenuItems = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
-  { icon: Users, label: "Clientes", path: "/clientes" },
-  { icon: DollarSign, label: "Empréstimos", path: "/emprestimos" },
-  { icon: Star, label: "Score de Clientes", path: "/scores" },
-  { icon: Car, label: "Veículos", path: "/veiculos" },
-  { icon: Smartphone, label: "Venda de Telefone", path: "/vendas-telefone" },
-  { icon: AlertTriangle, label: "Análise de Risco", path: "/analise-risco" },
-  { icon: FileText, label: "Contratos", path: "/contratos" },
-  { icon: CreditCard, label: "Parcelas", path: "/parcelas" },
-  { icon: RefreshCw, label: "Reparcelamento", path: "/reparcelamento" },
-  { icon: Calculator, label: "Simulador", path: "/simulador" },
-  { icon: Receipt, label: "Contas a Pagar", path: "/contas-pagar" },
-  { icon: ShoppingBag, label: "Vendas", path: "/vendas" },
-  { icon: FileCheck, label: "Cheques", path: "/cheques" },
-  { icon: Wallet, label: "Caixa", path: "/caixa" },
-  { icon: CalendarDays, label: "Calendário", path: "/calendario" },
-  { icon: BarChart3, label: "Relatórios", path: "/relatorios" },
-  { icon: UserCog, label: "Cobradores", path: "/cobradores" },
-  { icon: Tv2, label: "Assinaturas", path: "/assinaturas" },
-  { icon: MessageCircle, label: "WhatsApp QR", path: "/whatsapp" },
-  { icon: Database, label: "Backup", path: "/backup" },
-  { icon: Settings, label: "Configurações", path: "/configuracoes" },
-];
-
-export function BottomNav({ menuItems }: { menuItems: any[] }) {
+export function BottomNav({ menuItems }: { menuItems: ItemMenu129[] }) {
   const [location, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
+  const [busca, setBusca] = useState('');
   const { user, logout } = useAuth();
+  const { i18n } = useTranslation();
+  const textos = textosNavegacao129(i18n.language);
+  // Somente a leitura de perfil já existente. Nunca usa um perfil de outro owner.
+  const perfilQuery = trpc.cobradores.me.useQuery(undefined, { enabled: Boolean(user), retry: false, refetchOnWindowFocus: false });
+  const perfil = perfilQuery.data;
+  const perfilProprio = perfil && String(perfil.user_id ?? perfil.userId) === String(user?.id) ? perfil.perfil : null;
+  const visibleItems = filtrarMenuKoletor129(menuItems, perfilProprio);
+  const primaryItems = PRIMARY_PATHS129.flatMap(path => visibleItems.filter(item => item.path === path));
+  const active = itemAtivo129(visibleItems, location);
+  const alterarAbertura = (next: boolean) => { setOpen(next); if (!next) setBusca(''); };
 
-  return (
-    <>
-      {/* Bottom Navigation Bar */}
-      <nav
-        className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur border-t border-border"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      >
-        <div className="flex items-center justify-around h-16 max-w-lg mx-auto px-2">
-          {primaryNavItems.map((item) => {
-            const isActive = location === item.path;
-            return (
-              <button
-                key={item.path}
-                onClick={() => setLocation(item.path)}
-                className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg transition-all touch-manipulation ${
-                  isActive
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <item.icon className={`h-5 w-5 ${isActive ? "stroke-[2.5]" : ""}`} />
-                <span className={`text-[10px] font-medium leading-tight ${isActive ? "font-semibold" : ""}`}>
-                  {item.label}
-                </span>
-                {isActive && (
-                  <span className="absolute bottom-1 w-1 h-1 rounded-full bg-primary" />
-                )}
+  return <>
+    <nav aria-label={textos.menu} className="cp-mobile-bottom129 fixed bottom-0 left-0 right-0 z-50 backdrop-blur border-t" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="flex items-center justify-around h-16 max-w-lg mx-auto px-2">
+        {primaryItems.map(item => {
+          const isActive = active?.path === item.path;
+          return <button type="button" key={item.path} onClick={() => setLocation(item.path)} aria-current={isActive ? 'page' : undefined}
+            className="relative flex flex-col items-center justify-center gap-1 flex-1 h-full rounded-lg transition-colors touch-manipulation text-[#bed4c6] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#b7d6ba]">
+            <item.icon className="h-5 w-5" aria-hidden="true" />
+            <span className="text-[10px] font-semibold leading-tight">{item.label}</span>
+          </button>;
+        })}
+        <button type="button" onClick={() => alterarAbertura(true)} aria-haspopup="dialog" aria-expanded={open} className="flex flex-col items-center justify-center gap-1 flex-1 h-full rounded-lg transition-colors touch-manipulation text-[#bed4c6] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#b7d6ba]">
+          <MoreHorizontal className="h-5 w-5" aria-hidden="true" /><span className="text-[10px] font-semibold leading-tight">{textos.mais}</span>
+        </button>
+      </div>
+    </nav>
+    <Sheet open={open} onOpenChange={alterarAbertura}>
+      <SheetContent side="bottom" className="cp-resources129 cp-mobile-resources129">
+        <SheetHeader>
+          <div className="flex items-center justify-between gap-3 pr-6">
+            <MarcaCobraPro129 />
+            <DropdownMenu><DropdownMenuTrigger asChild>
+              <button type="button" className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/10">
+                <Avatar className="h-8 w-8 border"><AvatarFallback className="text-xs font-medium">{user?.name?.charAt(0).toUpperCase()}</AvatarFallback></Avatar>
+                <span className="sr-only">{user?.name || '-'} — {user?.email || '-'}</span>
               </button>
-            );
-          })}
-
-          {/* More button */}
-          <button
-            onClick={() => setOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg transition-all touch-manipulation text-muted-foreground hover:text-foreground"
-          >
-            <MoreHorizontal className="h-5 w-5" />
-            <span className="text-[10px] font-medium leading-tight">Mais</span>
-          </button>
-        </div>
-      </nav>
-
-      {/* Full menu drawer */}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="h-[85vh] rounded-t-2xl p-0">
-          <SheetHeader className="px-4 pt-4 pb-2 border-b border-border">
-            <div className="flex items-center justify-between">
-              <SheetTitle className="text-base font-semibold">Menu</SheetTitle>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-accent transition-colors">
-                    <Avatar className="h-7 w-7 border">
-                      <AvatarFallback className="text-xs font-medium">
-                        {user?.name?.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="text-left">
-                      <p className="text-xs font-medium leading-none">{user?.name || "-"}</p>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">{user?.email || "-"}</p>
-                    </div>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => { logout(); setOpen(false); }}
-                    className="cursor-pointer text-destructive focus:text-destructive"
-                  >
-                    <LogOut className="mr-2 h-4 w-4" />
-                    <span>Sair</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </SheetHeader>
-
-          <div className="overflow-y-auto h-full pb-4">
-            <div className="grid grid-cols-3 gap-1 p-3">
-              {allMenuItems.map((item) => {
-                const isActive = location === item.path;
-                return (
-                  <button
-                    key={item.path}
-                    onClick={() => {
-                      setLocation(item.path);
-                      setOpen(false);
-                    }}
-                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl transition-all touch-manipulation ${
-                      isActive
-                        ? "bg-primary/10 text-primary border border-primary/20"
-                        : "bg-muted/50 text-muted-foreground hover:bg-accent hover:text-foreground"
-                    }`}
-                  >
-                    <item.icon className={`h-5 w-5 ${isActive ? "stroke-[2.5]" : ""}`} />
-                    <span className="text-[10px] font-medium text-center leading-tight">
-                      {item.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Botão de Logout — visível e acessível */}
-            <div className="px-3 pb-6">
-              <button
-                onClick={() => { logout(); setOpen(false); }}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-destructive/10 text-destructive border border-destructive/20 hover:bg-destructive/20 transition-all touch-manipulation font-medium text-sm"
-              >
-                <LogOut className="h-4 w-4" />
-                Sair da Conta
-              </button>
-            </div>
+            </DropdownMenuTrigger><DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => { logout(); alterarAbertura(false); }} className="cursor-pointer text-destructive focus:text-destructive"><LogOut className="mr-2 h-4 w-4" /><span>{textos.sair}</span></DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu>
           </div>
-        </SheetContent>
-      </Sheet>
-    </>
-  );
+          <SheetTitle>{textos.recursos}</SheetTitle><SheetDescription>{textos.descricao}</SheetDescription>
+        </SheetHeader>
+        <label className="cp-resource-search129"><Search className="h-4 w-4" aria-hidden="true" /><span className="sr-only">{textos.buscar}</span><input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder={textos.placeholder} /></label>
+        <div className="cp-resource-scroll129"><ListaRecursos129 menuItems={visibleItems} busca={busca} onNavigate={() => alterarAbertura(false)} />
+          <button type="button" onClick={() => { logout(); alterarAbertura(false); }} className="w-full flex items-center justify-center gap-2 py-3 mt-6 rounded-xl bg-destructive/10 text-destructive border border-destructive/30 hover:bg-destructive/20 touch-manipulation font-semibold text-sm"><LogOut className="h-4 w-4" aria-hidden="true" />{textos.sair}</button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  </>;
 }
