@@ -31,7 +31,7 @@ function ConsultaListaSegura({ owner, podeReconciliar }: { owner: number; podeRe
   const wrongOwner = !!safe.data && safe.data.userId !== owner;
   return <div className="space-y-4">
     <div className="flex items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold">Empréstimos — leitura segura</h1>
+      <h1 className="text-2xl font-bold">Empréstimos</h1>
       <a href="/contratos/novo" className="rounded-lg bg-emerald-600 px-3 py-2 text-white">Novo empréstimo</a>
     </div>
     {podeReconciliar && <a href="/reconciliacao-vinculos" className="inline-block text-sm underline">Corrigir vínculos antigos de Caixa</a>}

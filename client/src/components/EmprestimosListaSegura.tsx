@@ -100,12 +100,20 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
               {item.arquivado && <span className="rounded-md bg-muted px-2.5 py-1.5 text-muted-foreground">Arquivado</span>}
             </div>
           </header>
-          <div aria-label={`Valores validados do empréstimo ${item.id}`} className="my-4 grid min-w-0 gap-2 sm:grid-cols-3">
-            <p className="min-w-0 break-words rounded-lg bg-muted/40 p-3 text-sm leading-relaxed tabular-nums">Capital histórico: <strong className="block text-base text-foreground">{moeda(item.capital)}</strong></p>
-            <p className="min-w-0 break-words rounded-lg bg-primary/5 p-3 text-sm leading-relaxed tabular-nums">A receber: <strong className="block text-base text-foreground">{moeda(item.totalReceber)}</strong></p>
-            <p className="min-w-0 break-words rounded-lg bg-muted/40 p-3 text-sm leading-relaxed tabular-nums">Recebido: <strong className="block text-base text-foreground">{moeda(item.totalPago)}</strong></p>
+          <div aria-label={`Valores validados do empréstimo ${item.id}`} className="my-4 min-w-0 space-y-3">
+            <p className="min-w-0 break-words rounded-xl border border-border bg-muted/40 p-4 text-sm leading-relaxed tabular-nums">A receber: <strong className="mt-1 block break-words text-3xl font-semibold tracking-tight text-foreground">{moeda(item.totalReceber)}</strong></p>
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+              <p className="min-w-0 break-words text-sm leading-relaxed tabular-nums">Capital histórico: <strong className="mt-1 block text-base text-foreground">{moeda(item.capital)}</strong></p>
+              <p className="min-w-0 break-words text-sm leading-relaxed tabular-nums">Recebido: <strong className="mt-1 block text-base text-foreground">{moeda(item.totalPago)}</strong></p>
+            </div>
           </div>
-          <div aria-label={`Resumo de parcelas do empréstimo ${item.id}`} className="rounded-lg border border-border p-3">
+          <div aria-label={`Próximo vencimento do empréstimo ${item.id}`} className="mb-4 rounded-lg border border-border bg-background p-3 text-sm text-foreground">
+            <p className="font-medium">Próximo vencimento registrado: {item.resumoParcelas ? item.resumoParcelas.proximoVencimento === null ? <span className="font-normal text-muted-foreground">Sem parcela em aberto para vencimento.</span> : <time className="font-semibold tabular-nums" dateTime={item.resumoParcelas.proximoVencimento}>{dataCivil(item.resumoParcelas.proximoVencimento)}</time> : <span className="font-normal text-muted-foreground">Vencimento não confirmado nesta leitura.</span>}</p>
+            {item.resumoParcelas && <p className="mt-1 text-xs text-muted-foreground">Referência da consulta: <time dateTime={item.resumoParcelas.dataReferencia}>{dataCivil(item.resumoParcelas.dataReferencia)}</time></p>}
+          </div>
+          <details className="rounded-lg border border-border p-3">
+            <summary className="min-h-11 cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Parcelas e detalhes do contrato #{item.id}</summary>
+          <div aria-label={`Resumo de parcelas do empréstimo ${item.id}`} className="mt-2">
             <h4 className="text-sm font-semibold">Resumo de parcelas</h4>
             {item.resumoParcelas ? <>
               <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
@@ -117,8 +125,6 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
                 <div><dt className="text-muted-foreground">Arquivadas</dt><dd className="mt-1 font-semibold tabular-nums">{item.resumoParcelas.arquivadas}</dd></div>
               </dl>
               <div className="mt-3 border-t border-border pt-3 text-sm">
-                <p className="font-medium">Próximo vencimento registrado: {item.resumoParcelas.proximoVencimento === null ? <span className="font-normal text-muted-foreground">Sem parcela em aberto para vencimento.</span> : <time dateTime={item.resumoParcelas.proximoVencimento}>{dataCivil(item.resumoParcelas.proximoVencimento)}</time>}</p>
-                <p className="mt-1 text-xs text-muted-foreground">Referência da consulta: <time dateTime={item.resumoParcelas.dataReferencia}>{dataCivil(item.resumoParcelas.dataReferencia)}</time></p>
                 {item.resumoParcelas.arquivadas > 0 && <p className="mt-1 text-xs text-muted-foreground">Arquivo é um atributo separado: não representa pagamento ou cancelamento.</p>}
               </div>
             </> : <p className="mt-2 text-sm text-muted-foreground">Resumo de parcelas não confirmado nesta leitura; isso não comprova ausência de parcelas ou vencimentos.</p>}
@@ -128,6 +134,7 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
             <p>A — obrigação adicional não desembolsada: {referenciaMonetaria51(item.obrigacaoAdicional)}. Não é capital, juros ou lucro.</p>
             <p className="text-xs text-muted-foreground">{REFERENCIA51}</p>
           </div>
+          </details>
           <footer className="mt-4 border-t border-border pt-4">
             <p className="mb-3 text-xs text-muted-foreground">Somente leitura; ações permanecem no fluxo completo validado.</p>
             <a href={`/emprestimos/${item.id}`} className="inline-flex min-h-11 max-w-full items-center rounded-lg px-2 py-2 text-sm font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Abrir ficha com validação própria</a>
@@ -177,6 +184,13 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
           className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground" />
       </label>
     </div>
+    <div role="group" aria-label="Atalhos de vencimento e visualização" className="flex flex-wrap items-center gap-2">
+      {([['todos', 'Todos os vencimentos'], ['atrasados', 'Atrasados'], ['emdia', 'Em dia']] as const).map(([value, label]) => <button key={value} type="button" value={value} disabled={loteEmCurso || etiquetasEmCurso} aria-pressed={vencimento === value} onClick={() => mudarFiltro(() => setVencimento(value))}
+        className={`min-h-11 rounded-lg border px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${vencimento === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted/50'}`}>{label}</button>)}
+      <p className="w-full text-xs text-muted-foreground">Situação na data da consulta. Os demais filtros continuam aplicados.</p>
+      <button type="button" disabled={loteEmCurso || etiquetasEmCurso} aria-pressed={modo === 'pastas'} className="min-h-11 rounded border px-3" onClick={() => mudarFiltro(() => setModo(modo === 'cards' ? 'pastas' : 'cards'))}>{modo === 'cards' ? 'Agrupar em pastas por cliente' : 'Mostrar cards'}</button>
+      <button type="button" disabled={loteEmCurso || etiquetasEmCurso} onClick={() => mudarFiltro(() => { setBusca(''); setModalidade('todos'); setStatusObrigacao('todos'); setArquivo('operacional'); setVencimento('todos'); setCobrador('todos'); setEtiqueta('todos'); })} className="min-h-11 rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Limpar filtros</button>
+    </div>
     <details className="rounded-xl border border-border bg-card p-4 text-card-foreground">
       <summary className="min-h-11 cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{textos121.filtrosAvancados}</summary>
       <div className="mt-3 flex flex-wrap items-end gap-3" role="group" aria-label={textos121.filtrosAvancados}>
@@ -197,15 +211,21 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
       <label>Etiqueta<select aria-label="Etiqueta" disabled={loteEmCurso || etiquetasEmCurso || org?.state !== 'confirmed'} value={etiqueta} onChange={e => mudarFiltro(() => setEtiqueta(e.target.value))} className="block min-h-11 rounded border px-3">
         <option value="todos">Todas as etiquetas</option><option value="sem">Sem etiquetas confirmadas</option>{[...new Set([...nomesEtiquetas, ...catalogo.map(c => c.nome)])].map(n => <option key={n} value={`nome:${n}`}>{n}</option>)}
       </select></label>
-      <button type="button" disabled={loteEmCurso || etiquetasEmCurso} aria-pressed={modo === 'pastas'} className="min-h-11 rounded border px-3" onClick={() => mudarFiltro(() => setModo(modo === 'cards' ? 'pastas' : 'cards'))}>{modo === 'cards' ? 'Agrupar em pastas por cliente' : 'Mostrar cards'}</button>
+      {/* Controle de pastas movido para os atalhos134. */}
       {renderEtiquetas && org?.state === 'confirmed' && <button type="button" disabled={loteEmCurso || etiquetasEmCurso} className="min-h-11 rounded border px-3" onClick={() => { if (loteEmCurso || etiquetasEmCurso) return; limparSelecao(); setEditor(null); setEditorAberto(true); }}>Gerenciar catálogo próprio</button>}
-      <button type="button" disabled={loteEmCurso || etiquetasEmCurso} onClick={() => mudarFiltro(() => { setBusca(''); setModalidade('todos'); setStatusObrigacao('todos'); setArquivo('operacional'); setVencimento('todos'); setCobrador('todos'); setEtiqueta('todos'); })} className="min-h-11 rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Limpar filtros</button>
+      {/* Limpar filtros movido para os atalhos134. */}
     </div>
     </details>
+    <details className="rounded-lg border border-border px-4 py-2">
+      <summary className="min-h-11 cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Como os filtros e totais funcionam</summary>
     <p className="text-sm leading-relaxed text-muted-foreground">Os filtros alteram somente os cards. Pastas são visuais; fechá-las não muda seleção nem exportação, cuja ordem plana é a mesma dos cards. Coverage ALLscope e totais validados acima incluem o histórico; itens indisponíveis permanecem visíveis em todos os filtros. O estado da obrigação não substitui a conferência de atrasos e parcelas na ficha.</p>
+    </details>
     {org?.state !== 'confirmed' && <p role="status">Organização indisponível; ausência de cobrador ou etiqueta não confirmada. Filtros dependentes e editor desabilitados.</p>}
     <p className="text-sm text-muted-foreground">Empréstimos validados aparecem primeiro. Os registros indisponíveis continuam abaixo, sem ocultar dívidas existentes.</p>
+    <details className="rounded-xl border border-border bg-card p-4 text-card-foreground">
+      <summary className="min-h-11 cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Relatórios e exportação</summary>
     <ExportarLista66 data={data} items={items} filtros={{ arquivo, busca, modalidade, statusObrigacao, vencimento, cobrador: cobrador === 'todos' ? 'Todos no escopo autorizado' : cobrador === 'sem' ? 'Sem cobrador confirmado' : cobradores.find(c => String(c.id) === cobrador)?.nome ?? 'Cobrador indisponível', etiqueta: etiqueta === 'todos' ? 'Todas' : etiqueta === 'sem' ? 'Sem etiquetas confirmadas' : etiqueta.slice(5), modo }} disabled={isFetching || loteEmCurso || etiquetasEmCurso} />
+    </details>
     {renderCobranca && <section aria-label="Seleção para cobrança" className="min-w-0 rounded-xl border border-border bg-card p-4 text-card-foreground space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-semibold">Cobrança em lote pelo WhatsApp</h3>
