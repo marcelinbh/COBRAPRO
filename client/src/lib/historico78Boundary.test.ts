@@ -99,7 +99,7 @@ function ui(root: 'HistoricoAba' | 'EmprestimoDetalhes' = 'HistoricoAba') {
   const useMemo = (fn: any, deps: any[]) => active.useMemo(fn, deps), useEffect = (fn: any, deps: any[]) => active.useEffect(fn, deps);
   const useCallback = (fn: any, deps: any[]) => useMemo(() => fn, deps);
   const react = { ...ReactTree, useState, useRef, useMemo, useEffect, useCallback };
-  const tags = ['Button', 'Badge', 'Alert', 'AlertTitle', 'AlertDescription', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'Comprovantes35Ro', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar'];
+  const tags = ['ObservacaoDisponibilidade109', 'Button', 'Badge', 'Alert', 'AlertTitle', 'AlertDescription', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'Comprovantes35Ro', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar'];
   const bindings: Record<string, any> = {
     React: react, useState, useRef, useMemo, useEffect, useCallback, hashKey, z,
     int32_51: z.number().int().positive().max(2147483647), hash51: z.string().regex(/^[0-9a-f]{64}$/), idContratoAcao62,
@@ -162,9 +162,9 @@ function ui(root: 'HistoricoAba' | 'EmprestimoDetalhes' = 'HistoricoAba') {
   };
 }
 function noEmpty(t: any) { expect(text(t)).not.toContain('emprestimos.noHistory'); expect(text(t)).not.toContain('futureActionsWillAppear'); }
-function alertRetry(t: any) {
+function alertRetry(t: any, label = /Tentar novamente/i) {
   expect(treeNodes(t, n => n.props?.role === 'alert').length).toBeGreaterThan(0);
-  const buttons = treeNodes(t, n => ['Button', 'button'].includes(n.type) && /Tentar novamente/i.test(text(n)));
+  const buttons = treeNodes(t, n => ['Button', 'button'].includes(n.type) && label.test(text(n)));
   expect(buttons).toHaveLength(1); expect(buttons[0].props.onClick).toBeTypeOf('function'); noEmpty(t);
   return buttons[0].props.onClick;
 }
@@ -575,7 +575,7 @@ describe('R78-1 somente: retry do Histórico na composição real de EmprestimoD
     try {
       expect(f.states['auth.me']).toMatchObject({ isFetching: true, fetchStatus: 'fetching' });
       const authPending = f.render(); ocultoDuranteRetry78(authPending);
-      const retryPai = treeNodes(authPending, n => ['Button', 'button'].includes(n.type) && /Tentar novamente/i.test(text(n)));
+      const retryPai = treeNodes(authPending, n => ['Button', 'button'].includes(n.type) && /Reconsultar ficha/i.test(text(n)));
       expect(retryPai).toHaveLength(1);
       expect(retryPai[0].props.onClick).toBeTypeOf('function');
       // Mesmo uma invocação direta do handler visível não pode iniciar retry de ficha.
@@ -611,7 +611,7 @@ describe('R78-1 somente: retry do Histórico na composição real de EmprestimoD
       ocultoDuranteRetry78(f.render());
       c.sessionWait.resolve(snapshot(own(), { isError: true })); await bounded(work);
       chamadas78(f, ['auth.me', SESSION]);
-      const erro = f.render(); alertRetry(erro);
+      const erro = f.render(); alertRetry(erro, /Reconsultar ficha/i);
       expect(text(erro)).not.toContain(FICHA_STALE);
       expect(text(erro)).not.toContain(HISTORICO_STALE);
       expect(text(erro)).not.toContain('LEGADO-123,45');

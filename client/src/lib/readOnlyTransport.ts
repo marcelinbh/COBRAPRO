@@ -11,6 +11,7 @@ const isolatedReadOnlyPaths = new Set([
   "contratos.obterDetalhes",
   "contratos.historico",
   "contratos.historicoSessao",
+  "contratos.documento123",
   "recebimentosLegados.comprovante",
   "emprestimosMultimodal.comprovante35",
   "emprestimosMultimodal.descobrirComprovantes35",

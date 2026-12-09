@@ -81,6 +81,7 @@ import { listarCarteiraEfetivaDashboard51 } from "./dashboardQueries";
 import { int32_51, hash51 } from "../shared/obrigacoes51";
 import { sessionScope51 } from "./services/obrigacoes51Rpc";
 import { lerContratoHistorico78, type FonteHistorico78 } from "./services/contratoHistoricoLeitura78";
+import { documentoInput123, lerDocumento123, type FonteDocumento123 } from './services/contratoDocumento123';
 
 function contaPagarPodeSerProcessada(status: string | null | undefined): boolean {
   return status === "pendente" || status === "atrasada";
@@ -1714,6 +1715,27 @@ const contratosRouter = router({
     .input(z.object({ id: z.number(), novaTaxa: z.string() }))
     .mutation(async () => {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A alteração de juros exige recálculo transacional certificado; indisponível neste incremento." });
+    }),
+
+  documento123: protectedProcedure
+    .input(documentoInput123)
+    .query(async ({ ctx, input }) => {
+      const ownerId = ctx.user.id;
+      let sessionScope: string;
+      try {
+        int32_51.parse(ownerId);
+        sessionScope = sessionScope51(ownerId, ctx.req.headers.cookie);
+      } catch {
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sessão indisponível para gerar o documento.' });
+      }
+      // Scope conferido ANTES de adquirir a fonte e de qualquer I/O.
+      if (input.sessionScope !== sessionScope) {
+        throw new TRPCError({ code: 'CONFLICT', message: 'Empresa ou sessão mudou. Confirme a sessão atual.' });
+      }
+      let fonte;
+      try { fonte = await getSupabaseClientAsync(); }
+      catch { throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Fonte do documento indisponível.' }); }
+      return lerDocumento123(fonte as unknown as FonteDocumento123 | null, ownerId, input.contratoId, sessionScope);
     }),
 
   historicoSessao: protectedProcedure

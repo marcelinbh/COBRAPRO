@@ -8,80 +8,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
-import { Plus, Search, FileText, ChevronRight, Download } from "lucide-react";
-import { toast } from "sonner";
+import { Plus, Search, FileText, ChevronRight } from "lucide-react";
 import { formatarMoeda, formatarData, MODALIDADE_LABELS, STATUS_CONTRATO_LABELS } from "../../../shared/finance";
-import { gerarPdfContrato } from "@/lib/gerarPdfContrato";
-
-function BotaoPDF({ contratoId }: { contratoId: number }) {
-  const { t } = useTranslation();
-  const [loading, setLoading] = useState(false);
-  const utils = trpc.useUtils();
-
-  async function handleGerarPDF(e: React.MouseEvent) {
-    e.stopPropagation();
-    setLoading(true);
-    try {
-      // Buscar dados completos do contrato
-      const contrato = await utils.contratos.byId.fetch({ id: contratoId });
-      if (!contrato) { toast.error(t('toast_error.contrato_não_encontrado')); return; }
-      // Buscar parcelas do contrato
-      const parcelasData = await utils.parcelas.list.fetch({ contratoId });
-      // Montar objeto para o PDF
-      const c = contrato.contrato;
-      gerarPdfContrato({
-        id: c.id,
-        clienteNome: contrato.clienteNome,
-        clienteCpfCnpj: null,
-        clienteTelefone: null,
-        clienteEndereco: null,
-        modalidade: c.modalidade,
-        valorPrincipal: c.valorPrincipal,
-        taxaJuros: c.taxaJuros,
-        tipoTaxa: c.tipoTaxa,
-        numeroParcelas: c.numeroParcelas,
-        valorParcela: c.valorParcela,
-        totalPagar: parcelasData.reduce((s, p) => s + parseFloat(String(p.valorOriginal)), 0),
-        dataInicio: c.dataInicio,
-        dataVencimentoPrimeira: c.dataVencimentoPrimeira,
-        status: c.status,
-        descricao: c.descricao,
-        observacoes: c.observacoes,
-        multaAtraso: c.multaAtraso,
-        jurosMoraDiario: c.jurosMoraDiario,
-        parcelas: parcelasData.map(p => ({
-          numero: p.numeroParcela,
-          dataVencimento: p.dataVencimento,
-          valorParcela: p.valorOriginal,
-          status: p.status,
-          valorPago: p.valorPago,
-          dataPagamento: p.dataPagamento,
-        })),
-      });
-      toast.success(t('toast_success.pdf_gerado_com_sucesso'));
-    } catch (err: any) {
-      toast.error(t("toast.errorGeneratePdf") + (err?.message ?? t("toast.unknownError")));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="gap-1.5 shrink-0 h-8 px-2.5"
-      onClick={handleGerarPDF}
-      disabled={loading}
-      title="Baixar Contrato em PDF"
-    >
-      {loading
-        ? <span className="w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-        : <Download className="h-3.5 w-3.5" />}
-      <span className="hidden sm:inline text-xs">PDF</span>
-    </Button>
-  );
-}
+import { BotaoDocumento123 as BotaoPDF } from '@/components/BotaoDocumento123';
 
 export default function Contratos() {
   const { t } = useTranslation();
@@ -203,7 +132,7 @@ export default function Contratos() {
                     <div className="font-display text-lg text-foreground">{formatarMoeda(contrato.valorPrincipal)}</div>
                     <div className="text-xs text-muted-foreground">{t('common.capital')}</div>
                   </div>
-                  <BotaoPDF contratoId={contrato.id} />
+                  <BotaoPDF contratoId={contrato.id} clienteId={contrato.clienteId} />
                   <ChevronRight className="h-4 w-4 text-muted-foreground" />
                 </div>
               </div>

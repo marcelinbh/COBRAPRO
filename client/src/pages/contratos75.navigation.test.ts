@@ -39,6 +39,7 @@ function render(query: Record<string, unknown>) {
     '../../../shared/finance': { formatarMoeda: (v: unknown) => String(v), formatarData: (v: unknown) => String(v), MODALIDADE_LABELS: { mensal: 'Mensal' }, STATUS_CONTRATO_LABELS: { ativo: 'Ativo' } },
     '@/lib/gerarPdfContrato': { gerarPdfContrato: forbidden },
     '@/components/EmprestimoSeguroCriar': { EmprestimoSeguroCriar: forbidden },
+    '@/components/BotaoDocumento123': { BotaoDocumento123: () => React.createElement('button', null, 'PDF') },
   };
   const js = ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} as { default?: React.ComponentType } };
@@ -98,5 +99,11 @@ describe('Contratos75: entrada atual sem writers antigos ou falso vazio', () => 
   it('Tentar novamente apenas relê a consulta existente', () => {
     const button = nodes(n => ts.isJsxElement(n) && n.openingElement.tagName.getText(ast) === 'Button' && n.children.some(c => c.getText(ast).includes('Tentar novamente')))[0] as ts.JsxElement;
     expect(button).toBeDefined(); const refetch = vi.fn(); click(button, { refetch }); expect(refetch).toHaveBeenCalledOnce();
+  });
+  it('inversa explícita: rotas antigas são diferentes das rotas confirmadas pelas asserções originais', () => {
+    const wrongNew = text.replace("setLocation('/contratos/novo')", "setLocation('/parcelas')");
+    const wrongCard = text.replace('setLocation(`/emprestimos/${contrato.id}`)', 'setLocation(`/parcelas/${contrato.id}`)');
+    expect(wrongNew).not.toBe(text); expect(wrongNew).not.toContain("setLocation('/contratos/novo')");
+    expect(wrongCard).not.toBe(text); expect(wrongCard).not.toContain('setLocation(`/emprestimos/${contrato.id}`)');
   });
 });

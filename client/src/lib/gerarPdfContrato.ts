@@ -1,6 +1,8 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { formatarMoeda } from "../../../shared/finance";
+import type { CredorDocumento123 } from '../../../shared/contratoDocumento123';
+import { carregarLogo123 } from './contratoLogo123';
 
 interface ParcelaPdf {
   numero: number;
@@ -32,9 +34,9 @@ interface ContratoPdf {
   multaAtraso?: string | number | null;
   jurosMoraDiario?: string | number | null;
   parcelas: ParcelaPdf[];
-  empresaNome?: string;
-  empresaTelefone?: string;
-  empresaEndereco?: string;
+  credor: CredorDocumento123;
+  ownerId: number;
+  logoPublicBaseUrl: string | null;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -62,7 +64,13 @@ function formatDate(d: string | Date | null | undefined): string {
   return date.toLocaleDateString("pt-BR");
 }
 
-export function gerarPdfContrato(contrato: ContratoPdf): void {
+export async function gerarPdfContrato(contrato: ContratoPdf, guard: {
+  vigente: () => boolean; confirmarSessao: () => Promise<boolean>; avisar: (message: string) => void;
+}): Promise<boolean> {
+  if (!guard.vigente()) return false;
+  const logo = await carregarLogo123({ url: contrato.credor.logoUrl, base: contrato.logoPublicBaseUrl,
+    ownerId: contrato.ownerId, vigente: guard.vigente, avisar: guard.avisar });
+  if (!guard.vigente()) return false;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -75,13 +83,10 @@ export function gerarPdfContrato(contrato: ContratoPdf): void {
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
-  doc.text(contrato.empresaNome ?? "CobraPro", margin, 14);
-
-  doc.setFontSize(8);
+  doc.text("CobraPro", margin, 14);
+  doc.setFontSize(7);
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(180, 180, 180);
-  if (contrato.empresaTelefone) doc.text(`Tel: ${contrato.empresaTelefone}`, margin, 20);
-  if (contrato.empresaEndereco) doc.text(contrato.empresaEndereco, margin, 25);
+  doc.text('Sistema emissor', margin, 20);
 
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
@@ -94,33 +99,49 @@ export function gerarPdfContrato(contrato: ContratoPdf): void {
   doc.text(`Status: ${contrato.status.toUpperCase()}`, pageW - margin, 25, { align: "right" });
 
   let y = 38;
-
-  // ─── Dados do Cliente ─────────────────────────────────────────────────────────
-  doc.setFillColor(245, 245, 245);
-  doc.rect(margin, y - 4, pageW - margin * 2, 7, "F");
-  doc.setTextColor(30, 30, 30);
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "bold");
-  doc.text("DADOS DO CLIENTE", margin + 2, y);
-  y += 6;
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(50, 50, 50);
-  doc.text(`Nome: ${contrato.clienteNome}`, margin, y);
-  if (contrato.clienteCpfCnpj) doc.text(`CPF/CNPJ: ${contrato.clienteCpfCnpj}`, pageW / 2, y);
-  y += 5;
-  if (contrato.clienteTelefone) {
-    doc.text(`Telefone: ${contrato.clienteTelefone}`, margin, y);
-    y += 5;
+  function espaco(altura: number) {
+    if (y + altura > pageH - 20) { doc.addPage(); y = 20; }
   }
-  if (contrato.clienteEndereco) {
-    doc.text(`Endereço: ${contrato.clienteEndereco}`, margin, y);
-    y += 5;
+  function linha(text: string) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(50, 50, 50);
+    const lines = doc.splitTextToSize(text, pageW - margin * 2) as string[];
+    for (const line of lines) { espaco(5); doc.text(line, margin, y); y += 5; }
   }
+  function titulo(text: string) {
+    espaco(14); doc.setFillColor(245, 245, 245);
+    doc.rect(margin, y - 4, pageW - margin * 2, 7, 'F');
+    doc.setTextColor(30, 30, 30); doc.setFontSize(9); doc.setFont('helvetica', 'bold');
+    doc.text(text, margin + 2, y); y += 7;
+  }
+  titulo('DADOS DO CREDOR');
+  if (logo) {
+    espaco(23);
+    try {
+      const scale = Math.min(35 / logo.naturalWidth, 18 / logo.naturalHeight);
+      doc.addImage(logo, margin, y, logo.naturalWidth * scale, logo.naturalHeight * scale);
+      if (!guard.vigente()) return false;
+      y += 23;
+    } catch { if (guard.vigente()) guard.avisar('Logo omitida: imagem não pôde ser inserida no PDF.'); }
+    if (!guard.vigente()) return false;
+  }
+  linha(`Credor: ${contrato.credor.nomeEmpresa || 'não informado'}`);
+  linha(`CPF/CNPJ: ${contrato.credor.documento || 'Não informado'}`);
+  linha(`Telefone / WhatsApp: ${contrato.credor.telefone || 'Não informado'}`);
+  linha(`Endereço: ${contrato.credor.endereco || 'Não informado'}`);
+  if (contrato.credor.pixKey) {
+    linha(`Chave PIX${contrato.credor.tipoPix ? ` (${contrato.credor.tipoPix})` : ''}: ${contrato.credor.pixKey}`);
+    if (contrato.credor.nomeCobranca) linha(`Nome no PIX / cobrança: ${contrato.credor.nomeCobranca}`);
+  } else linha('Chave PIX: Não informada');
+  y += 3;
+  titulo('DADOS DO CLIENTE / DEVEDOR');
+  linha(`Nome: ${contrato.clienteNome}`);
+  linha(`CPF/CNPJ: ${contrato.clienteCpfCnpj || 'Não informado'}`);
+  linha(`Telefone: ${contrato.clienteTelefone || 'Não informado'}`);
+  linha(`Endereço: ${contrato.clienteEndereco || 'Não informado'}`);
   y += 3;
 
   // ─── Dados do Contrato ────────────────────────────────────────────────────────
+  espaco(48);
   doc.setFillColor(245, 245, 245);
   doc.rect(margin, y - 4, pageW - margin * 2, 7, "F");
   doc.setFont("helvetica", "bold");
@@ -157,13 +178,13 @@ export function gerarPdfContrato(contrato: ContratoPdf): void {
   y += 5;
   if (contrato.descricao || contrato.observacoes) {
     const obs = contrato.observacoes || contrato.descricao || "";
-    const lines = doc.splitTextToSize(`Observações: ${obs}`, pageW - margin * 2);
-    doc.text(lines, col1, y);
-    y += lines.length * 4 + 2;
+    linha(`Observações: ${obs}`);
+    y += 2;
   }
   y += 3;
 
   // ─── Tabela de Parcelas ───────────────────────────────────────────────────────
+  espaco(24);
   doc.setFillColor(245, 245, 245);
   doc.rect(margin, y - 4, pageW - margin * 2, 7, "F");
   doc.setFont("helvetica", "bold");
@@ -185,7 +206,7 @@ export function gerarPdfContrato(contrato: ContratoPdf): void {
     startY: y,
     head: [["#", "Vencimento", "Valor", "Status", "Pago em", "Valor Pago"]],
     body: tableData,
-    margin: { left: margin, right: margin },
+    margin: { left: margin, right: margin, top: 20, bottom: 20 },
     styles: { fontSize: 8, cellPadding: 2.5, textColor: [50, 50, 50] },
     headStyles: { fillColor: [20, 20, 20], textColor: [255, 255, 255], fontStyle: "bold" },
     alternateRowStyles: { fillColor: [248, 248, 248] },
@@ -216,8 +237,10 @@ export function gerarPdfContrato(contrato: ContratoPdf): void {
   const totalPago = contrato.parcelas.reduce((acc, p) => acc + parseFloat(String(p.valorPago ?? 0)), 0);
   const totalRestante = parseFloat(String(contrato.totalPagar)) - totalPago;
 
-  const summaryY = finalY + 6;
-  if (summaryY + 25 < pageH - 20) {
+  y = finalY + 6;
+  espaco(29);
+  const summaryY = y;
+  {
     doc.setFillColor(245, 245, 245);
     doc.rect(margin, summaryY - 4, pageW - margin * 2, 22, "F");
     doc.setFont("helvetica", "bold");
@@ -235,16 +258,16 @@ export function gerarPdfContrato(contrato: ContratoPdf): void {
   }
 
   // ─── Rodapé ───────────────────────────────────────────────────────────────────
-  doc.setFontSize(7);
-  doc.setTextColor(150, 150, 150);
-  doc.setFont("helvetica", "normal");
-  doc.text(
-    `Documento gerado em ${new Date().toLocaleString("pt-BR")} — ${contrato.empresaNome ?? "CobraPro"}`,
-    pageW / 2,
-    pageH - 8,
-    { align: "center" }
-  );
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page++) {
+    doc.setPage(page); doc.setFontSize(7); doc.setTextColor(150, 150, 150); doc.setFont('helvetica', 'normal');
+    doc.text(`Sistema emissor CobraPro — ${new Date().toLocaleString('pt-BR')} — ${page}/${pages}`, pageW / 2, pageH - 8, { align: 'center' });
+  }
 
   // ─── Salvar ───────────────────────────────────────────────────────────────────
+  if (!guard.vigente()) return false;
+  const confirmada = await guard.confirmarSessao();
+  if (!confirmada || !guard.vigente()) return false;
   doc.save(`contrato-${String(contrato.id).padStart(5, "0")}-${contrato.clienteNome.replace(/\s+/g, "_")}.pdf`);
+  return true;
 }
