@@ -7,6 +7,8 @@ import { ExportarLista66 } from "./ExportarLista66";
 import { ObservacaoDisponibilidade109 } from "./ObservacaoDisponibilidade109";
 import { agruparClientes67, filtrarLista67, rotuloVencimento67, situacaoVencimento67, type Vencimento67 } from '@/lib/emprestimosListaControles67';
 import type { EditorLista67, RenderEtiquetas67 } from './EtiquetasLista67';
+import { useTranslation } from 'react-i18next';
+import { conteudoAjuda121, rotuloModalidade121 } from '@/lib/conteudoAjuda121';
 
 import type { ListaSeguraEmprestimos } from "../../../shared/emprestimosListaSegura";
 const moeda = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
@@ -21,6 +23,8 @@ export function candidatoCobranca64(item: ListaSeguraEmprestimos['items'][number
 export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, renderCobranca, renderEtiquetas }: {
   data: ListaSeguraEmprestimos; onRefresh: () => void; isFetching?: boolean; renderCobranca?: RenderLote64; renderEtiquetas?: RenderEtiquetas67;
 }) {
+  const { i18n } = useTranslation();
+  const textos121 = conteudoAjuda121(i18n.language).textos;
   const [arquivo, setArquivo] = useState<Arquivo51>('operacional');
   const [busca, setBusca] = useState('');
   const [modalidade, setModalidade] = useState('todos');
@@ -136,6 +140,9 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
           </footer>
         </article>;
   return <section aria-label="Consulta segura de empréstimos" className="min-w-0 space-y-5">
+    <nav aria-label={textos121.navegacao} className="flex flex-wrap gap-2">
+      {textos121.atalhos.map(link => <a key={link.href} href={link.href} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-background px-4 py-2 text-center text-sm font-medium text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{link.texto}</a>)}
+    </nav>
     <p role="status" className="text-sm text-muted-foreground">Modo de leitura segura. Esta consulta não autoriza recebimentos nem alterações financeiras.</p>
     {consultaParcial && <div className="space-y-2">
       <ObservacaoDisponibilidade109 tipo="parcial" compacta />
@@ -157,17 +164,22 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
     <div role="group" aria-label="Arquivo dos empréstimos" className="flex flex-wrap gap-2">
       {(['operacional', 'historico', 'todos'] as const).map(a => <button key={a} type="button" disabled={loteEmCurso || etiquetasEmCurso} aria-pressed={arquivo === a} onClick={() => mudarFiltro(() => setArquivo(a))} className={`min-h-11 rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${arquivo === a ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted/50'}`}>{a === 'operacional' ? 'Operacionais' : a === 'historico' ? 'Histórico' : 'Todos'}</button>)}
     </div>
+    <div role="group" aria-label={textos121.modalidades} className="flex flex-wrap gap-2">
+      {['todos', ...modalidades].map(value => <button key={value} type="button" value={value} disabled={loteEmCurso || etiquetasEmCurso} aria-pressed={modalidade === value} onClick={() => mudarFiltro(() => setModalidade(value))}
+        className={`min-h-11 max-w-full break-words rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${modalidade === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted/50'}`}>
+        {value === 'todos' ? textos121.todasModalidades : rotuloModalidade121(value, i18n.language)}
+      </button>)}
+    </div>
+    <p className="text-sm text-muted-foreground">{textos121.avisoFiltros}</p>
     <div className="flex flex-wrap items-end gap-3" role="group" aria-label="Filtros dos empréstimos validados">
       <label className="flex min-w-0 w-full flex-col gap-1 text-sm sm:w-auto sm:flex-1">Buscar por cliente
         <input type="search" disabled={loteEmCurso || etiquetasEmCurso} value={busca} onChange={event => mudarFiltro(() => setBusca(event.target.value))} placeholder="Nome do cliente"
           className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground" />
       </label>
-      <label className="flex min-w-0 w-full flex-col gap-1 text-sm sm:w-auto">Modalidade
-        <select disabled={loteEmCurso || etiquetasEmCurso} value={modalidade} onChange={event => mudarFiltro(() => setModalidade(event.target.value))} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground">
-          <option value="todos">Todas as modalidades</option>
-          {modalidades.map(value => <option key={value} value={value}>{value}</option>)}
-        </select>
-      </label>
+    </div>
+    <details className="rounded-xl border border-border bg-card p-4 text-card-foreground">
+      <summary className="min-h-11 cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{textos121.filtrosAvancados}</summary>
+      <div className="mt-3 flex flex-wrap items-end gap-3" role="group" aria-label={textos121.filtrosAvancados}>
       <label className="flex min-w-0 w-full flex-col gap-1 text-sm sm:w-auto">Estado da obrigação
         <select disabled={loteEmCurso || etiquetasEmCurso} value={statusObrigacao} onChange={event => mudarFiltro(() => setStatusObrigacao(event.target.value))} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground">
           <option value="todos">Todos os estados</option>
@@ -189,6 +201,7 @@ export function EmprestimosListaSegura({ data, onRefresh, isFetching = false, re
       {renderEtiquetas && org?.state === 'confirmed' && <button type="button" disabled={loteEmCurso || etiquetasEmCurso} className="min-h-11 rounded border px-3" onClick={() => { if (loteEmCurso || etiquetasEmCurso) return; limparSelecao(); setEditor(null); setEditorAberto(true); }}>Gerenciar catálogo próprio</button>}
       <button type="button" disabled={loteEmCurso || etiquetasEmCurso} onClick={() => mudarFiltro(() => { setBusca(''); setModalidade('todos'); setStatusObrigacao('todos'); setArquivo('operacional'); setVencimento('todos'); setCobrador('todos'); setEtiqueta('todos'); })} className="min-h-11 rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Limpar filtros</button>
     </div>
+    </details>
     <p className="text-sm leading-relaxed text-muted-foreground">Os filtros alteram somente os cards. Pastas são visuais; fechá-las não muda seleção nem exportação, cuja ordem plana é a mesma dos cards. Coverage ALLscope e totais validados acima incluem o histórico; itens indisponíveis permanecem visíveis em todos os filtros. O estado da obrigação não substitui a conferência de atrasos e parcelas na ficha.</p>
     {org?.state !== 'confirmed' && <p role="status">Organização indisponível; ausência de cobrador ou etiqueta não confirmada. Filtros dependentes e editor desabilitados.</p>}
     <p className="text-sm text-muted-foreground">Empréstimos validados aparecem primeiro. Os registros indisponíveis continuam abaixo, sem ocultar dívidas existentes.</p>

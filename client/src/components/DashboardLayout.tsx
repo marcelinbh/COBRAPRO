@@ -53,6 +53,7 @@ import {
   Bell,
   Shield,
   ShieldAlert,
+  CircleHelp,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -63,6 +64,7 @@ import { trpc } from "@/lib/trpc";
 import { BottomNav } from "./BottomNav";
 import { ContextoObservacoes109, ObservacaoConsultas109, ObservacaoDisponibilidade109 } from "./ObservacaoDisponibilidade109";
 import { useTranslation } from 'react-i18next';
+import { conteudoAjuda121 } from '@/lib/conteudoAjuda121';
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
 const DEFAULT_WIDTH = 280;
@@ -74,7 +76,7 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, loading, error, refresh } = useAuth();
   const isAdmin = user?.role === 'admin';
   const menuItems = [
@@ -106,6 +108,7 @@ export default function DashboardLayout({
     { icon: ShieldAlert, label: "Blacklist", path: "/blacklist" },
     { icon: Bell, label: t("menu.auto_messages"), path: "/notificacoes-automaticas" },
     { icon: Smartphone, label: t('menu.install_app'), path: "/install" },
+    { icon: CircleHelp, label: conteudoAjuda121(i18n.language).textos.menu, path: "/ajuda" },
     ...(isAdmin ? [{ icon: Shield, label: "Logs de Acesso", path: "/admin/login-logs" }] : []),
   ];
   const [sidebarWidth, setSidebarWidth] = useState(() => {
@@ -244,20 +247,27 @@ export default function DashboardLayout({
 function MobileHeader({ menuItems }: { menuItems: any[] }) {
   const [location] = useLocation();
   const activeItem = menuItems.find((item: any) => item.path === location);
+  const ajudaItem = menuItems.find((item: any) => item.path === '/ajuda');
 
   return (
     <header
-      className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border flex items-center justify-between px-4 h-14"
+      className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border flex min-w-0 items-center justify-between gap-2 px-4 h-14"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <img
         src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
         alt="CobraPro"
-        className="h-8 w-auto object-contain"
+        className="h-8 w-auto max-w-20 shrink-0 object-contain"
       />
-      <span className="text-sm font-medium text-muted-foreground">
+      <span className="min-w-0 truncate text-sm font-medium text-muted-foreground">
         {activeItem?.label ?? "CobraPro"}
       </span>
+      {ajudaItem && <nav aria-label={ajudaItem.label} className="shrink-0">
+        <a href="/ajuda" aria-current={location === '/ajuda' ? 'page' : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <CircleHelp className="h-4 w-4" aria-hidden="true" />
+          <span>{ajudaItem.label}</span>
+        </a>
+      </nav>}
     </header>
   );
 }
@@ -290,7 +300,7 @@ function DashboardLayoutContent({
   // Filtrar menu para cobradores
   const filteredMenuItems = menuItems.filter(item => {
     if (myPerfil === 'koletor') {
-      const allowedPaths = ['/dashboard', '/clientes', '/emprestimos', '/parcelas', '/calendario', '/whatsapp', '/configuracoes'];
+      const allowedPaths = ['/dashboard', '/clientes', '/emprestimos', '/parcelas', '/calendario', '/whatsapp', '/configuracoes', '/ajuda'];
       return allowedPaths.includes(item.path);
     }
     return true;
