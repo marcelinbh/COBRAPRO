@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { clienteCreateInput, clienteUpdateInput, clienteTextoOpcional } from '../shared/clientesInput';
 
 /**
- * Executa os handlers/effect e os inicializadores de state/ref reais, extraídos
+ * Executa os handlers/effects e os inicializadores de state/ref reais, extraídos
  * por AST. Hooks locais são nomeados pelas declarações, sem índices posicionais.
- * Só uploadFile, URL, tradução e toast são doubles: nenhum ReactDOM, servidor,
+ * Auth pronta, mutations proibidas, uploadFile, URL, tradução e toast são doubles;
+ * guardas de geração/sessão e helper de documentos permanecem reais. Nenhum ReactDOM, servidor,
  * credencial, fetch, storage, mutation ou import da página é executado.
  * Setters são síncronos e renders/commits são explícitos; não é E2E nem uma
  * simulação do scheduler concorrente do React.
@@ -14,10 +16,10 @@ import { describe, expect, it } from 'vitest';
 const source111 = fs.readFileSync(new URL('../client/src/pages/Clientes.tsx', import.meta.url), 'utf8');
 
 type File111 = { name: string; type: string; size: number };
-type Pending111 = { file: File111; folder: string; resolve: (url: string) => void; reject: (error: Error) => void };
+type Pending111 = { file: File111; folder: string; valid?: () => boolean; resolve: (url: string) => void; reject: (error: Error) => void };
 type Props111 = { clienteEditar?: Record<string, any>; open: boolean };
 type Probe111 = { photo: (file: File111) => Promise<void>; documents: (files: File111[]) => Promise<void> };
-type Effect111 = { callback: () => void | (() => void); deps: unknown[] };
+type Effect111 = { callback: () => void | (() => void); deps: unknown[]; cleanup?: () => void };
 type Hooks111 = {
   state: (name: string, initial: any) => [any, (value: any) => void];
   ref: (name: string, initial: any) => { current: any };
@@ -26,7 +28,7 @@ type Kind111 = 'photo' | 'documents';
 type Outcome111 = 'success' | 'failure';
 type Transition111 = 'close' | 'close-reopen' | 'A-B' | 'A-B-A' | 'unmount';
 
-function compile111(source: string) {
+function compileBaseline111(source: string) {
   const ast = ts.createSourceFile('Clientes.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const modal = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'NovoClienteModal') as ts.FunctionDeclaration | undefined;
   if (!modal?.body) throw new Error('Missing real NovoClienteModal');
@@ -70,6 +72,43 @@ function compile111(source: string) {
   return { code, dependencies };
 }
 
+function compile111(source: string) {
+  const ast = ts.createSourceFile('Clientes.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const modal = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'NovoClienteModal') as ts.FunctionDeclaration | undefined;
+  const helper = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'interpretarDocumentosCliente125');
+  if (!modal?.body || !helper) throw new Error('Missing real modal/documents helper');
+  const statements: string[] = [];
+  const dependencies: string[][] = [];
+  for (const statement of modal.body.statements) {
+    if (ts.isReturnStatement(statement)) break;
+    if (ts.isVariableStatement(statement) && statement.declarationList.declarations.length === 1) {
+      const declaration = statement.declarationList.declarations[0];
+      const call = declaration.initializer;
+      if (call && ts.isCallExpression(call) && ts.isIdentifier(call.expression)
+        && ['useState', 'useRef'].includes(call.expression.text)) {
+        const binding = declaration.name;
+        const key = ts.isArrayBindingPattern(binding) ? binding.elements[0].getText(ast) : binding.getText(ast);
+        statements.push(`const ${binding.getText(ast)} = hooks111.${call.expression.text === 'useState' ? 'state' : 'ref'}(${JSON.stringify(key)}, ${call.arguments.map(a => a.getText(ast)).join(', ')});`);
+        continue;
+      }
+    }
+    if (ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)
+      && ts.isIdentifier(statement.expression.expression) && statement.expression.expression.text === 'useLayoutEffect') {
+      const deps = statement.expression.arguments[1];
+      if (!deps || !ts.isArrayLiteralExpression(deps)) throw new Error('Missing real layout dependencies');
+      dependencies.push(deps.elements.map(n => n.getText(ast)));
+    }
+    statements.push(statement.getText(ast));
+  }
+  if (dependencies.length !== 2) throw new Error('Expected both real layout effects');
+  const code = ts.transpileModule(`${helper.getText(ast)}
+    exports.render111 = function (${modal.parameters[0].getText(ast)}, hooks111) {
+      ${statements.join('\n')}
+      return { photo: handleFotoChange, documents: handleDocumentoUpload };
+    };`, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
+  return { code, dependencies };
+}
+
 const current111 = compile111(source111);
 const photo111: File111 = { name: 'old.png', type: 'image/png', size: 2 };
 const document111: File111 = { name: 'old.pdf', type: 'application/pdf', size: 4 };
@@ -77,7 +116,7 @@ const nextPhoto111: File111 = { name: 'new.png', type: 'image/png', size: 7 };
 const nextDocument111: File111 = { name: 'new.pdf', type: 'application/pdf', size: 9 };
 function client111(id: number) {
   return {
-    id, nome: `Cliente ${id}`, fotoUrl: `https://example.test/saved-photo-${id}`,
+    id, userId: 1, nome: `Cliente ${id}`, fotoUrl: `https://example.test/saved-photo-${id}`,
     documentosUrls: JSON.stringify([{ url: `https://example.test/saved-doc-${id}`, nome: `saved-${id}.pdf` }]),
   };
 }
@@ -89,23 +128,31 @@ function harness111(code = current111.code, client = client111(1)) {
   const writes: Array<{ field: string; value: any }> = [];
   const pending: Pending111[] = [];
   const toasts: Array<{ kind: string; text: string }> = [];
-  let registered: Effect111 | undefined;
-  let committedDeps: unknown[] | undefined;
-  let cleanup: (() => void) | undefined;
+  let registered: Effect111[] = [];
+  let effects: Effect111[] = [];
   let mounted = true;
   let props: Props111 = { clienteEditar: client, open: true };
   let probe: Probe111;
   let previewCount = 0;
+  const auth = { data: { id: 1, openId: 'auth111' }, isLoading: false, isPending: false, isFetching: false, isError: false, isSuccess: true };
+  const mutation = { mutateAsync: () => { throw new Error('Mutation outside upload harness111'); } };
+  const register = (callback: Effect111['callback'], deps: unknown[]) => { registered.push({ callback, deps }); };
   const context = {
     exports: {} as { render111?: (props: Props111, hooks: Hooks111) => Probe111 },
-    useEffect: (callback: Effect111['callback'], deps: unknown[]) => { registered = { callback, deps }; },
+    Error, clienteCreateInput, clienteUpdateInput, clienteTextoOpcional,
+    useEffect: register, useLayoutEffect: register,
+    useTranslation: () => ({ t: (text: string) => text }),
+    getInitials: () => 'CL', getAvatarColor: () => 'bg-green-500',
+    trpc: { auth: { me: { useQuery: () => auth } }, clientes: {
+      create: { useMutation: () => mutation }, update: { useMutation: () => mutation },
+    } },
     URL: { createObjectURL: (file: File111) => `blob:preview111/${file.name}/${++previewCount}` },
     t: (text: string) => text,
     toast: {
       success: (text: string) => toasts.push({ kind: 'success', text }),
       error: (text: string) => toasts.push({ kind: 'error', text }),
     },
-    uploadFile: (file: File111, folder: string) => new Promise<string>((resolve, reject) => pending.push({ file, folder, resolve, reject })),
+    uploadFile: (file: File111, folder: string, valid?: () => boolean) => new Promise<string>((resolve, reject) => pending.push({ file, folder, valid, resolve, reject })),
   };
   const hooks111: Hooks111 = {
     state: (name: string, initial: any) => {
@@ -129,18 +176,20 @@ function harness111(code = current111.code, client = client111(1)) {
   function render(next = props) {
     if (!mounted) throw new Error('Cannot render after unmount');
     props = next;
+    registered = [];
     renderReal!(props, hooks111);
-    const candidate = registered;
-    if (!candidate) throw new Error('Real effect not registered');
-    const changed = !committedDeps || candidate.deps.length !== committedDeps.length
-      || candidate.deps.some((value, index) => !Object.is(value, committedDeps![index]));
-    if (changed) {
-      cleanup?.();
-      committedDeps = [...candidate.deps];
-      const result = candidate.callback();
-      cleanup = typeof result === 'function' ? result : undefined;
-    }
-    // Reflete os setters do effect nos closures, sem executar effect de novo.
+    if (!registered.length) throw new Error('Real effects not registered');
+    effects = registered.map((candidate, index) => {
+      const previous = effects[index];
+      const changed = !previous || candidate.deps.length !== previous.deps.length
+        || candidate.deps.some((value, i) => !Object.is(value, previous.deps[i]));
+      if (!changed) return previous;
+      previous?.cleanup?.();
+      const cleanup = candidate.callback();
+      return { ...candidate, deps: [...candidate.deps], cleanup: typeof cleanup === 'function' ? cleanup : undefined };
+    });
+    // Reflete os setters dos effects nos closures, sem novo commit.
+    registered = [];
     probe = renderReal!(props, hooks111);
   }
   render();
@@ -154,7 +203,7 @@ function harness111(code = current111.code, client = client111(1)) {
       if (!setter) throw new Error('Unknown real state ' + name);
       setter(value); render();
     },
-    unmount: () => { cleanup?.(); cleanup = undefined; mounted = false; },
+    unmount: () => { effects.forEach(effect => effect.cleanup?.()); effects = []; mounted = false; },
   };
 }
 type Harness111 = ReturnType<typeof harness111>;
@@ -324,11 +373,13 @@ const baselineModal111 = [
   "}",
 ].join('\n');
 
-const baseline111 = compile111(baselineModal111);
+const baseline111 = compileBaseline111(baselineModal111);
 
 describe('Clientes111: callbacks reais de upload por geração (VM/hooks locais)', () => {
-  it('usa o effect real dependente de clienteEditar e open, inclusive no baseline congelado', () => {
-    expect(current111.dependencies).toEqual(['clienteEditar', 'open']);
+  it('usa os dois layout effects reais e mantém o effect exato do baseline congelado', () => {
+    expect(current111.dependencies).toEqual([
+      ['geracao125'], ['clienteEditar', 'clienteEditar?.id', 'clienteEditar?.userId', 'open', 'numeroAbertura125', 'identidadeAbertura125'],
+    ]);
     expect(baseline111.dependencies).toEqual(['clienteEditar', 'open']);
   });
 
@@ -481,14 +532,15 @@ describe('Clientes111: callbacks reais de upload por geração (VM/hooks locais)
   });
 
   for (const outcome of ['success', 'failure'] as const) {
-    it(`lote antigo continua writers após troca, sem UI mesmo com ${outcome} no último arquivo`, async () => {
+    it(`lote antigo interrompe antes do próximo arquivo após troca, sem UI com ${outcome} do writer pendente`, async () => {
       const h = harness111(); const old = h.probe.documents([document111, nextDocument111]);
       h.change(client111(2)); h.edit('docDescricao', 'Descrição B');
       const before = snapshot111(h); const writeCount = h.writes.length;
-      h.pending[0].resolve('https://example.test/old-batch-1'); await expectPending111(h, 2);
-      // Não cancela nem interrompe writers existentes.
-      expect(h.pending[1].file).toBe(nextDocument111); expect(h.pending[1].folder).toBe('clientes/documentos');
-      settle111(h.pending[1], outcome, 'https://example.test/old-batch-2'); await old;
+      expect(h.pending).toHaveLength(1); expect(h.pending[0].file).toBe(document111);
+      expect(h.pending[0].folder).toBe('clientes/documentos'); expect(h.pending[0].valid?.()).toBe(false);
+      // Não cancela o writer existente; sua resposta não inicia o próximo arquivo.
+      settle111(h.pending[0], outcome, 'https://example.test/old-batch-1'); await old;
+      expect(h.pending).toHaveLength(1);
       expect(h.writes).toHaveLength(writeCount); expect(snapshot111(h)).toEqual(before); expect(h.toasts).toEqual([]);
     });
   }

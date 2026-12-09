@@ -2,65 +2,124 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { clienteCreateInput, clienteUpdateInput, clienteTextoOpcional } from '../shared/clientesInput';
 
-/** Real production handler/effect AST, not a React render or a real upload.
- * Network uploadFile, state setters, URL and toast are explicit local doubles.
- * No positional hook indexes, DOM/input discovery, or copied guard logic.
+/** Real production body/helper AST, named hooks and both layout effects.
+ * Ready auth, forbidden mutations, uploadFile, URL, translation and toast are
+ * local doubles. Session/generation guards remain real, not copied or bypassed.
+ * Explicit synchronous setters/commits, not ReactDOM/concurrent React or E2E.
  */
 const source = fs.readFileSync(new URL('../client/src/pages/Clientes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('Clientes.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const modal = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'NovoClienteModal') as ts.FunctionDeclaration;
 if (!modal?.body) throw new Error('Missing real modal');
-const declarations = new Map<string, ts.VariableDeclaration>();
-let effect: ts.Expression | undefined;
-const setterNames = new Set<string>();
-function visit(node: ts.Node) {
-  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) declarations.set(node.name.text, node);
-  if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-    if (node.expression.text === 'useEffect' && !effect) effect = node.arguments[0];
-    if (node.expression.text.startsWith('set')) setterNames.add(node.expression.text);
+const helper = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'interpretarDocumentosCliente125');
+if (!helper) throw new Error('Missing real documents helper');
+const setterNames = new Map<string, string>();
+const statements: string[] = [];
+let layoutEffectCount = 0;
+for (const statement of modal.body.statements) {
+  if (ts.isReturnStatement(statement)) break;
+  if (ts.isVariableStatement(statement) && statement.declarationList.declarations.length === 1) {
+    const declaration = statement.declarationList.declarations[0];
+    const call = declaration.initializer;
+    if (call && ts.isCallExpression(call) && ts.isIdentifier(call.expression)
+      && ['useState', 'useRef'].includes(call.expression.text)) {
+      const binding = declaration.name;
+      const key = ts.isArrayBindingPattern(binding) ? binding.elements[0].getText(ast) : binding.getText(ast);
+      if (call.expression.text === 'useState' && ts.isArrayBindingPattern(binding)) {
+        setterNames.set(key, binding.elements[1].getText(ast));
+      }
+      statements.push(`const ${binding.getText(ast)} = hooks109.${call.expression.text === 'useState' ? 'state' : 'ref'}(${JSON.stringify(key)}, ${call.arguments.map(a => a.getText(ast)).join(', ')});`);
+      continue;
+    }
   }
-  ts.forEachChild(node, visit);
+  if (ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)
+    && ts.isIdentifier(statement.expression.expression) && statement.expression.expression.text === 'useLayoutEffect') layoutEffectCount += 1;
+  statements.push(statement.getText(ast));
 }
-visit(modal.body);
-const handlers = ['handleFotoChange', 'handleDocumentoUpload'].map(name => {
-  const declaration = declarations.get(name);
-  if (!declaration) throw new Error('Missing real handler ' + name);
-  return 'const ' + declaration.getText(ast) + ';';
-});
-if (!effect) throw new Error('Missing real effect');
-const executable = ts.transpileModule(handlers.join('\n') + '\nconst effect109 = ' + effect.getText(ast) + ';\nexports.probe = { photo: handleFotoChange, documents: handleDocumentoUpload, effect: effect109 };', {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+if (layoutEffectCount !== 2) throw new Error('Expected both real layout effects');
+const executable = ts.transpileModule(`${helper.getText(ast)}
+  exports.render109 = function (${modal.parameters[0].getText(ast)}, hooks109) {
+    ${statements.join('\n')}
+    return { photo: handleFotoChange, documents: handleDocumentoUpload };
+  };`, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
 }).outputText;
 type File109 = { name: string; type: string; size: number };
-type Pending109 = { file: File109; folder: string; resolve: (url: string) => void; reject: (error: Error) => void };
+type Pending109 = { file: File109; folder: string; valid: () => boolean; resolve: (url: string) => void; reject: (error: Error) => void };
+type Effect109 = { callback: () => void | (() => void); deps: unknown[]; cleanup?: () => void };
+type Props109 = { clienteEditar?: Record<string, any>; open: boolean };
+type Probe109 = { photo: (file: File109) => Promise<void>; documents: (files: File109[]) => Promise<void> };
 const photo: File109 = { name: 'a.png', type: 'image/png', size: 2 };
 const document109: File109 = { name: 'a.pdf', type: 'application/pdf', size: 4 };
 function harness109() {
-  const state: Record<string, any> = { setUploadNaoConfirmado: false, setDocumentos: [] };
+  // Preserve the original suite's setter-keyed observation API; values still
+  // originate in the real named state initializers and effect/handler setters.
+  const state: Record<string, any> = {};
+  const setters = new Map<string, (value: any) => void>();
+  const refs = new Map<string, { current: any }>();
   const pending: Pending109[] = [];
   const toasts: Array<{ kind: string; text: string }> = [];
+  let registered: Effect109[] = [];
+  let effects: Effect109[] = [];
+  let props: Props109 = { open: true };
+  let probe: Probe109;
+  let mounted = true;
+  const auth = { data: { id: 1, openId: 'auth109' }, isLoading: false, isPending: false, isFetching: false, isError: false, isSuccess: true };
+  const mutation = { mutateAsync: () => { throw new Error('Mutation outside upload harness109'); } };
+  const register = (callback: Effect109['callback'], deps: unknown[]) => { registered.push({ callback, deps }); };
   const context: Record<string, any> = {
-    exports: {}, clienteEditar: undefined, open: true, docDescricao: 'Original description',
-    escopoObservacaoUpload109: { current: 0 },
+    exports: {}, Error, clienteCreateInput, clienteUpdateInput, clienteTextoOpcional,
+    useEffect: register, useLayoutEffect: register,
+    useTranslation: () => ({ t: (text: string) => text }),
+    getInitials: () => 'CL', getAvatarColor: () => 'bg-green-500',
+    trpc: { auth: { me: { useQuery: () => auth } }, clientes: {
+      create: { useMutation: () => mutation }, update: { useMutation: () => mutation },
+    } },
     URL: { createObjectURL: () => 'blob:preview109' },
-    t: (text: string) => text,
     toast: { success: (text: string) => toasts.push({ kind: 'success', text }), error: (text: string) => toasts.push({ kind: 'error', text }) },
-    uploadFile: (file: File109, folder: string) => new Promise<string>((resolve, reject) => pending.push({ file, folder, resolve, reject })),
+    uploadFile: (file: File109, folder: string, valid: () => boolean) => new Promise<string>((resolve, reject) => pending.push({ file, folder, valid, resolve, reject })),
   };
-  for (const name of setterNames) context[name] = (value: any) => {
-    state[name] = typeof value === 'function' ? value(state[name]) : value;
-    if (name === 'setDocDescricao') context.docDescricao = state[name];
+  const hooks109 = {
+    state: (name: string, initial: any) => {
+      const key = setterNames.get(name);
+      if (!key) throw new Error('Unknown real state ' + name);
+      if (!setters.has(name)) {
+        state[key] = typeof initial === 'function' ? initial() : initial;
+        setters.set(name, value => { state[key] = typeof value === 'function' ? value(state[key]) : value; });
+      }
+      return [state[key], setters.get(name)!];
+    },
+    ref: (name: string, initial: any) => {
+      if (!refs.has(name)) refs.set(name, { current: initial });
+      return refs.get(name)!;
+    },
   };
   vm.runInNewContext(executable, context, { filename: 'Clientes109.real-handlers.vm.js' });
-  const probe = context.exports.probe as { photo: (file: File109) => Promise<void>; documents: (files: File109[]) => Promise<void>; effect: () => () => void };
-  let cleanup: (() => void) | undefined;
+  const renderReal = context.exports.render109;
+  function render(next = props) {
+    if (!mounted) throw new Error('Cannot render after unmount');
+    props = next; registered = []; renderReal(props, hooks109);
+    effects = registered.map((candidate, index) => {
+      const previous = effects[index];
+      const changed = !previous || candidate.deps.length !== previous.deps.length
+        || candidate.deps.some((value, i) => !Object.is(value, previous.deps[i]));
+      if (!changed) return previous;
+      previous?.cleanup?.();
+      const cleanup = candidate.callback();
+      return { ...candidate, deps: [...candidate.deps], cleanup: typeof cleanup === 'function' ? cleanup : undefined };
+    });
+    registered = []; probe = renderReal(props, hooks109);
+  }
   function change(clienteEditar?: Record<string, any>, open = true) {
-    cleanup?.(); context.clienteEditar = clienteEditar; context.open = open;
-    cleanup = probe.effect();
+    render({ clienteEditar: clienteEditar ? { userId: 1, ...clienteEditar } : undefined, open });
   }
   change();
-  return { state, pending, toasts, probe, change, unmount: () => { cleanup?.(); cleanup = undefined; } };
+  // The original fixture represents a user-entered document description.
+  setters.get('docDescricao')!('Original description'); render();
+  return { state, pending, toasts, get probe() { return probe; }, change,
+    unmount: () => { effects.forEach(effect => effect.cleanup?.()); effects = []; mounted = false; } };
 }
 
 function expectOwnFailure109(h: ReturnType<typeof harness109>, kind: 'photo' | 'documents') {

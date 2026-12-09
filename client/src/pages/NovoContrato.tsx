@@ -25,7 +25,7 @@ import { chaveMultimodal } from "@/components/EmprestimoMultimodalRpc";
 
 export default function NovoContrato() {
   const [, setLocation] = useLocation();
-  const auth = trpc.auth.me.useQuery();
+  const auth = trpc.auth.me.useQuery(undefined, { refetchOnWindowFocus: false });
   // Uma reconferência não desmonta e apaga o formulário. Os filhos continuam
   // recusando ações/storage enquanto a identidade está sendo verificada.
   const user = auth.isError || auth.isLoading ? null : auth.data;

@@ -27,6 +27,7 @@ vi.mock("@/components/ui/command", () => ({ Command: "div", CommandEmpty: "div",
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (s: string) => s }) }));
 vi.mock("sonner", () => ({ toast: { success: h.success, error: h.error } }));
 vi.mock("wouter", () => ({ useLocation: () => ["/contratos/novo", h.location] }));
+vi.mock("./ClienteNoEmprestimo125", () => ({ ClienteNoEmprestimo125: "cliente-inline125" }));
 vi.mock("./EmprestimoSeguroCriar", () => ({ EmprestimoSeguroCriar: "cadastro-mensal-anterior" }));
 vi.mock("@trpc/client", () => ({ httpBatchLink: () => ({}), createTRPCProxyClient: () => ({
   emprestimosProspectivos: {}, emprestimosMultimodal: {
@@ -115,7 +116,7 @@ describe("modalidades e root real — sem fallback venda/cheque ou importação 
     ["diario", ["2027-01-31", "2027-02-01", "2027-02-02"], "50.00"],
     ["tabela_price", ["2027-01-31", "2027-02-28", "2027-03-31"], null],
   ] as const)("%s usa agenda e juros reais antes de salvar/POST", async (modalidade, datas, juros) => {
-    const r = await createUI(); fill(r, modalidade); expect(r.text()).toContain(datas.join(", "));
+    const r = await createUI(); fill(r, modalidade); expect(r.nodes("time").map(n => n.props.dateTime)).toEqual(datas);
     await r.click("Confirmar cadastro"); const p = h.criar.mock.calls[0][0]; expect(p.vencimentos).toEqual(datas); expect(p.modalidade).toBe(modalidade);
     const c = calcularMultimodal(p.valorPrincipal, p.taxaJuros, p.numeroParcelas, modalidade); if (juros) expect(c.jurosTotal).toBe(juros);
     else { expect(c.parcelas[0].valorJuros).toBe("50.00"); expect(Number(c.parcelas[1].valorJuros)).toBeLessThan(50); }
@@ -539,9 +540,9 @@ describe("cadastro116 — centavos opcionais no formulário multimodal real", ()
       const input = r.nodes("input")[0];
       expect(input.props.value).toBe(entrada); expect(input.props.placeholder).toBe("1000");
       expect(input.props.inputMode).toBe("decimal"); expect(input.props.pattern).toBeUndefined();
-      expect(r.text()).toContain(`Prévia: principal ${esperado}`);
+      expect(r.nodes("dd")[0].props.children).toBe(Number(esperado).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\s/g, " "));
       const calculo = calcularMultimodal(esperado, "10.50", 3, modalidade);
-      expect(r.text()).toContain(`total ${calculo.totalContrato}`);
+      expect(r.nodes("dd")[2].props.children).toBe(Number(calculo.totalContrato).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\s/g, " "));
       await r.click("Confirmar cadastro");
       const p = h.criar.mock.calls[0][0];
       expect(p.valorPrincipal).toBe(esperado); expect(p.taxaJuros).toBe("10.50");
@@ -557,5 +558,44 @@ describe("cadastro116 — centavos opcionais no formulário multimodal real", ()
     const r = await createUI(); fill(r, "mensal", { principal }); await r.click("Confirmar cadastro");
     expect(h.criar).not.toHaveBeenCalled(); expect(h.validar).not.toHaveBeenCalled(); expect(data.size).toBe(0);
     expect(r.nodes("input")[0].props.value).toBe(principal);
+  });
+});
+
+
+describe("cadastro simplificado125 mantém o motor e os campos", () => {
+  it("opções recolhidas ficam montadas e preservam os encargos alterados", async () => {
+    const r = await createUI(); fill(r, "diario", { principal: "1000", taxa: "10", n: "3" });
+    const details = r.nodes("details"); expect(details).toHaveLength(2); expect(details[0].props.open).toBeUndefined();
+    expect(r.nodes("input")).toHaveLength(7);
+    r.change(r.nodes("input")[5], "3.5000"); r.change(r.nodes("input")[6], "0.0400");
+    expect(r.text()).toContain("multa 3.5000 %"); expect(r.text()).toContain("mora 0.0400 %");
+    await r.click("Confirmar cadastro"); expect(h.criar.mock.calls[0][0]).toMatchObject({ multaAtraso: "3.5000", jurosMoraDiario: "0.0400", valorPrincipal: "1000.00", taxaJuros: "10.00" });
+  });
+  it("prévia mostra a última parcela exata sem recalcular por divisão flutuante", async () => {
+    const r = await createUI(); fill(r, "diario", { principal: "1000", taxa: "10", n: "3" });
+    expect(r.text()).toContain("R$ 1.100,00");
+    const rows = r.nodes("tbody")[0].props.children;
+    expect(rows.map((row: any) => r.text(row))).toEqual([
+      "1 / 3 31/01/2027 R$ 366,67", "2 / 3 01/02/2027 R$ 366,67", "3 / 3 02/02/2027 R$ 366,66",
+    ]);
+    expect(h.criar).not.toHaveBeenCalled(); expect(crypto.randomUUID).not.toHaveBeenCalled();
+  });
+  it.each(["2026-02-30", "2026-10-01", ""])('data inválida %s remove resultado anterior', async primeira => {
+    const r = await createUI(); fill(r); expect(r.nodes("time")).toHaveLength(3);
+    r.change(r.nodes("input")[4], primeira); expect(r.nodes("time")).toHaveLength(0); expect(r.text()).not.toContain("Total a receber em dia");
+    expect(h.criar).not.toHaveBeenCalled();
+  });
+  it("modal de cliente não muda os campos financeiros e fecha a confirmação até a releitura", async () => {
+    const r = await createUI(); fill(r);
+    const selected = r.nodes("select").map(n => n.props.value), values = r.nodes("input").map(n => n.props.value);
+    const inline = r.nodes("cliente-inline125")[0], send = r.button("Confirmar cadastro").props.onClick;
+    inline.props.onBusyChange(true); r.render();
+    expect(r.button("Confirmar cadastro").props.disabled).toBe(true); await send(); expect(h.validar).not.toHaveBeenCalled();
+    expect(r.nodes("input").map(n => n.props.value)).toEqual(values); expect(r.nodes("select").map(n => n.props.value)).toEqual(selected);
+    inline.props.onBusyChange(false); r.render(); expect(r.button("Confirmar cadastro").props.disabled).toBe(false);
+  });
+  it("intenção pendente não expõe cadastro/edição de cliente nem gera outro UUID", async () => {
+    save("criar", body()); const r = await createUI(); expect(r.nodes("cliente-inline125")).toHaveLength(0);
+    expect(crypto.randomUUID).not.toHaveBeenCalled(); expect(data.has(key("criar"))).toBe(true);
   });
 });
