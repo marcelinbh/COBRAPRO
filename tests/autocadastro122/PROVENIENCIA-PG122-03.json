@@ -1,0 +1,778 @@
+{
+  "id": "PROVENIENCIA-PG122-03",
+  "at": "2026-12-09T11:35:58.568988+00:00",
+  "status": "GREEN_EXECUTED_SYNTHETIC_ISOLATED_PG17",
+  "executed": true,
+  "passClaim": true,
+  "worktree": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/worktree122",
+  "outputDirectory": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04",
+  "qualification": "Execução real SQL integral em um único cluster PG17.12 sintético isolado, owner postgres NOSUPERUSER NOBYPASSRLS. Cadeia51/54/52/53,58/60/67/68/69/74 integrais, hook115/75 real e hook122/76 real. Não é PG de produção, validação UI/HTTP/TS, certificação de dados produtivos ou suíte completa dos fluxos comerciais74. Instalação74 e seus19 verificadores reais foram exercidos.",
+  "criticalSources": [
+    {
+      "path": "drizzle/0074_vendas_produtos.sql",
+      "originalSha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79",
+      "finalSha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79",
+      "unchanged": true
+    },
+    {
+      "path": "drizzle/0075_reconciliacao_vinculos.sql",
+      "originalSha256": "8668d8133b6a80daf2517a0495e4ddda3b28e459d6134f6350f0f8421fe393d0",
+      "finalSha256": "8668d8133b6a80daf2517a0495e4ddda3b28e459d6134f6350f0f8421fe393d0",
+      "unchanged": true
+    },
+    {
+      "path": "drizzle/0076_autocadastro_clientes.sql",
+      "originalSha256": "8db6cb674d842729f95abd58643df18f8e050f00beb108fd26cac8436aefe121",
+      "finalSha256": "8db6cb674d842729f95abd58643df18f8e050f00beb108fd26cac8436aefe121",
+      "unchanged": true
+    }
+  ],
+  "historicalProvenance02": {
+    "path": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/worktree122/tests/autocadastro122/PROVENIENCIA-PG122-02.json",
+    "sha256": "622ca8d6c9c40ec922abba37558c883767aee870e48b99a7bf1679967c4c2289",
+    "unchanged": true,
+    "qualificationAtThatTime": "Não executado e bloqueado por escopo; histórico mantido. Autorização posterior permitiu fixtures pré-selos e composição real74, sem fallback focal73."
+  },
+  "chronology": [
+    {
+      "attempt": "PG122-PREP03-01",
+      "status": "RED_PG_START",
+      "runLog": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-01/run.log",
+      "cause": "Socket Unix sob caminho longo; runner foi posteriormente executado usando TMPDIR=/tmp. Provas originais mantidas.",
+      "completedRuntime122": false
+    },
+    {
+      "attempt": "PG122-PREP03-02",
+      "status": "INTERRUPTED_NO_FINAL_RESULT",
+      "runLog": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-02/run.log",
+      "lastPrintedCase": "concurrent52 distinct UUID one winner and stale40001, no deadlock",
+      "completedRuntime122": false,
+      "recoveredOrphan": {
+        "path": "/tmp/cp51-PmIc9F",
+        "at": "2026-12-09T11:21:50.391136+00:00",
+        "nativeStatus": {
+          "exitCode": 3,
+          "stdout": "pg_ctl: no server running\n",
+          "stderr": ""
+        },
+        "postmasterPid": 1562909,
+        "pidAbsent": true,
+        "nominalLink": "PG122-PREP03-02 run.log and timestamps 02:15–02:18 UTC; exact same socket/port/postmaster.opts",
+        "resumable": "datadir crash-recoverable but runner in-memory result lost; complete rerun required; no completion inferred",
+        "preserved": [
+          {
+            "path": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-03/orphan-PG122-PREP03-02/postgres.log",
+            "sha256": "8fb1fa47eea98e81edb7d6ebc04618045aef21570bb9b692da37882c6b8f0c97",
+            "bytes": 4935727
+          },
+          {
+            "path": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-03/orphan-PG122-PREP03-02/postmaster.pid",
+            "sha256": "fb5c0ac2d24076a277e46b3340cb7b62b5f18b88e885c13841c45c532cd77511",
+            "bytes": 101
+          },
+          {
+            "path": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-03/orphan-PG122-PREP03-02/postmaster.opts",
+            "sha256": "e7803fd03f6ebde3417002dc3c07e092dcd37a908b0cff37736920889b0627c2",
+            "bytes": 294
+          }
+        ],
+        "removed": true,
+        "scope": "ONLY /tmp/cp51-PmIc9F, no cleanup120/115 or other datadirs"
+      }
+    },
+    {
+      "attempt": "PG122-PREP03-03-preflight",
+      "status": "NODE_NOT_IN_EMPTY_PATH",
+      "exitCode": 127,
+      "log": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-03/preflight-node-path-failure.log",
+      "completedRuntime122": false,
+      "resolution": "Caminho absoluto Node22.23.4 instalado; ambiente continua vazio."
+    },
+    {
+      "attempt": "PG122-PREP03-03",
+      "status": "RED",
+      "exitCode": 1,
+      "result": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-03/cobrapro51-artifacts-224Oqa/logs/result-green.json",
+      "failure": [
+        {
+          "message": "duplicate key value violates unique constraint \"clientes_pkey\"",
+          "code": "23505",
+          "where": "SQL statement \"INSERT INTO public.clientes(user_id,nome,telefone,email) VALUES(uid,s.nome,s.telefone,s.email) RETURNING id\"\nPL/pgSQL function public.rpc_privado_autocadastro122(integer,jsonb) line 70 at SQL statement",
+          "detail": "Key (id)=(1) already exists.",
+          "stack": "error: duplicate key value violates unique constraint \"clientes_pkey\"\n    at /home/ubuntu/cobrapro/node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async api (file:///home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/worktree122/tests/autocadastro122/real122.mjs:36:108)\n    at async Promise.all (index 0)\n    at async Module.run (file:///home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/worktree122/tests/autocadastro122/real122.mjs:59:17)\n    at async file:///home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/worktree122/tests/autocadastro122/pg122.mjs:140:3"
+        }
+      ],
+      "passedBeforeFailure": {
+        "regressions51": 31,
+        "cases53": 11,
+        "adversarial52": 14,
+        "real74": "GREEN",
+        "real115": "GREEN",
+        "guardAudit122": "CATALOG_AUDITED_NOT_YET_APPROVED"
+      },
+      "completedRuntime122": false,
+      "cleanup": {
+        "stopped": true,
+        "status": 3,
+        "pidAbsent": true,
+        "privateSocket": true,
+        "socketMode": 448,
+        "rootRemoved": true
+      }
+    },
+    {
+      "attempt": "PG122-PREP03-04",
+      "status": "GREEN",
+      "exitCode": 0,
+      "startedAt": "2026-12-09T11:29:03Z",
+      "finishedAt": "2026-12-09T11:34:43Z",
+      "result": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/result-green.json",
+      "completedRuntime122": true,
+      "cleanup": {
+        "stopped": true,
+        "status": 3,
+        "pidAbsent": true,
+        "privateSocket": true,
+        "socketMode": 448,
+        "rootRemoved": true
+      }
+    }
+  ],
+  "fixtureCorrectionThisResume": {
+    "path": "tests/autocadastro122/pg122.mjs",
+    "reason": "clientes serial inicial1, is_called=false; predecessoras semeiam IDs explícitos1/2/6701–6703 e hook1151115001–1115003. INSERT real76 com default encontrou id1 e gerou23505. Não é evidência de defeito SQL76.",
+    "delta": "Somente setval da sequência sintética public.clientes_id_seq para1220000,true ANTES de todas as migrations/selos; primeiro id automático1220001. Não muda linhas de tabelas, DDL, metadata, guardas, origem financeira ou fonte produtiva.",
+    "proof": {
+      "privateOnly": true,
+      "synthetic": true,
+      "beforeAllPredecessorSeals": true,
+      "sequence": "public.clientes_id_seq",
+      "before": {
+        "last_value": "1",
+        "is_called": false
+      },
+      "maxSeedId": "6703",
+      "reservedAfterExplicitReal115Seeds": 1115003,
+      "lastValue": "1220000",
+      "firstGeneratedId": 1220001,
+      "noTableRowsChanged": true,
+      "noDDL": true
+    },
+    "preservedPreFixRunner": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-03/pg122-before-sequence-fix.mjs",
+    "beforeSha256": "21d35c46ba9536f5378449b58635ba62581827e49e71a6780b6848899a76e821",
+    "afterSha256": "7d7f6a8a6a46c08ea8118f4e624d7a34ff54d40c53a3c9809a2ec21313e80c0c"
+  },
+  "changesAndHashes": [
+    {
+      "path": "tests/autocadastro122/pg122.mjs",
+      "beforeResume": {
+        "sha256": "21d35c46ba9536f5378449b58635ba62581827e49e71a6780b6848899a76e821",
+        "bytes": 26856
+      },
+      "after": {
+        "sha256": "7d7f6a8a6a46c08ea8118f4e624d7a34ff54d40c53a3c9809a2ec21313e80c0c",
+        "bytes": 27805
+      },
+      "changedThisResume": true,
+      "beforeInterruptedPreparationSha256": "4effd8f30e6579ba0fe6d8a5e4a0306d0337906ced73cf2e93a26a0659e7cef6"
+    },
+    {
+      "path": "tests/autocadastro122/real122.mjs",
+      "beforeResume": {
+        "sha256": "12c430d783099119361d1f4390b87e95e4a86092e625cfead75d3ad5e0ffb53d",
+        "bytes": 17387
+      },
+      "after": {
+        "sha256": "12c430d783099119361d1f4390b87e95e4a86092e625cfead75d3ad5e0ffb53d",
+        "bytes": 17387
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "12c430d783099119361d1f4390b87e95e4a86092e625cfead75d3ad5e0ffb53d"
+    },
+    {
+      "path": "tests/autocadastro122/SQLREVIEW.md",
+      "beforeResume": {
+        "sha256": "e27ce0de1d159d31dead21d5689eea43b8eb6552cec72093139dc1e981c83cde",
+        "bytes": 8943
+      },
+      "after": {
+        "sha256": "e27ce0de1d159d31dead21d5689eea43b8eb6552cec72093139dc1e981c83cde",
+        "bytes": 8943
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": null
+    },
+    {
+      "path": "tests/autocadastro122/README.md",
+      "beforeResume": {
+        "sha256": "7ba0e289f7beec628c7801814087d0977c297041760e4fae4685f371c1ce028e",
+        "bytes": 5406
+      },
+      "after": {
+        "sha256": "7ba0e289f7beec628c7801814087d0977c297041760e4fae4685f371c1ce028e",
+        "bytes": 5406
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": null
+    },
+    {
+      "path": "tests/autocadastro122/PROVENIENCIA.json",
+      "beforeResume": {
+        "sha256": "b98cc453d66a95c855969ea13ee05184ddc08227addbf0f4f76e1770726cd615",
+        "bytes": 1272
+      },
+      "after": {
+        "sha256": "b98cc453d66a95c855969ea13ee05184ddc08227addbf0f4f76e1770726cd615",
+        "bytes": 1272
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": null
+    },
+    {
+      "path": "tests/autocadastro122/ALLOWEXACT122.json",
+      "beforeResume": {
+        "sha256": "86aca1e8f67984647c259d406b747883d1115b7ce95ff33cb368ac0ff72e9afa",
+        "bytes": 3987
+      },
+      "after": {
+        "sha256": "86aca1e8f67984647c259d406b747883d1115b7ce95ff33cb368ac0ff72e9afa",
+        "bytes": 3987
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": null
+    },
+    {
+      "path": "tests/autocadastro122/guardas-clientes122.mjs",
+      "beforeResume": {
+        "sha256": "d9b1630927c06c55a0f8e17be13104ad768528e081e050ba140139b83077bfe3",
+        "bytes": 10116
+      },
+      "after": {
+        "sha256": "d9b1630927c06c55a0f8e17be13104ad768528e081e050ba140139b83077bfe3",
+        "bytes": 10116
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "d9b1630927c06c55a0f8e17be13104ad768528e081e050ba140139b83077bfe3"
+    },
+    {
+      "path": "tests/autocadastro122/PROVENIENCIA-PG122-02.json",
+      "beforeResume": {
+        "sha256": "622ca8d6c9c40ec922abba37558c883767aee870e48b99a7bf1679967c4c2289",
+        "bytes": 12187
+      },
+      "after": {
+        "sha256": "622ca8d6c9c40ec922abba37558c883767aee870e48b99a7bf1679967c4c2289",
+        "bytes": 12187
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": null
+    },
+    {
+      "path": "tests/autocadastro122/real74-122.mjs",
+      "beforeResume": {
+        "sha256": "cf2ad38ebf6adec193f2615ea707e2e766b9e84704605abaa5a91602d66b4b80",
+        "bytes": 3153
+      },
+      "after": {
+        "sha256": "cf2ad38ebf6adec193f2615ea707e2e766b9e84704605abaa5a91602d66b4b80",
+        "bytes": 3153
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": null
+    },
+    {
+      "path": "tests/autocadastro122/products-fixture122.sql",
+      "beforeResume": {
+        "sha256": "a4916bfcd6a583e355a73ccbd21f0c0e9397826748e3c919fa285dc17aab9703",
+        "bytes": 814
+      },
+      "after": {
+        "sha256": "a4916bfcd6a583e355a73ccbd21f0c0e9397826748e3c919fa285dc17aab9703",
+        "bytes": 814
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": null
+    },
+    {
+      "path": "tests/autocadastro122/managed-r11-fixtures122.sql",
+      "beforeResume": {
+        "sha256": "582642b92aaba51bd8182d64fd93afc05926870892dfef6f3f13e613b9ea71b6",
+        "bytes": 1982
+      },
+      "after": {
+        "sha256": "582642b92aaba51bd8182d64fd93afc05926870892dfef6f3f13e613b9ea71b6",
+        "bytes": 1982
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": null
+    },
+    {
+      "path": "drizzle/0074_vendas_produtos.sql",
+      "beforeResume": {
+        "sha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79",
+        "bytes": 1383012
+      },
+      "after": {
+        "sha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79",
+        "bytes": 1383012
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79"
+    },
+    {
+      "path": "drizzle/0075_reconciliacao_vinculos.sql",
+      "beforeResume": {
+        "sha256": "8668d8133b6a80daf2517a0495e4ddda3b28e459d6134f6350f0f8421fe393d0",
+        "bytes": 36777
+      },
+      "after": {
+        "sha256": "8668d8133b6a80daf2517a0495e4ddda3b28e459d6134f6350f0f8421fe393d0",
+        "bytes": 36777
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "8668d8133b6a80daf2517a0495e4ddda3b28e459d6134f6350f0f8421fe393d0"
+    },
+    {
+      "path": "drizzle/0076_autocadastro_clientes.sql",
+      "beforeResume": {
+        "sha256": "8db6cb674d842729f95abd58643df18f8e050f00beb108fd26cac8436aefe121",
+        "bytes": 26083
+      },
+      "after": {
+        "sha256": "8db6cb674d842729f95abd58643df18f8e050f00beb108fd26cac8436aefe121",
+        "bytes": 26083
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "8db6cb674d842729f95abd58643df18f8e050f00beb108fd26cac8436aefe121"
+    },
+    {
+      "path": "tests/reconciliacao115/real115.mjs",
+      "beforeResume": {
+        "sha256": "d118fb573090c08faf0cfa2f954ba5ce33d0fbf1c1c7d0b8e4c961c6ea9f68cb",
+        "bytes": 14026
+      },
+      "after": {
+        "sha256": "d118fb573090c08faf0cfa2f954ba5ce33d0fbf1c1c7d0b8e4c961c6ea9f68cb",
+        "bytes": 14026
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "d118fb573090c08faf0cfa2f954ba5ce33d0fbf1c1c7d0b8e4c961c6ea9f68cb"
+    },
+    {
+      "path": "tests/composition-obrigacoes/predecessor-sources.json",
+      "beforeResume": {
+        "sha256": "9a4822bf8332a6201e4a29e69b1554102413ee26719f4f8426ef38fea7001756",
+        "bytes": 3380
+      },
+      "after": {
+        "sha256": "9a4822bf8332a6201e4a29e69b1554102413ee26719f4f8426ef38fea7001756",
+        "bytes": 3380
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "9a4822bf8332a6201e4a29e69b1554102413ee26719f4f8426ef38fea7001756"
+    },
+    {
+      "path": "tests/composition-obrigacoes/pins52.json",
+      "beforeResume": {
+        "sha256": "2988b71a49837d969869c38334723ab29181038276586e85fb5afc602a8f96e6",
+        "bytes": 8090
+      },
+      "after": {
+        "sha256": "2988b71a49837d969869c38334723ab29181038276586e85fb5afc602a8f96e6",
+        "bytes": 8090
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "2988b71a49837d969869c38334723ab29181038276586e85fb5afc602a8f96e6"
+    },
+    {
+      "path": "tests/composition-obrigacoes/pins54.json",
+      "beforeResume": {
+        "sha256": "7ea4fdb59b7553ac86048c7a49a23fec602a72c489b221797b4c12f5a07cd35a",
+        "bytes": 7493
+      },
+      "after": {
+        "sha256": "7ea4fdb59b7553ac86048c7a49a23fec602a72c489b221797b4c12f5a07cd35a",
+        "bytes": 7493
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "7ea4fdb59b7553ac86048c7a49a23fec602a72c489b221797b4c12f5a07cd35a"
+    },
+    {
+      "path": "tests/sucessores53/function-deltas.json",
+      "beforeResume": {
+        "sha256": "33d1c9af11c82eef9028c0530998a0fd35484ec92516abac06af0f0b6aa7f59e",
+        "bytes": 3286
+      },
+      "after": {
+        "sha256": "33d1c9af11c82eef9028c0530998a0fd35484ec92516abac06af0f0b6aa7f59e",
+        "bytes": 3286
+      },
+      "changedThisResume": false,
+      "beforeInterruptedPreparationSha256": "33d1c9af11c82eef9028c0530998a0fd35484ec92516abac06af0f0b6aa7f59e"
+    }
+  ],
+  "protectedSources": {
+    "beforeManifest": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-03/protected-before.json",
+    "count": 79,
+    "allUnchanged": true,
+    "includes": "Todas migrations SQL existentes, predecessor-sources, pins52/54, deltas53, hook115, casos51/statefix/adversarial52, guardas-clientes122 e proveniência02; nenhuma edição destas fontes."
+  },
+  "execution": {
+    "command": "env -i PATH=/usr/bin:/bin HOME=<PG122-PREP03-04/home> LANG=C.UTF-8 TMPDIR=/tmp NODE_DISABLE_COMPILE_CACHE=1 NODE_ENV=test DOTENV_CONFIG_PATH=/dev/null R2_LOCAL_PG51=1 R2_REQUIRE_VENDAS73_122=1 PG17_BIN=/usr/lib/postgresql/17/bin PG122_ARTIFACT_DIR=<PG122-PREP03-04> unshare --user --map-current-user --net /bin/bash -c '<four node --check nominal modules>; /home/ubuntu/.nvm/versions/node/v22.23.4/bin/node tests/autocadastro122/pg122.mjs green private'",
+    "node": "/home/ubuntu/.nvm/versions/node/v22.23.4/bin/node",
+    "role": {
+      "current_user": "postgres",
+      "session_user": "postgres",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "listen": "",
+      "version": "17.12 (Ubuntu 17.12-1.pgdg24.04+1)"
+    },
+    "namespace": {
+      "net": "net:[4026532253]",
+      "mnt": "mnt:[4026531832]",
+      "pid": "pid:[4026531836]"
+    },
+    "parentNamespace": {
+      "net": "net:[4026531833]",
+      "user": "user:[4026531837]"
+    },
+    "networkNamespaceDifferent": true,
+    "unixSocketOnly": true,
+    "socketModeOctal": "0700",
+    "listenAddresses": "",
+    "temporaryHOME": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/home",
+    "noDotenv": true,
+    "dependenciesReused": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/worktree122/node_modules",
+    "rootHeadAtResume": "545914256ecb70d2dba19c55c7879622734613d3",
+    "worktreeHeadAfterParentRebase": "e381680e6b0f6c64985c5c73b8789b2be353bb46",
+    "rootHEADUsedAsHarnessGate": false,
+    "noProductionDB": true
+  },
+  "results": {
+    "regressions51": 31,
+    "append52": 6,
+    "adversarial52": 14,
+    "cases53": 11,
+    "profileAdversarial52_53": 42,
+    "order54_52_53": [
+      {
+        "stage": "after54",
+        "verifier51Sha256": "8f587261d12bad22e26b6a3381f2c8004c6ab950faf1a9c3dd5e6932778e7074",
+        "changedOldFunctions": [
+          "obrigacoes51.verificar"
+        ],
+        "predecessorFunctionsExactExceptExplicitProsrc": true,
+        "predecessorRelationsAttributesTriggersConstraintsPoliciesDefaultsIndexesExact": true,
+        "predecessorCounts": {
+          "functions": 326,
+          "catalog": 2442,
+          "attributes": 2036
+        }
+      },
+      {
+        "stage": "after52",
+        "verifier51Sha256": "8f587261d12bad22e26b6a3381f2c8004c6ab950faf1a9c3dd5e6932778e7074",
+        "changedOldFunctions": [
+          "manutencao44.validar",
+          "obrigacoes51.base",
+          "obrigacoes51.cotacao",
+          "obrigacoes51.estado",
+          "obrigacoes51.eventos_leitura",
+          "obrigacoes51.executar",
+          "obrigacoes51.plano",
+          "obrigacoes51.replay21",
+          "public.ciclo_guardar",
+          "public.legados_guardar",
+          "public.legados_validar"
+        ],
+        "predecessorFunctionsExactExceptExplicitProsrc": true,
+        "predecessorRelationsAttributesTriggersConstraintsPoliciesDefaultsIndexesExact": true,
+        "predecessorCounts": {
+          "functions": 326,
+          "catalog": 2442,
+          "attributes": 2036
+        }
+      },
+      {
+        "stage": "after53",
+        "verifier51Sha256": "8f587261d12bad22e26b6a3381f2c8004c6ab950faf1a9c3dd5e6932778e7074",
+        "changedOldFunctions": [
+          "private47.validar",
+          "public.multimodal_guardar"
+        ],
+        "predecessorFunctionsExactExceptExplicitProsrc": true,
+        "predecessorRelationsAttributesTriggersConstraintsPoliciesDefaultsIndexesExact": true,
+        "predecessorCounts": {
+          "functions": 339,
+          "catalog": 2499,
+          "attributes": 2085
+        }
+      }
+    ],
+    "real74": {
+      "status": "GREEN",
+      "sourceByteExact": true,
+      "adHocReseal": false,
+      "fixtureBeforeAllSeals": true,
+      "installed": [
+        {
+          "file": "drizzle/0058_quitacao_conta_alvo.sql",
+          "sha256": "cf0e949d9628b6de51a1b9cd9c52272cfbda072ffc3e9a80ea89c4f975cd6b72",
+          "financialUnchanged": true
+        },
+        {
+          "file": "drizzle/0060_lista_emprestimos_snapshot.sql",
+          "sha256": "254fb02d2b52be3670b76b93cc14984631f4ea309fa45f3a9d491bb9f9a7b770",
+          "financialUnchanged": true
+        },
+        {
+          "file": "drizzle/0067_lista_controles_organizacao.sql",
+          "sha256": "2d7c0f381f2d44b3b22e99f0b46b6ee29b62eca7e7e99d5d5bc335cb1316e4be",
+          "financialUnchanged": true
+        },
+        {
+          "file": "drizzle/0068_recorrencia_despesas.sql",
+          "sha256": "3083d3bd2ceddf2dfbdf0e514224571bd4aa425cb279d2f8ef02a7075f5b6a90",
+          "financialUnchanged": true
+        },
+        {
+          "file": "drizzle/0069_substituicao_valor_despesa.sql",
+          "sha256": "ecc74e907934a41b8ba48b0feec4cc8b7195f65331f005cd703bdbebdce0b8e1",
+          "financialUnchanged": true
+        },
+        {
+          "file": "drizzle/0074_vendas_produtos.sql",
+          "sha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79",
+          "financialUnchanged": true
+        }
+      ],
+      "verifiers": [
+        "public.legados_verificar",
+        "public.multimodal_verificar",
+        "public.multa36_verificar",
+        "public.caixa37_verificar",
+        "telefone41.verificar",
+        "manutencao44.verificar",
+        "caixa_manutencao45.verificar",
+        "calendario46.verificar",
+        "private47.verificar",
+        "manutencao48.verificar",
+        "despesas49.verificar",
+        "obrigacoes51.verificar",
+        "inclusao52.verificar",
+        "sucessores53.verificar",
+        "emprestimos_lista60.verificar",
+        "lista_controles67.verificar",
+        "despesas68.verificar",
+        "despesas69.verificar",
+        "vendas73.verificar"
+      ]
+    },
+    "real115": {
+      "status": "GREEN",
+      "twoDocumentaryCases": true,
+      "journalReplayFence": true,
+      "allOldGuardsAndTriggersIntact": true,
+      "evidence": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/real115-evidence.json"
+    },
+    "real122": {
+      "status": "EXECUTED_BY_PARENT_ONLY",
+      "productionSQLSha256": "8db6cb674d842729f95abd58643df18f8e050f00beb108fd26cac8436aefe121",
+      "singleRunnerCluster": true,
+      "regressions51": 31,
+      "threeFacades": true,
+      "allOldFunctionsIntact": true,
+      "oldTriggersIntact": true,
+      "financialCanonicalExact": true,
+      "witness": [
+        {
+          "id": 1,
+          "antes37": "29e67acb03b32b42fda74b09ada295b89eddbfb446e0e30183f3d31a5c1d8bd3",
+          "depois37": "418278eb46488e7bfa70c9d38402622062ad46d40723b632191e9fa8ab01ffb2",
+          "funcoes_novas": [
+            "24510",
+            "24511",
+            "24512"
+          ],
+          "financeiro_hash": "302c7979e010d726844d191d8f3f3509146744157b68e52ef7ac71e8f7976189"
+        }
+      ],
+      "acl": [
+        {
+          "nspname": "autocadastro122",
+          "relname": "decisoes",
+          "relrowsecurity": true,
+          "permitted": false
+        },
+        {
+          "nspname": "autocadastro122",
+          "relname": "ingresso",
+          "relrowsecurity": true,
+          "permitted": false
+        },
+        {
+          "nspname": "autocadastro122",
+          "relname": "instalacao",
+          "relrowsecurity": true,
+          "permitted": false
+        },
+        {
+          "nspname": "autocadastro122",
+          "relname": "links",
+          "relrowsecurity": true,
+          "permitted": false
+        },
+        {
+          "nspname": "autocadastro122",
+          "relname": "solicitacoes",
+          "relrowsecurity": true,
+          "permitted": false
+        }
+      ],
+      "vendas73Present": true
+    },
+    "approval": {
+      "sameUUIDConcurrent": true,
+      "oneClient": true,
+      "allPredecessorDataExceptNewClientExact": true,
+      "financialCanonicalExact": true,
+      "allFiveGuardsAndClientTriggersExact": true
+    },
+    "guardAudit": {
+      "fiveRealFunctions": true,
+      "sourceBodyACLConfigOwnerMetadataBindingsExact": true,
+      "allClientTriggersSnapshotsBeforeBeforeApprovalAfterApprovalFinalEqual": true,
+      "inverseCount": 29,
+      "inverseQualification": "29 inversas executadas apenas em structuredClone de capturas de catálogo com assert.throws; não são29 ataques SQL nem cenários financeiros73.",
+      "sourceProof": [
+        {
+          "signature": "public.legados_guardar()",
+          "trigger": "a_legados_protocolo_clientes",
+          "source": "drizzle/0052_inclusao_expandida.sql",
+          "sourceSha256": "9ef96a0b0daed0e3994a3ae70ab5d29365000724d9be6224c617725312c11556",
+          "bodySha256": "16549fd46e41abbbff304dd3fd3df3f18a10758dd640407798cad56ebcec2537",
+          "config": [
+            "search_path=pg_catalog, pg_temp"
+          ],
+          "ddlSha256": "967e6aa67759bc8c124bdabfe9666ad7975348b86752e7574411bada3d825fa1"
+        },
+        {
+          "signature": "public.multa36_guardar()",
+          "trigger": "multa36_guard_clientes",
+          "source": "drizzle/0040_cheques_transacionais.sql",
+          "sourceSha256": "d829fa99f81b3ec0f023480cad0cdb80a5c704e58c6aed532fc2ad10ec91d1af",
+          "bodySha256": "e285a390238600532f88b8cc560a87d070105eb49402915d1521445122719349",
+          "config": [
+            "search_path=pg_catalog, pg_temp"
+          ],
+          "ddlSha256": "d69ae261bf66de076d1aff94864f9d229d792edfe9909224e8e10a81b29a8100"
+        },
+        {
+          "signature": "public.multimodal_guardar()",
+          "trigger": "multimodal_cliente",
+          "source": "drizzle/0053_sucessores_financeiros.sql",
+          "sourceSha256": "052b904b86c8c49a0d348653dd92088b424aabde73ca6a10a35845a19e99dee4",
+          "bodySha256": "9ffd539c65c24271b1b779237fee9162bfc36e93a0735928dcf7f977987e1c24",
+          "config": [
+            "search_path=pg_catalog, pg_temp",
+            "TimeZone=UTC"
+          ],
+          "ddlSha256": "99cce55a38eb25af338fa871b494df4dc20bec1b6cc4878186657f995ab1723a"
+        },
+        {
+          "signature": "public.reparcelamento43_guardar()",
+          "trigger": "z_reparcelamento43_guard",
+          "source": "drizzle/0043_reparcelamento_execucao.sql",
+          "sourceSha256": "8d4bc41efa0ae6917e2f685b2d3e7f6ee293f75a9aef5e07be736cc80d1fc4c7",
+          "bodySha256": "6b9eba6639089a2593acf54236d3bf2d377d8884122529eb65ec79fba9aa050b",
+          "config": [
+            "search_path=pg_catalog, pg_temp"
+          ],
+          "ddlSha256": "4a508798d8f421721a5f0ce32aa43cbbd3ba71408a795ce0ae616f7c8b51c016"
+        },
+        {
+          "signature": "vendas73.guardar()",
+          "trigger": "vendas73_guard",
+          "source": "drizzle/0074_vendas_produtos.sql",
+          "sourceSha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79",
+          "bodySha256": "d6d7f71a89c14b09893ac78de38402424da1467a246f91f28308f6545d4ef577",
+          "config": [
+            "search_path=pg_catalog, pg_temp",
+            "TimeZone=UTC"
+          ],
+          "ddlSha256": "d79218c1f4f960721759d72993b2e3d11e03de73b9207f41b233116fcf1f1ca0"
+        }
+      ]
+    },
+    "runtime122Exercised": [
+      "preflight drift e função extra recusados com rollback",
+      "instalação76 uma vez, replay instalação recusado, CAS37 único permitido e demais dados predecessores exatos",
+      "3 facades;5 tabelas122 RLS e sem acesso direto service_role",
+      "owner/admin e empregador com koletor válidos; owner estrangeiro negado",
+      "emissão UUID, recuperação, token não retornado, contexto público mínimo",
+      "submissão idempotente, UUID divergente conflito, campos extras e PII inválida recusados",
+      "aprovação concorrente mesmo UUID produz1 Cliente com nome/telefone/email exatos e default tipo/ativo",
+      "outros clientes e todos predecessores exceto novo Cliente byte-exatos; financeiro JSONB canônico exato",
+      "replay decisão/recuperação/chave nova, conflito ação, revogação e Cliente excluído sem recriação",
+      "rejeição, expiração e limpeza PII, aprovação após link revogado negada",
+      "rollback real após INSERT antes do journal via trigger sintético privado122 removido; mesma UUID posterior segura",
+      "rates contexto30 e envio100/dia, teto500 pendentes e paginação25,10 links ativos",
+      "ingresso concorrente n999 permite1 e nega demais",
+      "19 verificadores finais reais e verifier51 compilado54 final preservado"
+    ],
+    "legacyStatusLabelsKept": {
+      "real122": "EXECUTED_BY_PARENT_ONLY",
+      "guardAudit": "EXECUTED_REAL_GUARDS_APPROVAL_BY_PARENT_ONLY",
+      "explanation": "Rótulos literais antigos BY_PARENT_ONLY/EXECUTED_BY_PARENT_ONLY do hook foram preservados byte-exatos; esta proveniência registra execução efetiva pelo subagente autorizado do pai."
+    }
+  },
+  "cleanup": {
+    "manualOrphanCleanupNominal": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-03/cleanup-PG122-orphan-03.json",
+    "runtimeFinal": {
+      "stopped": true,
+      "status": 3,
+      "pidAbsent": true,
+      "privateSocket": true,
+      "socketMode": 448,
+      "rootRemoved": true
+    },
+    "finalRoot": "/tmp/cp51-ZCnssP",
+    "finalRootAbsent": true,
+    "didNotRepeatCleanup120_115": true,
+    "otherDataDirsNotTouched": true,
+    "finalDisk": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/root        48G   48G  143M 100% /\n",
+    "finalInodes": "Filesystem      Inodes   IUsed   IFree IUse% Mounted on\n/dev/root      6438912 1368901 5070011   22% /\n"
+  },
+  "evidence": {
+    "manifest": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/evidence-manifest.json",
+    "manifestSha256": "523f7af0fbb99eb8816683715518a8edd20e05a9c96df1e3e94cd6322a3ca716",
+    "resultSha256": "8ad3e739237d6be93c571ed949aa9c30b2d43e38dd1dde4de45fe83c383e29da",
+    "runLog": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/run.log",
+    "verifiedSummary": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/verified-summary.json",
+    "keyFiles": [
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/pg122-02-guards-before.json",
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/pg122-02-guards-before-approval.json",
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/pg122-02-guards-after-approval.json",
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/pg122-02-guards-final.json",
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/pg122-02-evidence.json",
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/real122-evidence.json",
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/real74-122-evidence.json",
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/real115-evidence.json",
+      "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/PG122-PREP03-04/cobrapro51-artifacts-kmIP9z/logs/postgres-green.log"
+    ]
+  },
+  "notPerformed": [
+    "edição SQL74/75/76 ou demais migrations",
+    "edição pins/fontes predecessoras/guardas/metadata",
+    "stub ou reseal ad hoc",
+    "PG produção",
+    "credenciais/API/ENV de usuário/browser/rede externa",
+    "TSC/build/commit",
+    "edição APP122 ou15fontes123",
+    "edição de ROOT ou outros worktrees"
+  ],
+  "bugsProductionSQLFound": [],
+  "remainingBlockers": [],
+  "selfHashOmitted": true
+}

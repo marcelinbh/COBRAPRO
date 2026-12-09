@@ -1,0 +1,25 @@
+-- Exclusivamente cluster privado sintético. Bootstrap local cria owners; não eleva postgres.
+CREATE ROLE supabase_auth_admin LOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE supabase_admin NOLOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE supabase_storage_admin NOLOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION supabase_auth_admin;
+CREATE SCHEMA realtime AUTHORIZATION supabase_admin;
+CREATE SCHEMA storage AUTHORIZATION supabase_storage_admin;
+CREATE TABLE auth.schema_migrations(id integer PRIMARY KEY,payload text NOT NULL);
+CREATE TABLE realtime.schema_migrations(id integer PRIMARY KEY,payload text NOT NULL);
+CREATE TABLE storage.buckets_vectors(id integer PRIMARY KEY,payload text NOT NULL);
+CREATE TABLE storage.migrations(id integer PRIMARY KEY,payload text NOT NULL);
+CREATE TABLE storage.vector_indexes(id integer PRIMARY KEY,payload text NOT NULL);
+INSERT INTO auth.schema_migrations VALUES(1,'auth.schema_migrations:seed');
+INSERT INTO realtime.schema_migrations VALUES(1,'realtime.schema_migrations:seed');
+INSERT INTO storage.buckets_vectors VALUES(1,'storage.buckets_vectors:seed');
+INSERT INTO storage.migrations VALUES(1,'storage.migrations:seed');
+INSERT INTO storage.vector_indexes VALUES(1,'storage.vector_indexes:seed');
+ALTER TABLE auth.schema_migrations OWNER TO supabase_auth_admin;
+ALTER TABLE realtime.schema_migrations OWNER TO supabase_admin;
+ALTER TABLE storage.buckets_vectors OWNER TO supabase_storage_admin;
+ALTER TABLE storage.migrations OWNER TO supabase_storage_admin;
+ALTER TABLE storage.vector_indexes OWNER TO supabase_storage_admin;
+REVOKE ALL ON auth.schema_migrations,realtime.schema_migrations,storage.buckets_vectors,storage.migrations,storage.vector_indexes FROM PUBLIC,postgres,anon,authenticated,service_role;
+GRANT USAGE ON SCHEMA auth,realtime,storage TO postgres;
+GRANT SELECT ON auth.schema_migrations,realtime.schema_migrations,storage.buckets_vectors,storage.migrations,storage.vector_indexes TO postgres;

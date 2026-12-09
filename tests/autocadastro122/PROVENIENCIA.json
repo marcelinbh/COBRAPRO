@@ -1,0 +1,35 @@
+{
+  "base": "545914256ecb70d2dba19c55c7879622734613d3",
+  "executed": false,
+  "sources": [
+    {
+      "path": "tests/composition-obrigacoes/pg115.mjs",
+      "sha256": "0a1975e27337b0c743628a7ac73f0090ff4d9719036c577b87745a5732a98a3a",
+      "bytes": 24586
+    },
+    {
+      "path": "tests/reconciliacao115/real115.mjs",
+      "sha256": "d118fb573090c08faf0cfa2f954ba5ce33d0fbf1c1c7d0b8e4c961c6ea9f68cb",
+      "bytes": 14026
+    },
+    {
+      "path": "drizzle/0075_reconciliacao_vinculos.sql",
+      "sha256": "8668d8133b6a80daf2517a0495e4ddda3b28e459d6134f6350f0f8421fe393d0",
+      "bytes": 36777
+    },
+    {
+      "path": "tests/composition-obrigacoes/predecessor-sources.json",
+      "sha256": "9a4822bf8332a6201e4a29e69b1554102413ee26719f4f8426ef38fea7001756",
+      "bytes": 3380
+    }
+  ],
+  "derivation122": [
+    "comments provenance",
+    "relative imports preserved to ancestor directories",
+    "private green only; no supabase baseline adoption",
+    "synthetic contact columns checked before seals; extraDDL false",
+    "new real122 hook after unchanged real115 hook"
+  ],
+  "coverageGate": "real115 predecessor chain + SQL75 byteexact; complete vendas73 real gate must run hook separately with R2_REQUIRE_VENDAS73_122=1",
+  "noExecutionClaim": true
+}

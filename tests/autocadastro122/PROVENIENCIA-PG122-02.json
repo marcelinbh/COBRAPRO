@@ -1,0 +1,132 @@
+{
+  "id": "PROVENIENCIA-PG122-02",
+  "worktree": "/home/ubuntu/cobrapro-unlock-2611/checklist29/exec122-autocadastro/worktree122",
+  "status": "PARTIAL_IMPLEMENTATION_BLOCKED_REAL74_COMPOSITION",
+  "executed": false,
+  "passClaim": false,
+  "qualification": "Hook de convivência reforçado para catálogo previamente composto. O runner derivado115 NÃO foi convertido em instalação completa74 nem em composição focal guard73. Sua futura execução deve bloquear antes do DDL122 por ausência da guarda73 real.",
+  "authorOperations": {
+    "allowedAndPerformed": ["leitura local nominal de fontes e harnesses", "extração textual e SHA256 offline", "edição apenas de pg122.mjs e real122.mjs", "criação de auxiliar nominal e desta proveniência em tests/autocadastro122"],
+    "notPerformed": ["testes, inclusive syntax-check ou import dos módulos", "build", "SQL ou inicialização de cluster", "rede", "browser", "commit", "outro agente", "edição APP", "edição de SQL produtivo", "edição de fixtures predecessoras", "edição de migrations predecessoras", "edição de pins/guards", "edição de ROOT", "leitura de .env, segredos ou backups"],
+    "fixtureExpansion": false,
+    "reseal": false,
+    "stubInstalled": false
+  },
+  "harnessSearchFirst": {
+    "atomic": {
+      "path": "/home/ubuntu/cobrapro-unlock-2611/vendas74/sql/atomic-package/session-atomic.mjs",
+      "sha256": "84f394779ba3ecdcd44c6d79812bc247dfafd510219cbab7725ffb02174abe2b",
+      "finding": "Harness real disponível, cluster próprio; bootstrap74 até69, produtos e fixtures67 antes dos selos. Instala transporte74 byte-exato R04. Não é módulo para anexar à cadeia115 corrente."
+    },
+    "r05": {
+      "path": "/home/ubuntu/cobrapro-unlock-2611/vendas74/sql/r05-order-c/session-r05.mjs",
+      "sha256": "1c56cd68735729442af8f09733d8c299f53d03e519daabf5d735fbd833e6183e",
+      "finding": "Harness real R05 disponível; PG17.6/ICU en-US, bootstrap74, managed-r11 e produtos; instala pacote e fonte em bancos independentes. Nenhum destes comandos foi executado."
+    },
+    "bootstrap": {
+      "path": "/home/ubuntu/cobrapro-unlock-2611/vendas74/sql/tree/tests/vendas74/bootstrap.mjs",
+      "sha256": "94421b828593b1dd7faaa22cb267c688a52ac9da3f0eb0633d2159a0bd141469",
+      "locations": {"fixtures67BeforeSeals": 13, "predecessors58_60_67_68_69": 18}
+    },
+    "current74MatchesR05": {
+      "path": "drizzle/0074_vendas_produtos.sql",
+      "r05Source": "/home/ubuntu/cobrapro-unlock-2611/vendas74/sql/r05-order-c/0074_vendas_produtos.sql",
+      "sha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79",
+      "bytes": 1383012,
+      "treeSourceR04Differs": true,
+      "treeSourceR04Sha256": "b23c0a5d4e4b233a896a09f5ce1f0c0db610fb18e9eb5dc47cd1f005a416fe93"
+    }
+  },
+  "blockers": [
+    {
+      "id": "FOCAL_GUARD73_BEFORE_ALL_SEALS_INFEASIBLE",
+      "judgment": "Fallback proposto rejeitado neste catálogo; não implementado.",
+      "proof": [
+        {"path": "drizzle/0035_rpc_ciclo_emprestimos_multimodal.sql", "line": 127, "fact": "pre35 recusa qualquer trigger não interno extra em public.clientes; vendas73_guard e vendas73_truncate não constam da allowlist"},
+        {"path": "drizzle/0035_rpc_ciclo_emprestimos_multimodal.sql", "line": 723, "fact": "multimodal_metadata inclui todos os triggers não internos em public.clientes; instalar guard73 depois altera a assinatura já selada"},
+        {"path": "drizzle/0074_vendas_produtos.sql", "line": 501, "fact": "trigger nominal73 é BEFORE INSERT OR UPDATE OR DELETE FOR EACH ROW"},
+        {"path": "drizzle/0074_vendas_produtos.sql", "line": 502, "fact": "também existe trigger nominal73 BEFORE TRUNCATE FOR EACH STATEMENT"}
+      ],
+      "forbiddenWorkaroundsNotUsed": ["alterar pre35", "editar metadata/guard/pin", "instalar e desabilitar trigger extra antes de35", "dropar/recriar trigger para esconder catálogo", "re-selar35 ou37", "alterar corpo73 ou remover declaração cap%ROWTYPE"]
+    },
+    {
+      "id": "FULL74_REQUIRES_OUT_OF_SCOPE_FIXTURE_SURFACE",
+      "judgment": "Encadear harness real74 byte-exato requer autorização adicional de fixture; não se demonstrou exigência de semanas. A restrição material atual é escopo, não tempo.",
+      "proof": [
+        {"path": "drizzle/0074_vendas_produtos.sql", "line": 6, "fact": "lock inicial exige public.produtos e emprestimos_lista60.manifesto, ausentes da cadeia115"},
+        {"path": "drizzle/0074_vendas_produtos.sql", "line": 9, "fact": "pre74 exige verificadores60,67,68,69 reais"},
+        {"path": "drizzle/0074_vendas_produtos.sql", "line": 11, "fact": "shape fechado de produtos precisa de tabela real sintética específica"},
+        {"path": "drizzle/0067_lista_controles_organizacao.sql", "line": 19, "fact": "pre67 exige shape, PK, FK e default de public.etiquetas_contratos"},
+        {"path": "tests/controles67/fixtures67.sql", "sha256": "398caef76f9ba74dfb80f915242e26c10fe498668f7ce8dad789c6500c4a8218", "line": 5, "fact": "harness74 supre etiquetas_contratos antes de todos os selos; também possui seeds financeiros próprios"},
+        {"path": "/home/ubuntu/cobrapro-unlock-2611/vendas74/sql/tree/tests/vendas74/products-fixture.sql", "line": 2, "fact": "harness74 cria public.produtos antes dos selos"}
+      ],
+      "scopeConstraint": "Expansão pré-selos autorizada somente se necessária a campos reais clientes/users122. Produtos/etiquetas_contratos não são esses campos. Não foram adicionados."
+    }
+  ],
+  "changes": [
+    {
+      "path": "tests/autocadastro122/pg122.mjs",
+      "beforeSha256": "e1110f0607e5c09d44cd25304bbbb8c675adb9147e9529416ee18ec75977b26d",
+      "afterSha256": "4effd8f30e6579ba0fe6d8a5e4a0306d0337906ced73cf2e93a26a0659e7cef6",
+      "afterBytes": 26199,
+      "delta": "Comentários de bloqueio e qualificação result.pg12202Harness antes do hook122. Cadeia, isolamento, 31 casos51, adversarial52, 11 casos53, chamadas de instalação e hook115 preservados."
+    },
+    {
+      "path": "tests/autocadastro122/real122.mjs",
+      "beforeSha256": "626cc5dc437ae24ab756ce21067236e3dadffd3f4771d8e2758dd43cd8d753eb",
+      "afterSha256": "12c430d783099119361d1f4390b87e95e4a86092e625cfead75d3ad5e0ffb53d",
+      "afterBytes": 17387,
+      "necessity": "Vincular auditoria de cinco guardas ao INSERT efetivo da aprovação122, antes e depois, e impedir GREEN parcial sem73.",
+      "delta": "Import nominal, auditoria incondicional antes do DDL122, captura antes/depois da aprovação concorrente, dados predecessores exatos exceto novo Cliente, telefone/email exatos, um Cliente por UUID e guarda final preservada. Gate R2_REQUIRE_VENDAS73_122 original não alterado."
+    },
+    {
+      "path": "tests/autocadastro122/guardas-clientes122.mjs",
+      "new": true,
+      "sha256": "d9b1630927c06c55a0f8e17be13104ad768528e081e050ba140139b83077bfe3",
+      "bytes": 10116,
+      "delta": "Auditoria somente, sem instalador/DDL/reseal: fontes integrais pinadas; prosrc literal e SHA; owner, ACL, config, linguagem, tipo trigger; bindings nominais INSERT/UPDATE/DELETE e TRUNCATE73; comparação integral das capturas de funções e todos triggers clientes."
+    },
+    {"path": "tests/autocadastro122/PROVENIENCIA-PG122-02.json", "new": true, "selfHashOmitted": true}
+  ],
+  "guardPins": [
+    {"signature": "public.legados_guardar()", "trigger": "a_legados_protocolo_clientes", "finalSource": "drizzle/0052_inclusao_expandida.sql", "sourceSha256": "9ef96a0b0daed0e3994a3ae70ab5d29365000724d9be6224c617725312c11556", "bodySha256": "16549fd46e41abbbff304dd3fd3df3f18a10758dd640407798cad56ebcec2537", "ddlSha256": "967e6aa67759bc8c124bdabfe9666ad7975348b86752e7574411bada3d825fa1"},
+    {"signature": "public.multa36_guardar()", "trigger": "multa36_guard_clientes", "finalSource": "drizzle/0040_cheques_transacionais.sql", "sourceSha256": "d829fa99f81b3ec0f023480cad0cdb80a5c704e58c6aed532fc2ad10ec91d1af", "bodySha256": "e285a390238600532f88b8cc560a87d070105eb49402915d1521445122719349"},
+    {"signature": "public.multimodal_guardar()", "trigger": "multimodal_cliente", "finalSource": "drizzle/0053_sucessores_financeiros.sql", "sourceSha256": "052b904b86c8c49a0d348653dd92088b424aabde73ca6a10a35845a19e99dee4", "bodySha256": "9ffd539c65c24271b1b779237fee9162bfc36e93a0735928dcf7f977987e1c24"},
+    {"signature": "public.reparcelamento43_guardar()", "trigger": "z_reparcelamento43_guard", "finalSource": "drizzle/0043_reparcelamento_execucao.sql", "sourceSha256": "8d4bc41efa0ae6917e2f685b2d3e7f6ee293f75a9aef5e07be736cc80d1fc4c7", "bodySha256": "6b9eba6639089a2593acf54236d3bf2d377d8884122529eb65ec79fba9aa050b"},
+    {"signature": "vendas73.guardar()", "trigger": "vendas73_guard", "truncateTrigger": "vendas73_truncate", "finalSource": "drizzle/0074_vendas_produtos.sql", "sourceSha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79", "bodySha256": "d6d7f71a89c14b09893ac78de38402424da1467a246f91f28308f6545d4ef577", "ddlSha256": "d79218c1f4f960721759d72993b2e3d11e03de73b9207f41b233116fcf1f1ca0"}
+  ],
+  "staticInsert73ControlFlow": {
+    "sourceBodyPinned": true,
+    "oldAIsSQLNullOnInsert": true,
+    "selectedBranch": "ELSIF TG_TABLE_NAME='clientes' THEN",
+    "effect": "somente EXISTS em public.vendas WHERE cliente_id=(a->>'id')::int; com a SQL NULL a igualdade não encontra linha; segue RETURN NEW",
+    "noFinancialDMLOrHelperCallInClientBranch": true,
+    "scope": "análise estática do ramo INSERT clientes; não substitui execução PG nem certifica instalação74/fluxos financeiros73"
+  },
+  "inversesPrepared": {
+    "executed": false,
+    "count": 29,
+    "kind": "cópias structuredClone de capturas, chamadas assert.throws; nenhum ataque ou alteração de guarda SQL",
+    "cases": ["função73 ausente", "função73 stub", "para cada uma das cinco guardas: trigger ausente, desabilitado, sem INSERT, binding incorreto, corpo alterado", "trigger TRUNCATE73 ausente", "EXECUTE service_role indevido em73"],
+    "existingTransactionalScenarios": "drift/DDL rollback, falha após INSERT antes do journal, concorrência/replay existentes em real122 mantidos; não executados"
+  },
+  "unchangedCriticalSources": [
+    {"path": "drizzle/0074_vendas_produtos.sql", "sha256": "e12563924fdc88b432cda1ea89c1dbb756193671f0339a1c61a5bec16ee31f79"},
+    {"path": "drizzle/0075_reconciliacao_vinculos.sql", "sha256": "8668d8133b6a80daf2517a0495e4ddda3b28e459d6134f6350f0f8421fe393d0"},
+    {"path": "drizzle/0076_autocadastro_clientes.sql", "sha256": "8db6cb674d842729f95abd58643df18f8e050f00beb108fd26cac8436aefe121"},
+    {"path": "tests/reconciliacao115/real115.mjs", "sha256": "d118fb573090c08faf0cfa2f954ba5ce33d0fbf1c1c7d0b8e4c961c6ea9f68cb"},
+    {"path": "tests/composition-obrigacoes/predecessor-sources.json", "sha256": "9a4822bf8332a6201e4a29e69b1554102413ee26719f4f8426ef38fea7001756"},
+    {"path": "tests/composition-obrigacoes/pins54.json", "sha256": "7ea4fdb59b7553ac86048c7a49a23fec602a72c489b221797b4c12f5a07cd35a"},
+    {"path": "tests/composition-obrigacoes/pins52.json", "sha256": "2988b71a49837d969869c38334723ab29181038276586e85fb5afc602a8f96e6"},
+    {"path": "tests/sucessores53/function-deltas.json", "sha256": "33d1c9af11c82eef9028c0530998a0fd35484ec92516abac06af0f0b6aa7f59e"}
+  ],
+  "handoffToParent": {
+    "requiredDecision": "Autorizar composição byte-exata do harness74 com superfície sintética produtos/etiquetas_contratos antes dos selos e predecessoras58/60/67/68/69, ou fornecer harness completo precomposto compatível. Não usar fallback focal que viole pre35/selo35.",
+    "futureRunOnlyAfterAuthorization": "Executar os 31 casos51, adversarial52 e 11 casos53, instalação74 real byte-exata antes75/122, hook115 e hook122; manter gate R2_REQUIRE_VENDAS73_122=1 e isolamento original.",
+    "qualificationNotFull": true,
+    "noApprovalSQL122ExecutedByAuthor": true,
+    "READMEAndSQLREVIEWLeftUnchangedPerAllowlist": true,
+    "ALLOWEXACT122LeftUnchangedPerAllowlist": true,
+    "gitDiffCaveat": "git diff nos alvos não mostrou conteúdo porque estes arquivos já integram a entrega não rastreada do pai; hashes antes/depois acima são a proveniência desta intervenção."
+  }
+}

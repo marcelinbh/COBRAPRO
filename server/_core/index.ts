@@ -18,6 +18,7 @@ import { possuiSegredoDeAutomacaoValido, possuiTokenGithubActionsValido } from "
 import { LIMITE_CORPO_PADRAO, LIMITE_CORPO_UPLOAD, LIMITE_FORMULARIO } from "../requestLimits";
 import { cabecalhosSeguranca } from "../securityHeaders";
 import { serveStatic, setupVite } from "./vite";
+import { registerAutocadastro122Http } from "../autocadastro122Http";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -43,6 +44,8 @@ async function startServer() {
   const server = createServer(app);
   // Não exponha a tecnologia do servidor em cada resposta pública.
   app.disable("x-powered-by");
+  // Entrada vanilla nominal: termina antes dos parsers gerais, auth, Vite e SPA.
+  registerAutocadastro122Http(app);
   // Compressão gzip/brotli para reduzir tamanho das respostas
   app.use(compression());
   app.use(cabecalhosSeguranca);

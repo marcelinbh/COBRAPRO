@@ -31,6 +31,15 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
+  // Entrada pública122 nunca usa index.html/cache/fallback com telemetria.
+  if (url.origin === self.location.origin && url.pathname === '/autocadastro') {
+    event.respondWith(fetch(request, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .catch(() => new Response('Autocadastro indisponível offline.', {
+        status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }
+      })));
+    return;
+  }
+
   // Ignorar requisições não-GET
   if (request.method !== 'GET') return;
 

@@ -52,6 +52,11 @@ const es: typeof pt = {
 
 const guiasPt: readonly GuiaAjuda121[] = [
   {
+    id: 'autocadastro', categoria: 'primeiros-passos', titulo: 'Convidar um cliente e aprovar o autocadastro',
+    corpo: ['Em Clientes, abra Autocadastro com aprovação e use Emitir link secreto. Copie o link na hora e compartilhe apenas com quem vai solicitar cadastro. Ele vale por sete dias; Revogar este link bloqueia novos envios e novas aprovações pendentes desse link.', 'A pessoa informa somente nome e contato, sem login. Confira cada solicitação pendente e use Aprovar este cadastro ou Rejeitar esta solicitação. Confirme a ação específica. A aprovação cria somente um cliente da sua empresa, sem dívida ou pagamento.', 'Se uma operação ficar sem confirmação, anote a UUID exibida e consulte o resultado do pedido original. Na decisão, só reenvie exatamente a mesma UUID e ação. Se perder a resposta da emissão, consulte sua UUID e revogue o link localizado: o segredo não é recuperável. As pendências expiram em trinta dias.'],
+    links: [{ href: '/clientes', texto: 'Abrir painel em Clientes' }],
+  },
+  {
     id: 'cliente', categoria: 'primeiros-passos', titulo: 'Cadastrar e localizar um cliente',
     corpo: ['Em Clientes, procure o nome antes de cadastrar. Abra o cliente encontrado para conferir se é a pessoa certa.', 'Se ainda não existir, use o cadastro da tela e confira nome e contato antes de salvar. Depois volte aos empréstimos.'],
     links: [{ href: '/clientes', texto: 'Abrir Clientes' }, { href: '/emprestimos', texto: 'Ver empréstimos' }],
@@ -109,6 +114,11 @@ const guiasPt: readonly GuiaAjuda121[] = [
 ];
 
 const guiasEs: readonly GuiaAjuda121[] = [
+  {
+    id: 'autocadastro', categoria: 'primeiros-passos', titulo: 'Invitar a un cliente y aprobar su registro',
+    corpo: ['En Clientes, abra Registro con aprobación y cree un enlace secreto. Cópielo en ese momento y compártalo solo con quien solicitará registro. Vence en siete días; revocarlo bloquea nuevos envíos y nuevas aprobaciones pendientes de ese enlace.', 'La persona informa solo nombre y contacto, sin login. Revise cada solicitud y apruebe o rechace ese registro con su confirmación específica. La aprobación crea solo un cliente de su empresa, sin deuda ni pago.', 'Si una operación queda sin confirmar, anote su UUID y consulte el resultado original. En decisiones, reenvíe solo la misma UUID y acción. Si pierde la respuesta de emisión, consulte su UUID y revoque el enlace encontrado: el secreto no se puede recuperar. Las solicitudes vencen en treinta días.'],
+    links: [{ href: '/clientes', texto: 'Abrir panel en Clientes' }],
+  },
   {
     id: 'cliente', categoria: 'primeiros-passos', titulo: 'Registrar y localizar un cliente',
     corpo: ['En Clientes, busque el nombre antes de registrar. Abra el cliente encontrado para comprobar que sea la persona correcta.', 'Si aún no existe, use el registro de la pantalla y revise el nombre y el contacto antes de guardar. Después vuelva a los préstamos.'],

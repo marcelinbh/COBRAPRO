@@ -6,6 +6,7 @@ import { clienteCreateInput, clienteUpdateInput, clienteTextoOpcional, clienteCo
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
 import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
+import AutocadastroClientes122 from "@/components/AutocadastroClientes122";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -814,6 +815,7 @@ export default function Clientes() {
       </div>
 
       {/* Filtros e Busca */}
+      <AutocadastroClientes122 />
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

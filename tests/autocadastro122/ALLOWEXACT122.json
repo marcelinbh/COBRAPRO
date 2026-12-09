@@ -1,0 +1,182 @@
+{
+  "base": "e381680e6b0f6c64985c5c73b8789b2be353bb46",
+  "original_base": "545914256ecb70d2dba19c55c7879622734613d3",
+  "status": "FROZEN_COMBINED_122_124_FOR_FINAL_QA_NOT_PUBLISHED",
+  "selfExcluded": "tests/autocadastro122/ALLOWEXACT122.json",
+  "files": [
+    {
+      "path": "client/public/sw.js",
+      "sha256": "cd46e7d6d851777118eb7e5dd71a232ddc319db35b0d2ababc3a47530873c9d1",
+      "mode": "0644",
+      "bytes": 2607
+    },
+    {
+      "path": "client/src/components/AutocadastroClientes122.tsx",
+      "sha256": "1cc1bcb7c480010552bd04f29f0a1e326ce47556eef92569b3a7a87251201f2b",
+      "mode": "0644",
+      "bytes": 22365
+    },
+    {
+      "path": "client/src/components/autocadastro122.lifecycle.test.ts",
+      "sha256": "db40888b8f8bc56b0e2950b5035aa231aa03cdae7293c8b8a649af4d12c3ffd1",
+      "mode": "0644",
+      "bytes": 32237
+    },
+    {
+      "path": "client/src/components/autocadastro122.ui.test.ts",
+      "sha256": "dc80daef6f35c28e49f4d55849c4dc6dcc60dc8b6987a344f90f5367da9e566b",
+      "mode": "0644",
+      "bytes": 4595
+    },
+    {
+      "path": "client/src/lib/conteudoAjuda121.ts",
+      "sha256": "a640240f8f4e25c85d9aef8a4c80b7afdbb60d3ad3cfff1098b987a67cb30466",
+      "mode": "0644",
+      "bytes": 19692
+    },
+    {
+      "path": "client/src/pages/Clientes.tsx",
+      "sha256": "7ebba3f21518568b438446c6b98878dea01f1448849e6aba7277f45096edecf4",
+      "mode": "0644",
+      "bytes": 55993
+    },
+    {
+      "path": "drizzle/0076_autocadastro_clientes.sql",
+      "sha256": "8db6cb674d842729f95abd58643df18f8e050f00beb108fd26cac8436aefe121",
+      "mode": "0644",
+      "bytes": 26083
+    },
+    {
+      "path": "server/_core/index.ts",
+      "sha256": "2b66673e58612d1afc045a4965e24ff0eee6d51c96a8054dcca96db6d9e1dd8f",
+      "mode": "0644",
+      "bytes": 7407
+    },
+    {
+      "path": "server/autocadastro122Http.integration.test.ts",
+      "sha256": "ceca5ea4963cdae2d0b2953e8b10b9448f213353dcf1ba182ded659353df6614",
+      "mode": "0644",
+      "bytes": 22511
+    },
+    {
+      "path": "server/autocadastro122Http.test.ts",
+      "sha256": "3666396981f0aea4559aa4fac6e3ba5dca8221ab2d32d6e7ac617fb38cafa9a5",
+      "mode": "0644",
+      "bytes": 6424
+    },
+    {
+      "path": "server/autocadastro122Http.ts",
+      "sha256": "8a3ba9dfb2d4462656ff725430c91c79a98beb3274000eccc417bacac04c095a",
+      "mode": "0644",
+      "bytes": 10076
+    },
+    {
+      "path": "server/contratos124.isolamento.test.ts",
+      "sha256": "59d6ef1ee16267fc690eaa9fd47869075aed814ec9ed346472037fb7a32170f8",
+      "mode": "0644",
+      "bytes": 16777
+    },
+    {
+      "path": "server/routers.ts",
+      "sha256": "bb02ef18c70c3ea3199396a4d16e71fd1492cc882909305ae1efeda876c9f4ba",
+      "mode": "0644",
+      "bytes": 213640
+    },
+    {
+      "path": "server/routers/autocadastro122.test.ts",
+      "sha256": "57a4e8659830b86b70910ce0e5675dc9b465683ec025560aed1c86dd3c4dc884",
+      "mode": "0644",
+      "bytes": 2183
+    },
+    {
+      "path": "server/routers/autocadastro122.ts",
+      "sha256": "57c365ead56db0bd21e7a867b102703fa957745826bb4549495467f464f6c05d",
+      "mode": "0644",
+      "bytes": 1461
+    },
+    {
+      "path": "server/services/autocadastro122Rpc.test.ts",
+      "sha256": "fe7f646e7f8226e3775db47a27e0f370b5c1e729e3e36ee2030297e3eb9f917c",
+      "mode": "0644",
+      "bytes": 5987
+    },
+    {
+      "path": "server/services/autocadastro122Rpc.ts",
+      "sha256": "de4c66950eb0860dfe9a91d9c88af9453e6d19f40f82adab1f24bb0e8bd3da28",
+      "mode": "0644",
+      "bytes": 6461
+    },
+    {
+      "path": "shared/autocadastro122.ts",
+      "sha256": "d5b1955f6fefd28a7620be6a536dad35730053b034cd532efc607b1a2f2e30c0",
+      "mode": "0644",
+      "bytes": 3622
+    },
+    {
+      "path": "tests/autocadastro122/PROVENIENCIA-PG122-02.json",
+      "sha256": "622ca8d6c9c40ec922abba37558c883767aee870e48b99a7bf1679967c4c2289",
+      "mode": "0644",
+      "bytes": 12187
+    },
+    {
+      "path": "tests/autocadastro122/PROVENIENCIA-PG122-03.json",
+      "sha256": "14d55323b15bfd08f2b89d77815343e6b0a9558e08a0564296fa6b662cff23cf",
+      "mode": "0644",
+      "bytes": 33781
+    },
+    {
+      "path": "tests/autocadastro122/PROVENIENCIA.json",
+      "sha256": "b98cc453d66a95c855969ea13ee05184ddc08227addbf0f4f76e1770726cd615",
+      "mode": "0644",
+      "bytes": 1272
+    },
+    {
+      "path": "tests/autocadastro122/README.md",
+      "sha256": "7ba0e289f7beec628c7801814087d0977c297041760e4fae4685f371c1ce028e",
+      "mode": "0644",
+      "bytes": 5406
+    },
+    {
+      "path": "tests/autocadastro122/SQLREVIEW.md",
+      "sha256": "e27ce0de1d159d31dead21d5689eea43b8eb6552cec72093139dc1e981c83cde",
+      "mode": "0644",
+      "bytes": 8943
+    },
+    {
+      "path": "tests/autocadastro122/guardas-clientes122.mjs",
+      "sha256": "d9b1630927c06c55a0f8e17be13104ad768528e081e050ba140139b83077bfe3",
+      "mode": "0644",
+      "bytes": 10116
+    },
+    {
+      "path": "tests/autocadastro122/managed-r11-fixtures122.sql",
+      "sha256": "582642b92aaba51bd8182d64fd93afc05926870892dfef6f3f13e613b9ea71b6",
+      "mode": "0644",
+      "bytes": 1982
+    },
+    {
+      "path": "tests/autocadastro122/pg122.mjs",
+      "sha256": "7d7f6a8a6a46c08ea8118f4e624d7a34ff54d40c53a3c9809a2ec21313e80c0c",
+      "mode": "0644",
+      "bytes": 27805
+    },
+    {
+      "path": "tests/autocadastro122/products-fixture122.sql",
+      "sha256": "a4916bfcd6a583e355a73ccbd21f0c0e9397826748e3c919fa285dc17aab9703",
+      "mode": "0644",
+      "bytes": 814
+    },
+    {
+      "path": "tests/autocadastro122/real122.mjs",
+      "sha256": "12c430d783099119361d1f4390b87e95e4a86092e625cfead75d3ad5e0ffb53d",
+      "mode": "0644",
+      "bytes": 17387
+    },
+    {
+      "path": "tests/autocadastro122/real74-122.mjs",
+      "sha256": "cf2ad38ebf6adec193f2615ea707e2e766b9e84704605abaa5a91602d66b4b80",
+      "mode": "0644",
+      "bytes": 3153
+    }
+  ]
+}
