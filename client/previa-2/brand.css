@@ -1,0 +1,13 @@
+/* O arquivo oficial é o mesmo utilizado no CobraPro atual, sem redesenho.
+   A janela elimina apenas a margem transparente do arquivo 2048 × 1143.
+   Área útil original: x236 y271, 1576 × 643; proporções preservadas. */
+.official-logo-frame{width:174px;aspect-ratio:1576/643;position:relative;overflow:hidden;display:block;flex:none}
+.official-logo-frame img{position:absolute;width:129.9492385787%;max-width:none;height:auto;left:-14.9746192893%;top:-42.1461897356%;display:block}
+.brand{justify-content:space-between;gap:8px;padding:0 2px 25px;min-height:96px}
+.brand b{align-self:center;margin:0;font-size:10px;flex-shrink:0}
+.mobile-brand .official-logo-frame{width:106px}
+.mobile-brand{align-items:center;gap:7px;background:#183b2e;border-radius:8px;padding:2px 8px;min-height:49px;color:#dcebbf}
+.mobile-brand b{color:#dcebbf;border-color:#4e6a58;font-size:8px;margin:0}
+@media(max-width:1270px) and (min-width:761px){.brand .official-logo-frame{width:157px}}
+@media(max-width:760px){.mobile-brand{display:flex}.topbar-left{gap:4px}.topbar{padding-inline:12px}.brand .official-logo-frame{width:190px}.brand{min-height:100px}}
+@media(max-width:370px){.mobile-brand .official-logo-frame{width:90px}.mobile-brand{padding-inline:6px;gap:5px}.topbar-actions{gap:0}}
