@@ -599,3 +599,43 @@ describe("cadastro simplificado125 mantém o motor e os campos", () => {
     expect(crypto.randomUUID).not.toHaveBeenCalled(); expect(data.has(key("criar"))).toBe(true);
   });
 });
+
+//133: a busca tem suíte própria com seu componente real. Esta fronteira mantém
+// os seletores financeiros históricos e todas as suas asserções intactos.
+vi.mock("./ClienteEmprestimo133", () => ({ ClienteEmprestimo133: "select" }));
+
+describe("integração133 da busca preserva cadastro e intenção", () => {
+  it("passa somente clientes próprios e o owner ao seletor", async () => {
+    h.queries.clientes = query({ clientes: [{ id: 1, nome: "Próprio", userId: 901 }, { id: 9, nome: "Outra empresa", userId: 902 }] });
+    const r = await createUI(), cliente = r.nodes("select")[1];
+    expect(cliente.props.empresaId).toBe(901);
+    expect(cliente.props.clientes).toEqual([{ id: 1, nome: "Próprio", userId: 901 }]);
+    expect(cliente.key).toBe("901");
+    expect(h.validar).not.toHaveBeenCalled(); expect(h.criar).not.toHaveBeenCalled();
+  });
+  it("seletor usa o mesmo clienteId no payload sem alterar valores", async () => {
+    const r = await createUI(); fill(r, "diario", { principal: "1000", taxa: "10", n: "3" });
+    expect(r.text()).toContain("1. Cliente e modalidade"); expect(r.text()).toContain("2. Valores e vencimentos");
+    expect(r.text()).toContain("3. Confira antes de confirmar");
+    await r.click("Confirmar cadastro");
+    expect(h.criar.mock.calls[0][0]).toMatchObject({ clienteId: 1, contaCaixaId: 3, valorPrincipal: "1000.00", taxaJuros: "10.00", numeroParcelas: 3 });
+  });
+  it("busca fica desabilitada enquanto o cadastro de cliente está aberto", async () => {
+    const r = await createUI(); fill(r);
+    r.nodes("cliente-inline125")[0].props.onBusyChange(true); r.render();
+    expect(r.nodes("select")[1].props.disabled).toBe(true);
+    expect(r.button("Confirmar cadastro").props.disabled).toBe(true);
+  });
+});
+
+//133: este harness financeiro antecede a barreira131 montada por DashboardLayout.
+// Simula apenas o armazenamento já preparado. A barreira e o transporte reais
+// continuam cobertos separadamente em client/src/lib/dataGeneration131.test.ts.
+vi.mock("@/lib/dataGeneration131", async original => ({
+  ...await original<typeof import("@/lib/dataGeneration131")>(),
+  operationalSessionStorage131: {
+    getItem: (key: string) => globalThis.sessionStorage.getItem(key),
+    setItem: (key: string, value: string) => globalThis.sessionStorage.setItem(key, value),
+    removeItem: (key: string) => globalThis.sessionStorage.removeItem(key),
+  },
+}));

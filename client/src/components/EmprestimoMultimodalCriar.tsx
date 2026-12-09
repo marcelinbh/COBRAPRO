@@ -8,6 +8,7 @@ import { valorCadastroEmprestimo116 } from "../../../shared/cadastroEmprestimo11
 import { calcularMultimodal, gerarAgendaMultimodal, tipoTaxaMultimodal, validarEntradaCriacaoMultimodal, type ModalidadeMultimodal, type EntradaMultimodal } from "../../../shared/emprestimosMultimodalCalculo";
 import { dataHojeBrasilia } from "../../../shared/finance";
 import { ClienteNoEmprestimo125 } from "./ClienteNoEmprestimo125";
+import { ClienteEmprestimo133 } from "./ClienteEmprestimo133";
 
 const moeda125 = (valor: string) => { const [inteiro, centavos] = valor.split("."); return `R$ ${inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${centavos}`; };
 const data125 = (valor: string) => valor.split("-").reverse().join("/");
@@ -111,9 +112,9 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
       {(!!intent.pendente.confirmacao || intent.recovery?.status === "not_executed") && <Button type="button" variant="outline" disabled={intent.busy} onClick={corrigirOuConcluir}>{intent.pendente.confirmacao ? "Iniciar outro cadastro após confirmação" : "Corrigir após não execução comprovada"}</Button>}
     </div> : <>
       <fieldset disabled={intent.busy || loading || clienteOcupado} className="grid gap-3 sm:grid-cols-2">
-        <legend className="mb-3 font-medium">Dados do empréstimo</legend>
+        <legend className="mb-3 font-medium">1. Cliente e modalidade</legend>
         <label><Label>Modalidade e regra de juros</Label><select aria-label="Modalidade e regra de juros" className="w-full border p-2 rounded bg-background" value={modalidade} onChange={e => setModalidade(e.target.value as ModalidadeMultimodal)}>{Object.entries(nomes).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></label>
-        <label><Label>Cliente da empresa</Label><select aria-label="Cliente da empresa" className="w-full border p-2 rounded bg-background" value={clienteId} onChange={e => setCliente(e.target.value)}><option value="">Selecione</option>{clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+        <ClienteEmprestimo133 key={user?.id} empresaId={user?.id ?? 0} clientes={clientes} value={clienteId} onChange={e => setCliente(e.target.value)} disabled={intent.busy || loading || erroDados || clienteOcupado} />
       </fieldset>
       {user && <ClienteNoEmprestimo125 key={user.id} userId={user.id} clienteId={clienteId} disabled={intent.busy || loading || erroDados}
         podeAbrir={() => intent.atual() && !intent.busy && !intent.pendente && !loading && !erroDados && !clienteOcupadoRef.current}
@@ -121,6 +122,7 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
         onSelect={id => { if (intent.atual()) setCliente(String(id)); }}
         onBusyChange={busy => { clienteOcupadoRef.current = busy; podeCriar.current = !busy && disponivel && !loading && !erroDados; setClienteOcupado(busy); }} />}
       <fieldset disabled={intent.busy || loading || clienteOcupado} className="grid gap-3 sm:grid-cols-2">
+        <legend className="mb-3 font-medium">2. Valores e vencimentos</legend>
         <label className="sm:col-span-2"><Label>Conta própria de desembolso e recebimento</Label><select aria-label="Conta própria de desembolso e recebimento" className="w-full border p-2 rounded bg-background" value={contaId} onChange={e => setConta(e.target.value)}><option value="">Selecione</option>{contas.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select><span className="text-xs text-muted-foreground">Escolha de qual conta sairá o valor emprestado.</span></label>
         <label><Label>Valor do empréstimo (R$)</Label><Input aria-label="Valor do empréstimo (R$)" inputMode="decimal" value={principal} onChange={e => setPrincipal(e.target.value)} placeholder="1000" /><span className="text-xs text-muted-foreground">Centavos são opcionais. Ex.: 1000 ou 1000,50.</span></label>
         <label><Label>{modalidade === "diario" ? "Taxa única (%)" : modalidade === "tabela_price" ? "Taxa mensal Price (%)" : "Taxa do período (%)"}</Label><Input aria-label="Taxa de juros (%)" inputMode="decimal" value={taxa} onChange={e => setTaxa(e.target.value)} /></label>
@@ -138,7 +140,7 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
       </fieldset>
       {erroPrevia && <p role="alert">{erroPrevia}</p>}
       {previa && <section aria-label="Prévia do empréstimo" className="space-y-3 rounded-lg bg-muted/40 p-4">
-        <h3 className="font-semibold">Confira antes de confirmar</h3>
+        <h3 className="font-semibold">3. Confira antes de confirmar</h3>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div><dt className="text-muted-foreground">Valor emprestado</dt><dd className="font-semibold">{moeda125(previa.valorPrincipal)}</dd></div>
           <div><dt className="text-muted-foreground">Juros do contrato</dt><dd className="font-semibold">{moeda125(previa.jurosTotal)}</dd></div>

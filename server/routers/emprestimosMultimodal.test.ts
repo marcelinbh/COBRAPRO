@@ -42,3 +42,10 @@ describe('router multimodal — capacidade real e tenant autenticado', () => {
     await expect(caller().reconciliar(request)).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
   });
 });
+
+//133: suíte unitária do contrato financeiro anterior ao ingresso131. A barreira
+// real permanece intacta e é exercitada, sem este mock, por server/dataGeneration131.test.ts.
+vi.mock('../services/dataGeneration131', async original => ({
+  ...await original<typeof import('../services/dataGeneration131')>(),
+  assertDataGeneration131: vi.fn(async () => {}),
+}));
