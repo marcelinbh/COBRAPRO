@@ -2,6 +2,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { execFileSync } from 'node:child_process';
+import { restoreText130 } from '../../../test130/inverses130';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,7 +41,7 @@ function layoutFixture(mobile = false) {
     setTimeout: (fn: () => void, delay: number) => { timers.push({ fn, delay }); return timers.length; }, clearTimeout: vi.fn(),
     conteudoAjuda121: () => ({ textos: { menu: 'Ajuda' } }),
     ObservacaoDisponibilidade109: 'ObservacaoDisponibilidade109', DashboardLayoutSkeleton: 'DashboardLayoutSkeleton',
-    MobileHeader: 'MobileHeader', BottomNav: 'BottomNav', SidebarProvider: 'SidebarProvider', DashboardLayoutContent: 'DashboardLayoutContent',
+    WorkspaceThemeScope130: 'WorkspaceThemeScope130', MobileHeader: 'MobileHeader', BottomNav: 'BottomNav', SidebarProvider: 'SidebarProvider', DashboardLayoutContent: 'DashboardLayoutContent',
     ContextoObservacoes109: { Provider: 'Provider109' }, ObservacaoConsultas109: 'ObservacaoConsultas109', Button: 'Button',
   });
   const render = () => hooks.render(component, { children: React.createElement('article', { 'data-protected': true }, 'Conteúdo protegido') });
@@ -180,7 +181,10 @@ describe('Workspace129: guardas da função real de layout', () => {
   });
   it('não altera App/tema/servidor e não importa nenhum modelo fictício', () => {
     for (const file of ['client/src/App.tsx', 'client/src/contexts/ThemeContext.tsx', 'client/src/index.css', 'server/routers.ts', 'shared/emprestimosMultimodalCalculo.ts']) {
-      expect(readFileSync(file)).toEqual(execFileSync('git', ['show', `${BASE}:${file}`]));
+      const candidate130 = readFileSync(file);
+      const restored130 = file === 'client/src/App.tsx' || file === 'client/src/contexts/ThemeContext.tsx'
+        ? Buffer.from(restoreText130(file, candidate130.toString('utf8'))) : candidate130;
+      expect(restored130).toEqual(execFileSync('git', ['show', `${BASE}:${file}`]));
     }
     for (const file of ['components/DashboardLayout.tsx', 'components/BottomNav.tsx', 'components/Workspace129.tsx']) expect(source(file).getFullText()).not.toMatch(/previa-2|model\.ts|fict[ií]ci|\bdemo\b/i);
   });

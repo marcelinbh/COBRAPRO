@@ -68,6 +68,7 @@ import { useTranslation } from 'react-i18next';
 import { conteudoAjuda121 } from '@/lib/conteudoAjuda121';
 import { filtrarRecursos129, grupoDoCaminho129, itemAtivo129, textosNavegacao129, tituloGrupo129 } from '@/lib/navegacao129';
 import { MarcaCobraPro129, WorkspaceHeader129 } from './Workspace129';
+import { ThemeToggle130, WorkspaceThemeScope130 } from './Theme130';
 import './workspace129.css';
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
@@ -213,6 +214,7 @@ export default function DashboardLayout({
   if (isMobile) {
     return (
       <div className="cp-shell129 flex flex-col min-h-screen bg-background">
+        <WorkspaceThemeScope130 />
         <MobileHeader menuItems={menuItems} />
         <main
           className="flex-1 overflow-y-auto"
@@ -239,6 +241,7 @@ export default function DashboardLayout({
         } as CSSProperties
       }
     >
+      <WorkspaceThemeScope130 />
       <DashboardLayoutContent setSidebarWidth={setSidebarWidth} menuItems={menuItems}>
         <ContextoObservacoes109.Provider value={!isAdmin}>
           <ObservacaoConsultas109 key={`${user.id}:${location}`} />
@@ -263,6 +266,7 @@ function MobileHeader({ menuItems }: { menuItems: any[] }) {
       <span className="min-w-0 truncate text-sm font-medium text-muted-foreground">
         {activeItem?.label ?? "CobraPro"}
       </span>
+      <ThemeToggle130 />
       {ajudaItem && <nav aria-label={ajudaItem.label} className="shrink-0">
         <a href="/ajuda" aria-current={location === '/ajuda' ? 'page' : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <CircleHelp className="h-4 w-4" aria-hidden="true" />

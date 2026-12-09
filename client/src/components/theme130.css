@@ -1,0 +1,112 @@
+/* Tokens somente enquanto um DashboardLayout autenticado possui o marker.
+   Portais Radix/Sonner no body herdam os mesmos tokens; páginas públicas não.
+   primary/destructive/success/warning/chart/ring financeiros não são redefinidos. */
+html[data-workspace130] {
+  --background: var(--workspace130-background);
+  --foreground: var(--workspace130-foreground);
+  --card: var(--workspace130-card);
+  --card-foreground: var(--workspace130-foreground);
+  --popover: var(--workspace130-card);
+  --popover-foreground: var(--workspace130-foreground);
+  --muted: var(--workspace130-muted);
+  --muted-foreground: var(--workspace130-muted-foreground);
+  --secondary: var(--workspace130-muted);
+  --secondary-foreground: var(--workspace130-foreground);
+  --accent: var(--cp-hover130);
+  --accent-foreground: var(--workspace130-foreground);
+  --border: var(--workspace130-border);
+  --input: var(--workspace130-input);
+  --workspace130-sidebar: #183b2e;
+  --workspace130-sidebar-foreground: #d9e8df;
+  --workspace130-sidebar-accent: #284b3b;
+  --workspace130-sidebar-accent-foreground: #ffffff;
+  --workspace130-sidebar-border: #426050;
+  --workspace130-sidebar-ring: #b7d6ba;
+  --sidebar: var(--workspace130-sidebar);
+  --sidebar-foreground: var(--workspace130-sidebar-foreground);
+  --sidebar-accent: var(--workspace130-sidebar-accent);
+  --sidebar-accent-foreground: var(--workspace130-sidebar-accent-foreground);
+  --sidebar-border: var(--workspace130-sidebar-border);
+  --sidebar-ring: var(--workspace130-sidebar-ring);
+}
+html[data-workspace130="dark"] {
+  color-scheme: dark;
+  --workspace130-background: #14231d;
+  --workspace130-foreground: #ecf4ee;
+  --workspace130-card: #1c2f26;
+  --workspace130-muted: #21372c;
+  --workspace130-muted-foreground: #b0c2b6;
+  --workspace130-border: #30443a;
+  --workspace130-input: #30443a;
+  --cp-chrome-border130: #426050;
+  --cp-chrome-text130: #d9e8df;
+  --cp-hover130: #284b3b;
+  --cp-brand-text130: #dcebbf;
+  --cp-focus130: #b7d6ba;
+  --cp-resource-group130: #a8c9b5;
+  --cp-resource-border130: #304c3c;
+  --cp-resource-text130: #dcebe1;
+  --cp-nav-active-bg130: #284b3b;
+  --cp-nav-active-text130: #e6efcc;
+}
+html[data-workspace130="light"] {
+  color-scheme: light;
+  --workspace130-background: #f4f6f3;
+  --workspace130-foreground: #21372e;
+  --workspace130-card: #ffffff;
+  --workspace130-muted: #e8eee6;
+  --workspace130-muted-foreground: #586b60;
+  --workspace130-border: #d2ddd3;
+  --workspace130-input: #9cad9f;
+  --cp-chrome-border130: #9cad9f;
+  --cp-chrome-text130: #21372e;
+  --cp-hover130: #e0eadd;
+  --cp-brand-text130: #365b40;
+  --cp-focus130: #365b40;
+  --cp-resource-group130: #496653;
+  --cp-resource-border130: #d2ddd3;
+  --cp-resource-text130: #21372e;
+  --cp-nav-active-bg130: #e0eadd;
+  --cp-nav-active-text130: #254333;
+}
+.cp-theme-toggle130 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 1px solid var(--cp-chrome-border130, #426050);
+  border-radius: 8px;
+  color: var(--cp-chrome-text130, #d9e8df);
+  background: var(--muted, #21372c);
+}
+.cp-theme-toggle130:hover { background: var(--cp-hover130, #284b3b); }
+.cp-theme-toggle130:focus-visible { outline: 2px solid var(--cp-focus130, #b7d6ba); outline-offset: 3px; }
+.cp-theme-toggle130:disabled { cursor: default; opacity: .5; }
+/* Mobile e sidebar mantêm painel de marca escuro, inclusive em tema claro. */
+html[data-workspace130] .cp-mobile-header129 .cp-theme-toggle130 {
+  color: #d9e8df;
+  background: #21372c;
+  border-color: #426050;
+}
+html[data-workspace130] .cp-mobile-header129 .cp-theme-toggle130:hover { background: #284b3b; }
+html[data-workspace130] .cp-mobile-header129 .cp-theme-toggle130:focus-visible { outline-color: #b7d6ba; }
+html[data-workspace130] .cp-mobile-header129 > .cp-brand129 { flex-shrink: 0; }
+html[data-workspace130] .cp-mobile-header129 > span:not(.cp-brand129) { flex: 1 1 0; }
+html[data-workspace130] .cp-sidebar129 {
+  --accent: #284b3b;
+  --accent-foreground: #ffffff;
+  --muted: #21372c;
+  --muted-foreground: #b0c7b9;
+}
+/* A imagem oficial branca permanece intocada sobre faixa escura no drawer. */
+html[data-workspace130="light"] .cp-resources129 .cp-brand129 {
+  background: #183b2e;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+/* Sobrescreve somente texto inativo hardcoded em BottomNav129. */
+html[data-workspace130="light"] .cp-mobile-bottom129 button:not([aria-current="page"]) { color: var(--muted-foreground); }
+html[data-workspace130="light"] .cp-mobile-bottom129 button:focus-visible { outline-color: var(--cp-focus130); }

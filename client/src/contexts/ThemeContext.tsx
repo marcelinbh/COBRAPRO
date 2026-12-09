@@ -22,26 +22,28 @@ export function ThemeProvider({
   switchable = false,
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(() => {
-    if (switchable) {
-      const stored = localStorage.getItem("theme");
-      return (stored as Theme) || defaultTheme;
+    if (switchable && typeof window !== "undefined") {
+      try {
+        const stored = window.localStorage?.getItem("theme");
+        if (stored === "light" || stored === "dark") return stored;
+      } catch {
+        // Storage bloqueado não impede o workspace de abrir.
+      }
     }
     return defaultTheme;
   });
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-
-    if (switchable) {
-      localStorage.setItem("theme", theme);
+    if (switchable && typeof window !== "undefined") {
+      try {
+        window.localStorage?.setItem("theme", theme);
+      } catch {
+        // A preferência continua válida em memória sem persistência.
+      }
     }
   }, [theme, switchable]);
 
+  // Classes/tokens de documento pertencem ao escopo autenticado Theme130.
   const toggleTheme = switchable
     ? () => {
         setTheme(prev => (prev === "light" ? "dark" : "light"));

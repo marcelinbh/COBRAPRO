@@ -267,7 +267,7 @@ describe('Navegação121: desktop, mobile e koletor sem alteração de guardas',
     for (const language of ['pt-BR', 'es']) {
       const textos = conteudoAjuda121(language).textos;
       const header = compile(`${code(ast, 'MobileHeader')}\nreturn MobileHeader;`, {
-        React, MarcaCobraPro129, CircleHelp: () => React.createElement('svg', { 'aria-hidden': true }), useLocation: () => ['/ajuda', vi.fn()],
+        React, MarcaCobraPro129, ThemeToggle130: () => React.createElement('button', { type: 'button', 'aria-label': 'tema130' }), CircleHelp: () => React.createElement('svg', { 'aria-hidden': true }), useLocation: () => ['/ajuda', vi.fn()],
       });
       const html = renderToStaticMarkup(React.createElement(header, { menuItems: [{ path: '/ajuda', label: textos.menu }] }));
       expect(html).toContain('href="/ajuda"');

@@ -4,6 +4,7 @@ import { Link, useLocation } from 'wouter';
 import { ArrowRight, Grid2X2, Plus, Search } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
 import { filtrarRecursos129, grupoDoCaminho129, itemAtivo129, textosNavegacao129, tituloGrupo129, type ItemNavegacao129 } from '@/lib/navegacao129';
+import { ThemeToggle130 } from './Theme130';
 
 export type ItemMenu129 = ItemNavegacao129 & { icon: ElementType };
 export const LOGO_OFICIAL129 = 'https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp';
@@ -61,7 +62,7 @@ export function WorkspaceHeader129({ menuItems }: { menuItems: readonly ItemMenu
   const es = i18n.language.toLowerCase().startsWith('es');
   return <header className="cp-topbar129">
     <div className="cp-breadcrumb129"><span>CobraPro <b>2.0</b></span><span aria-hidden="true">/</span>{grupo && <span>{tituloGrupo129(grupo, i18n.language)}</span>}<strong>{active?.label ?? 'CobraPro'}</strong></div>
-    <div className="cp-header-actions129"><Recursos129 menuItems={menuItems} />
+    <div className="cp-header-actions129"><ThemeToggle130 /><Recursos129 menuItems={menuItems} />
       {menuItems.some(item => item.path === '/emprestimos') && <Link href="/emprestimos/novo" className="cp-new129"><Plus className="h-4 w-4" aria-hidden="true" /><span>{es ? 'Nuevo préstamo' : 'Novo empréstimo'}</span></Link>}
     </div>
   </header>;
