@@ -1231,7 +1231,7 @@ const contratosRouter = router({
     }
     const supabase = await getSupabaseClientAsync();
     if (!supabase) return null;
-    const { data } = await supabase.from('contratos').select('*, clientes(nome, whatsapp, chave_pix)').eq('id', input.id).eq('user_id', ctx.user.id).single();
+    const { data } = await supabase.from('contratos').select('*, clientes!inner(nome, whatsapp, chave_pix)').eq('id', input.id).eq('user_id', ctx.user.id).eq('clientes.user_id', ctx.user.id).single();
     if (!data) return null;
     return {
       contrato: { ...data, clienteId: data.cliente_id, valorPrincipal: data.valor_principal, taxaJuros: data.taxa_juros, tipoTaxa: data.tipo_taxa, numeroParcelas: data.numero_parcelas, dataInicio: data.data_inicio, dataVencimentoPrimeira: data.data_vencimento_primeira, diaVencimento: data.dia_vencimento, multaAtraso: data.multa_atraso, jurosMoraDiario: data.juros_mora_diario, contaCaixaId: data.conta_caixa_id, koletorId: data.koletor_id },
@@ -1563,6 +1563,7 @@ const contratosRouter = router({
           .select('*, clientes!inner(nome, cpf_cnpj, telefone, whatsapp, chave_pix, endereco, cidade, estado)')
           .eq('id', input.id)
           .eq('user_id', ctx.user.id)
+          .eq('clientes.user_id', ctx.user.id)
           .single();
         if (ctErr || !ctData) throw new TRPCError({ code: 'NOT_FOUND', message: 'Contrato não encontrado' });
         const { data: parcelasData2 } = await supabase.from('parcelas').select('*').eq('contrato_id', input.id).eq('user_id', ctx.user.id).order('numero_parcela');
@@ -1622,7 +1623,7 @@ const contratosRouter = router({
         clienteEstado: clientes.estado,
       }).from(contratos)
         .innerJoin(clientes, eq(contratos.clienteId, clientes.id))
-        .where(and(eq(contratos.id, input.id), eq(contratos.userId, ctx.user.id))).limit(1);
+        .where(and(eq(contratos.id, input.id), eq(contratos.userId, ctx.user.id), eq(clientes.userId, ctx.user.id))).limit(1);
       const row = rows[0];
       if (!row) throw new Error("Contrato não encontrado");
       // Buscar parcelas
