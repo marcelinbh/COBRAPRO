@@ -1,3 +1,4 @@
+import { operationalLocalStorage131 as localStorage } from '@/lib/dataGeneration131';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n/i18n';
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";

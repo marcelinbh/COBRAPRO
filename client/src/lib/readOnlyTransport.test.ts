@@ -79,11 +79,11 @@ describe("read-only tRPC transport isolation", () => {
       return nativeFetch(input, { ...init, headers, signal: AbortSignal.timeout(5000) });
     };
     function client(useOriginalBatch: boolean) {
-      const config = new Function("httpBatchLink", "httpLink", "splitLink", "superjson", "shouldIsolateReadOnlyQuery", "availabilityFetch", "globalThis", `return (${configuration});`)(
+      const config = new Function("httpBatchLink", "httpLink", "splitLink", "superjson", "shouldIsolateReadOnlyQuery", "generationAvailabilityFetch", "generationFetch", `return (${configuration});`)(
         (options: any) => httpBatchLink({ ...options, url }),
         (options: any) => httpLink({ ...options, url }),
         useOriginalBatch ? (options: any) => options.false : splitLink,
-        superjson, shouldIsolateReadOnlyQuery, createAvailabilityRead71Fetch(fetcher, url), { fetch: fetcher },
+        superjson, shouldIsolateReadOnlyQuery, createAvailabilityRead71Fetch(fetcher, url), fetcher,
       );
       return createTRPCUntypedClient<typeof router>(config);
     }

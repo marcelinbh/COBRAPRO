@@ -1,3 +1,4 @@
+import { operationalSessionStorage131 as sessionStorage } from '@/lib/dataGeneration131';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hashKey } from '@tanstack/react-query';
 import { trpc } from '@/lib/trpc';
@@ -36,11 +37,11 @@ export default function EdicaoDespesa49({ userId, itens, originaisRevision, sele
   const handledSelection = useRef<SelecaoEdicao49 | null>(null);
   const journal = useMemo(() => {
     let storage = null; let locks;
-    try { storage = window.sessionStorage; locks = navigator.locks; } catch { /* fail closed */ }
+    try { storage = sessionStorage; locks = navigator.locks; } catch { /* fail closed */ }
     return new Despesas49Journal(userId, storage, locks, valid);
   }, [session]);
   function exigirOriginaisEncerrados() {
-    const storage = window.sessionStorage;
+    const storage = sessionStorage;
     const size = storage.length;
     if (!Number.isSafeInteger(size) || size < 0 || size > 100000) throw new Error('Inventário de originais inconclusivo.');
     const keys = new Set<string>();

@@ -3827,11 +3827,15 @@ const adminRouter = router({
 export const appRouter = router({
   system: systemRouter,
   auth: router({
-    me: publicProcedure.query(opts => {
+    me: publicProcedure.query(async opts => {
       if (opts.ctx.authUnavailable) {
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Autenticação temporariamente indisponível." });
       }
-      return publicAuthUser84(opts.ctx.user);
+      const user = publicAuthUser84(opts.ctx.user);
+      if (!user) return user;
+      const { readDataGeneration131 } = await import('./services/dataGeneration131');
+      const state = await readDataGeneration131();
+      return { ...user, dataGeneration131: state.generation, maintenance131: state.maintenance };
     }),
     salvarIdioma: protectedProcedure
       .input(z.object({ idioma: z.enum(['pt-BR', 'es']) }))

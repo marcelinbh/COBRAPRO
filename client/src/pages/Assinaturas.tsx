@@ -1,3 +1,4 @@
+import { operationalLocalStorage131 as localStorage, operationalStorageEvent131 } from '@/lib/dataGeneration131';
 import { useTranslation } from 'react-i18next';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { decimalFormularioAssinatura42, type PagamentoAssinatura42 } from '@shared/assinaturas42';
@@ -64,7 +65,7 @@ export default function Assinaturas() {
     };
     atualizarJournal();
     const onStorage = (event: StorageEvent) => {
-      if (event.storageArea === localStorage && (event.key === null || event.key === 'cobrapro.assinaturas42.pending.' + owner)) atualizarJournal();
+      if (operationalStorageEvent131(event, window.localStorage, 'cobrapro.assinaturas42.pending.' + owner)) atualizarJournal();
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);

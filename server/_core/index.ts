@@ -19,6 +19,7 @@ import { LIMITE_CORPO_PADRAO, LIMITE_CORPO_UPLOAD, LIMITE_FORMULARIO } from "../
 import { cabecalhosSeguranca } from "../securityHeaders";
 import { serveStatic, setupVite } from "./vite";
 import { registerAutocadastro122Http } from "../autocadastro122Http";
+import { maintenanceHttp131, getDrainMetrics131 } from "../services/maintenanceHttp131";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -44,6 +45,7 @@ async function startServer() {
   const server = createServer(app);
   // Não exponha a tecnologia do servidor em cada resposta pública.
   app.disable("x-powered-by");
+  app.use(maintenanceHttp131);
   // Entrada vanilla nominal: termina antes dos parsers gerais, auth, Vite e SPA.
   registerAutocadastro122Http(app);
   // Compressão gzip/brotli para reduzir tamanho das respostas
@@ -79,7 +81,7 @@ async function startServer() {
   // externo não recebam o HTML do fallback SPA ao verificar a disponibilidade.
   app.get('/api/health', (_req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.status(200).json({ ok: true, service: 'cobrapro' });
+    res.status(200).json({ ok: true, service: 'cobrapro', drain131: getDrainMetrics131() });
   });
 
   async function autenticarDisparadorDeAutomacao(req: express.Request): Promise<boolean> {

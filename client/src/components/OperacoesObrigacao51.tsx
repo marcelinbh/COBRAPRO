@@ -1,3 +1,4 @@
+import { operationalLocalStorage131 as localStorage } from '@/lib/dataGeneration131';
 import { withFinance53,assertNoOtherFinance53 } from '../../../shared/financialCoordination53';
 import { useEffect, useRef, useState } from 'react';
 import { capacidadeInclusaoUi52 } from '../../../shared/inclusao52';

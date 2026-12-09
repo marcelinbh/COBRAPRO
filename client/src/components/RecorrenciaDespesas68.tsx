@@ -1,3 +1,4 @@
+import { operationalSessionStorage131 as sessionStorage } from '@/lib/dataGeneration131';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hashKey } from '@tanstack/react-query';
 import { trpc } from '@/lib/trpc';
@@ -28,7 +29,7 @@ export default function RecorrenciaDespesas68({ userId, refreshToken }: { userId
   const [fenced, setFenced] = useState(false);
   const journal = useMemo(() => {
     let storage = null; let locks;
-    try { storage = window.sessionStorage; locks = navigator.locks; } catch { /* no memory fallback */ }
+    try { storage = sessionStorage; locks = navigator.locks; } catch { /* no memory fallback */ }
     return new DespesasRecorrencia68Journal(userId, storage, locks, valid);
   }, [session]);
   function inventory() {

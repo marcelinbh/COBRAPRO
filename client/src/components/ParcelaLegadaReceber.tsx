@@ -1,3 +1,5 @@
+import { apiTrpcFetch131 } from '@/lib/dataGeneration131';
+import { operationalSessionStorage131 as sessionStorage } from '@/lib/dataGeneration131';
 import { useEffect, useRef, useState } from "react";
 import { createTRPCProxyClient, httpBatchLink } from "@trpc/client";
 import superjson from "superjson";
@@ -7,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import type { RecebimentosLegadosAppRouter } from "../../../server/routers/recebimentosLegados";
 import { entradaRecebimentoLegadoSchema, normalizarRecebimentoLegado, type CotacaoRecebimentoLegado, type EntradaRecebimentoLegado, type ResultadoRecebimentoLegado } from "../../../server/services/recebimentosLegadosRpc";
 const rpc = createTRPCProxyClient<RecebimentosLegadosAppRouter>({ links: [httpBatchLink({ url: "/api/trpc", transformer: superjson,
-  fetch(input, init) { return globalThis.fetch(input, { ...init, credentials: "include" }); },
+  fetch(input, init) { return apiTrpcFetch131(input, { ...init, credentials: "include" }); },
 })] }).recebimentosLegados;
 export type IntencaoLegada = { versao: 1; payload: EntradaRecebimentoLegado; confirmacao?: ResultadoRecebimentoLegado };
 export function lerIntencaoLegada(text: string, contratoId: number, parcelaId: number): IntencaoLegada {

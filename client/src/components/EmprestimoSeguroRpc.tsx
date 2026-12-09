@@ -1,3 +1,4 @@
+import { apiTrpcFetch131 } from '@/lib/dataGeneration131';
 import { createTRPCProxyClient, httpBatchLink } from "@trpc/client";
 import superjson from "superjson";
 import type { EmprestimosProspectivosAppRouter } from "../../../server/routers/emprestimosProspectivos";
@@ -5,7 +6,7 @@ import type { EmprestimosProspectivosAppRouter } from "../../../server/routers/e
 // Mesmo transporte autenticado da aplicação; só tipos server, sem credenciais no browser.
 export const cicloRpc = createTRPCProxyClient<EmprestimosProspectivosAppRouter>({
   links: [httpBatchLink({ url: "/api/trpc", transformer: superjson,
-    fetch(input, init) { return globalThis.fetch(input, { ...init, credentials: "include" }); },
+    fetch(input, init) { return apiTrpcFetch131(input, { ...init, credentials: "include" }); },
   })],
 }).emprestimosProspectivos;
 export type IntencaoPersistida<T> = { versao: 1; payload: T; confirmacao?: unknown };

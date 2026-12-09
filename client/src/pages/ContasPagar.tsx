@@ -1,3 +1,4 @@
+import { operationalSessionStorage131 as sessionStorage } from '@/lib/dataGeneration131';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hashKey } from '@tanstack/react-query';
 import { trpc } from '@/lib/trpc';
@@ -74,7 +75,7 @@ export default function ContasPagar() {
   const store = useMemo(() => {
     if (!userId) return null;
     let storage: StorageDespesas | null = null;
-    try { storage = window.sessionStorage; } catch { /* Store bloqueia recuperação incerta. */ }
+    try { storage = sessionStorage; } catch { /* Store bloqueia recuperação incerta. */ }
     return new DespesasIntentStore(userId, storage, message => {
       if (pertenceSessao()) { setAvisoStorage(message); toast.error(message); }
     });

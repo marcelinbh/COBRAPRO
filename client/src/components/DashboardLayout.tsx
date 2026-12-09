@@ -70,6 +70,7 @@ import { filtrarRecursos129, grupoDoCaminho129, itemAtivo129, textosNavegacao129
 import { MarcaCobraPro129, WorkspaceHeader129 } from './Workspace129';
 import { ThemeToggle130, WorkspaceThemeScope130 } from './Theme130';
 import './workspace129.css';
+import { DataGenerationBarrier131 } from './DataGenerationBarrier131';
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
 const DEFAULT_WIDTH = 280;
@@ -213,6 +214,7 @@ export default function DashboardLayout({
   // Mobile: layout sem sidebar, com bottom nav
   if (isMobile) {
     return (
+      <DataGenerationBarrier131 user={user}>
       <div className="cp-shell129 flex flex-col min-h-screen bg-background">
         <WorkspaceThemeScope130 />
         <MobileHeader menuItems={menuItems} />
@@ -229,10 +231,12 @@ export default function DashboardLayout({
         </main>
         <BottomNav menuItems={menuItems} />
       </div>
+      </DataGenerationBarrier131>
     );
   }
 
   return (
+    <DataGenerationBarrier131 user={user}>
     <SidebarProvider
       className="cp-shell129"
       style={
@@ -249,6 +253,7 @@ export default function DashboardLayout({
         </ContextoObservacoes109.Provider>
       </DashboardLayoutContent>
     </SidebarProvider>
+    </DataGenerationBarrier131>
   );
 }
 

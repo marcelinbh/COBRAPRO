@@ -1,3 +1,5 @@
+import { apiTrpcFetch131 } from '@/lib/dataGeneration131';
+import { operationalSessionStorage131 as sessionStorage } from '@/lib/dataGeneration131';
 import { useEffect, useRef, useState } from "react";
 import { createTRPCProxyClient, httpBatchLink } from "@trpc/client";
 import superjson from "superjson";
@@ -13,7 +15,7 @@ import {
 
 export const multimodalRpc = createTRPCProxyClient<EmprestimosMultimodalAppRouter>({
   links: [httpBatchLink({ url: "/api/trpc", transformer: superjson,
-    fetch(input, init) { return globalThis.fetch(input, { ...init, credentials: "include" }); },
+    fetch(input, init) { return apiTrpcFetch131(input, { ...init, credentials: "include" }); },
   })],
 }).emprestimosMultimodal;
 export type AcaoMultimodal = "criar" | "receber" | "renovar";

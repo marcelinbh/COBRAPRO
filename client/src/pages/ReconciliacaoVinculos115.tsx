@@ -1,3 +1,4 @@
+import { operationalSessionStorage131 as sessionStorage } from '@/lib/dataGeneration131';
 import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { trpc } from '@/lib/trpc';
@@ -50,7 +51,7 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
   const [confirmedChoice, setConfirmedChoice] = useState(false);
   const [quoteRequest, setQuoteRequest] = useState<{ sessionScope: string; contratoId: number; contaId: number } | null>(null);
   const [journal, setJournal] = useState(() => {
-    try { return { intent: loadJournal115(window.sessionStorage, owner, scope), error: '' }; }
+    try { return { intent: loadJournal115(sessionStorage, owner, scope), error: '' }; }
     catch { return { intent: null, error: 'Não foi possível ler o pedido salvo desta sessão. Preserve o armazenamento; não inicie outra correção.' }; }
   });
   const [notice, setNotice] = useState('');
@@ -89,7 +90,7 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
       return;
     }
     try {
-      clearJournal115(window.sessionStorage, owner, scope, intent);
+      clearJournal115(sessionStorage, owner, scope, intent);
       setJournal({ intent: null, error: '' });
       setContratoId(null); setConta(''); setMotivo(''); setEvidencia(''); resetQuote();
       setNotice(message);
@@ -107,7 +108,7 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
         if (!applyEnabled || !freshQuote || contratoId === null) return;
         intent = intent115Schema.parse({ idempotencyKey: crypto.randomUUID(), contratoId, contaId,
           estadoHash: freshQuote.estadoHash, motivo: motivo.trim(), evidencia: evidenciaOpcional117(evidencia) });
-        saveJournal115(window.sessionStorage, owner, scope, intent);
+        saveJournal115(sessionStorage, owner, scope, intent);
         setJournal({ intent, error: '' });
       }
     } catch { setNotice('Não foi possível salvar e validar o pedido. Nenhuma nova correção foi enviada.'); return; }

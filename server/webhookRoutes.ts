@@ -3,6 +3,8 @@ import { Router, Request, Response } from "express";
 import { getSupabaseClientAsync } from "./db";
 import { ENV } from "./_core/env";
 import { persistirHistoricoWhatsApp } from "./services/notificacoes.operational.safe";
+import { readDataGeneration131 } from "./services/dataGeneration131";
+import { readRetiredEvolution131, retiredEvolutionHash131 } from "./services/retiredEvolution131";
 
 type StatusHistoricoEvolution = "aceito_evolution" | "entregue" | "lido";
 type RegistroDesconhecido = Record<string, unknown>;
@@ -282,13 +284,33 @@ export async function processWebhookEvent(payload: unknown): Promise<boolean> {
 
   const sb = await getSupabaseClientAsync();
   if (!sb) throw new Error("Supabase indisponível");
+  // Re-read after acquiring this client: the ingress read is not a writer lease.
+  const generationState = await readDataGeneration131(async () => sb);
+  if (generationState.maintenance) throw new Error("EVOLUTION131_EM_MANUTENCAO");
+  let currentUpdates: { messageId: string; status: StatusHistoricoEvolution }[] | undefined;
+  if (generationState.generation > 0) {
+    // Capture only validated scalar receipts before awaiting the marker. Neither
+    // caller mutation nor payload owner fields can change the authenticated owner.
+    const traceable = event === "MESSAGES_UPDATE"
+      ? extrairAtualizacoes(data).map(atualizacaoRastreavel)
+          .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      : [];
+    const retired = await readRetiredEvolution131(sb);
+    if (event === "MESSAGES_UPDATE") {
+      currentUpdates = traceable.filter(entry =>
+        !retired.has(retiredEvolutionHash131(userId, entry.messageId)));
+      if (traceable.length > 0 && currentUpdates.length === 0) return true;
+    }
+  }
   const agora = new Date().toISOString();
   const { error: eventoError } = await sb.from("whatsapp_eventos").insert({
     evento: event,
     instancia,
     // O payload completo pode carregar PII e mídia. Mantemos somente a evidência necessária.
     payload: JSON.stringify(
-      resumirEventoWebhook(event, instancia, userId, data)
+      currentUpdates !== undefined
+        ? { event, instance: instancia, userId, updates: currentUpdates }
+        : resumirEventoWebhook(event, instancia, userId, data)
     ),
     criado_em: agora,
   });
@@ -297,6 +319,11 @@ export async function processWebhookEvent(payload: unknown): Promise<boolean> {
       `Não foi possível persistir evento: ${eventoError.message}`
     );
 
+  if (currentUpdates !== undefined) {
+    for (const update of currentUpdates)
+      await atualizarStatusMensagem(sb, userId, update.messageId, update.status);
+    return true;
+  }
   if (event === "MESSAGES_UPDATE") {
     for (const update of extrairAtualizacoes(data)) {
       const rastreavel = atualizacaoRastreavel(update);

@@ -1,3 +1,4 @@
+import { operationalSessionStorage131 as sessionStorage } from '@/lib/dataGeneration131';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { trpc } from '@/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,7 @@ export default function CancelamentoPendente({ userId, itens, onOriginalEncerrad
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const inflight = useRef(false);
-  const [storage] = useState(() => { try { return window.sessionStorage; } catch { return null; } });
+  const [storage] = useState(() => { try { return sessionStorage; } catch { return null; } });
   const store = useMemo(() => new CancelamentoPendenteStore(userId, storage as StorageCancelamento | null), [session, storage]);
   // Reuso do reconhecedor sucessor38 byte-exato: só examina nomes de chave do
   // owner atual. Nunca getItem de38, nunca normaliza/apaga/adota request38 opaco.

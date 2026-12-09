@@ -6,6 +6,8 @@ import { httpBatchLink, httpLink, splitLink, TRPCClientError } from "@trpc/clien
 import { shouldIsolateReadOnlyQuery } from "@/lib/readOnlyTransport";
 import { createAvailabilityRead71Fetch } from "@/lib/availabilityRead71";
 import { createRoot } from "react-dom/client";
+import { blockGeneration131, createGenerationFetch131 } from '@/lib/dataGeneration131';
+import { isGenerationMessage131 } from '@shared/dataGeneration131';
 import superjson from "superjson";
 import i18n from './i18n/i18n';
 import { TranslationProvider } from './contexts/TranslationContext';
@@ -32,6 +34,7 @@ queryClient.getQueryCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
     const error = event.query.state.error;
     redirectToLoginIfUnauthorized(error);
+    if (error instanceof Error && isGenerationMessage131(error.message)) { blockGeneration131(error.message); return; }
     console.error("[API Query Error]", error);
   }
 });
@@ -40,11 +43,14 @@ queryClient.getMutationCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
     const error = event.mutation.state.error;
     redirectToLoginIfUnauthorized(error);
+    if (error instanceof Error && isGenerationMessage131(error.message)) { blockGeneration131(error.message); return; }
     console.error("[API Mutation Error]", error);
   }
 });
 
 const availabilityFetch = createAvailabilityRead71Fetch((input, init) => globalThis.fetch(input, init), window.location.href);
+const generationAvailabilityFetch = createGenerationFetch131(availabilityFetch, window.location.href);
+const generationFetch = createGenerationFetch131((input, init) => globalThis.fetch(input, init), window.location.href);
 
 const trpcClient = trpc.createClient({
   links: [
@@ -54,7 +60,7 @@ const trpcClient = trpc.createClient({
         url: "/api/trpc",
         transformer: superjson,
         fetch(input, init) {
-          return availabilityFetch(input, {
+          return generationAvailabilityFetch(input, {
             ...(init ?? {}),
             credentials: "include",
           });
@@ -65,7 +71,7 @@ const trpcClient = trpc.createClient({
       url: "/api/trpc",
       transformer: superjson,
       fetch(input, init) {
-        return globalThis.fetch(input, {
+        return generationFetch(input, {
           ...(init ?? {}),
           credentials: "include",
         });
