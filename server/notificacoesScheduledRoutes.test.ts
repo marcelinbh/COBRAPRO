@@ -2,7 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { Router, Request, Response } from "express";
 const mocks = vi.hoisted(() => ({ db: vi.fn(), secret: vi.fn(), github: vi.fn(), sdk: vi.fn(), producer: vi.fn(), worker: vi.fn(), enqueue: vi.fn(), report: vi.fn() }));
 vi.mock("./db", () => ({ getSupabaseClientAsync: mocks.db }));
-vi.mock("./_core/sdk", () => ({ sdk: { authenticateRequest: mocks.sdk } }));
+vi.mock("./_core/sdk", () => ({ sdk: { authenticateScheduledRequest: mocks.sdk } }));
 vi.mock("./services/cronAuth", () => ({ possuiSegredoDeAutomacaoValido: mocks.secret, possuiTokenGithubActionsValido: mocks.github }));
 vi.mock("./services/notificacoesAutomaticas", async importOriginal => ({ ...(await importOriginal<typeof import("./services/notificacoesAutomaticas")>()), enfileirarLembretesAutomaticos: mocks.producer, processarFilaWhatsApp: mocks.worker, enfileirarMensagemWhatsApp: mocks.enqueue }));
 vi.mock("./routers/relatorioDiario", () => ({ gerarMensagemRelatorio: mocks.report }));

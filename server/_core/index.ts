@@ -14,6 +14,7 @@ import { registerBlackListPhotoRoutes } from "../blacklistPhotoRoutes";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { sdk } from "./sdk";
+import { ENV } from "./env";
 import { possuiSegredoDeAutomacaoValido, possuiTokenGithubActionsValido } from "../services/cronAuth";
 import { LIMITE_CORPO_PADRAO, LIMITE_CORPO_UPLOAD, LIMITE_FORMULARIO } from "../requestLimits";
 import { cabecalhosSeguranca } from "../securityHeaders";
@@ -81,14 +82,14 @@ async function startServer() {
   // externo não recebam o HTML do fallback SPA ao verificar a disponibilidade.
   app.get('/api/health', (_req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.status(200).json({ ok: true, service: 'cobrapro', drain131: getDrainMetrics131() });
+    res.status(200).json({ ok: true, service: 'cobrapro', drain131: getDrainMetrics131(), auth132: { policy: 'APP132-VERSIONED-HUMAN-CRON-SEPARATE-01', sessionRevocation: ENV.enableSessionRevocation } });
   });
 
   async function autenticarDisparadorDeAutomacao(req: express.Request): Promise<boolean> {
     if (possuiSegredoDeAutomacaoValido(req)) return true;
     if (await possuiTokenGithubActionsValido(req)) return true;
     try {
-      const cronUser = await sdk.authenticateRequest(req);
+      const cronUser = await sdk.authenticateScheduledRequest(req);
       return Boolean(cronUser.isCron && cronUser.taskUid);
     } catch {
       return false;

@@ -10,7 +10,7 @@ export async function despesasRecorrenciaScheduled68(req: Request, res: Response
   const runId = randomUUID();
   try {
     let actor;
-    try { actor = await sdk.authenticateRequest(req); } catch { return res.status(403).json({ error: 'CRON68_NAO_AUTORIZADO', runId }); }
+    try { actor = await sdk.authenticateScheduledRequest(req); } catch { return res.status(403).json({ error: 'CRON68_NAO_AUTORIZADO', runId }); }
     if (actor.isCron !== true || typeof actor.taskUid !== 'string' || !/^[A-Za-z0-9_-]{1,65}$/.test(actor.taskUid)) return res.status(403).json({ error: 'CRON68_NAO_AUTORIZADO', runId });
     if (!callbackBody68.safeParse(req.body === undefined ? {} : req.body).success || Object.keys(req.query ?? {}).length !== 0) return res.status(400).json({ error: 'CORPO68_DEVE_SER_VAZIO', runId });
     const f = await fonte68();

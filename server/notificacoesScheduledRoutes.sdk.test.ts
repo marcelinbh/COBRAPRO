@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SignJWT } from "jose";
 import { COOKIE_NAME } from "../shared/const";
-const mocks=vi.hoisted(()=>({db:vi.fn(),lookup:vi.fn(),upsert:vi.fn(),env:{appId:"BkqW4WQ4ndZHJQHLtTMfxv",cookieSecret:"fixture-schedule50-local-signature-only",oAuthServerUrl:"https://auth.invalid"}}));
+const mocks=vi.hoisted(()=>({db:vi.fn(),lookup:vi.fn(),upsert:vi.fn(),env:{appId:"BkqW4WQ4ndZHJQHLtTMfxv",cookieSecret:"fixture-schedule50-local-signature-only",oAuthServerUrl:"https://auth.invalid",enableSessionRevocation:true}}));
 vi.mock("./_core/env",()=>({ENV:mocks.env}));
 vi.mock("./db",()=>({getSupabaseClientAsync:mocks.db,getUserByOpenId:mocks.lookup,upsertUser:mocks.upsert}));
 vi.mock("./services/cronAuth",()=>({possuiSegredoDeAutomacaoValido:()=>false,possuiTokenGithubActionsValido:async()=>false}));

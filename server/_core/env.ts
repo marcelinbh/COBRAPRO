@@ -20,6 +20,7 @@ export const ENV = {
   facebookPixelId: "2748566625524880",
   // Liberação explícita e reversível: sem migration/preflight a baixa segue bloqueada.
   enableRpcRecebimentoParcela: process.env.ENABLE_RPC_RECEBIMENTO_PARCELA === "true",
-  // Ativar somente após a 0016; depois, não desligar para ressuscitar sessões antigas.
-  enableSessionRevocation: process.env.ENABLE_SESSION_REVOCATION === "true",
+  // A 0016 já é pré-requisito produtivo: sessões humanas sempre versionadas.
+  // Não permitir que uma flag ausente/false ressuscite sessões antigas em produção.
+  enableSessionRevocation: process.env.NODE_ENV === "production" || process.env.ENABLE_SESSION_REVOCATION === "true",
 };

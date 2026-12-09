@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({ auth: vi.fn(), db: vi.fn(), rpc: vi.fn() }));
-vi.mock('./_core/sdk', () => ({ sdk: { authenticateRequest: h.auth } }));
+vi.mock('./_core/sdk', () => ({ sdk: { authenticateScheduledRequest: h.auth } }));
 vi.mock('./db', () => ({ getSupabaseClientAsync: h.db }));
 import { despesasRecorrenciaScheduled68, registerDespesasRecorrenciaScheduledRoutes } from './despesasRecorrenciaScheduledRoutes';
 const request = (body: unknown = {}) => ({ body, query: {}, headers: { 'x-manus-cron-task-uid': 'spoof' } } as any);

@@ -254,7 +254,8 @@ class SDKServer {
   }
 
   private async verifySessionForRequest(
-    cookieValue: string | undefined | null
+    cookieValue: string | undefined | null,
+    scheduled = false
   ): Promise<SessionPayload | null> {
     if (!cookieValue) {
       console.warn("[Auth] Missing session cookie");
@@ -282,10 +283,12 @@ class SDKServer {
         return null;
       }
 
-      if (ENV.enableSessionRevocation && !isNonEmptyString(ENV.appId)) {
+      if ((scheduled || ENV.enableSessionRevocation) && !isNonEmptyString(ENV.appId)) {
         throw new AuthUnavailableError();
       }
-      if (ENV.enableSessionRevocation && (
+      if (scheduled) {
+        if (appId !== ENV.appId || !openId.startsWith(CRON_OPEN_ID_PREFIX)) return null;
+      } else if (ENV.enableSessionRevocation && (
         !isSessionVersion(payload.sessionVersion) || appId !== ENV.appId
         || openId.startsWith(CRON_OPEN_ID_PREFIX)
       )) return null;
@@ -294,7 +297,7 @@ class SDKServer {
         openId,
         appId,
         name,
-        ...(ENV.enableSessionRevocation ? { sessionVersion: payload.sessionVersion as number } : {}),
+        ...(!scheduled && ENV.enableSessionRevocation ? { sessionVersion: payload.sessionVersion as number } : {}),
       };
     } catch (error) {
       // Only explicit token/claim failures establish invalid credentials.
@@ -331,6 +334,27 @@ class SDKServer {
       platform: loginMethod,
       loginMethod,
     } as GetUserInfoWithJwtResponse;
+  }
+
+  /** Capability exclusiva dos callbacks scheduled; nunca usada pelo contexto humano.
+   * A assinatura local não escolhe tarefa: identidade/projeto/UID vêm também do provider.
+   * O vínculo durável e o escopo da tarefa continuam sendo exigidos pelo callback.
+   */
+  async authenticateScheduledRequest(req: Request): Promise<AuthenticatedUser> {
+    const cookie = this.parseCookies(req.headers.cookie).get(COOKIE_NAME);
+    const session = await this.verifySessionForRequest(cookie, true);
+    if (!session) throw ForbiddenError("Invalid scheduled session cookie");
+    let actor: GetUserInfoWithJwtResponse;
+    try {
+      actor = await this.getUserInfoWithJwt(cookie!);
+    } catch {
+      throw new AuthUnavailableError();
+    }
+    if (!actor || actor.openId !== session.openId || actor.projectId !== ENV.appId
+      || typeof actor.taskUid !== "string" || !/^[A-Za-z0-9_-]{1,65}$/.test(actor.taskUid)) {
+      throw ForbiddenError("Invalid scheduled identity");
+    }
+    return buildCronUser(actor);
   }
 
   async authenticateRequest(req: Request): Promise<AuthenticatedUser> {

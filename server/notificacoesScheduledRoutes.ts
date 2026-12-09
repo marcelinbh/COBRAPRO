@@ -30,7 +30,7 @@ export async function resolverEscopoAgenda(req: Request): Promise<EscopoAgenda |
   if (req.get("authorization") !== undefined)
     return await possuiTokenGithubActionsValido(req) ? { escopo: "global", origem: "github_actions" } : null;
   let actor;
-  try { actor = await sdk.authenticateRequest(req); } catch { return null; }
+  try { actor = await sdk.authenticateScheduledRequest(req); } catch { return null; }
   if (actor.isCron !== true || typeof actor.taskUid !== "string" ||
       !/^[A-Za-z0-9_-]{1,65}$/.test(actor.taskUid)) return null;
   const sb = await getSupabaseClientAsync();
