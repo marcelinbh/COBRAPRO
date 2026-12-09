@@ -13,6 +13,7 @@ import {
   ChevronDown, ChevronUp, GitCompare, Download
 } from "lucide-react";
 import { formatarMoeda, calcularParcelaPadrao, calcularParcelasPrice } from "../../../shared/finance";
+import { simularDiario120, SimuladorDiario120Error } from "@/lib/simuladorDiario120";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import jsPDF from "jspdf";
@@ -80,7 +81,8 @@ function getTaxaLabel(tipoTaxa: string, t: (key: string) => string): string {
 }
 
 // Retorna o label da taxa para exibicao no resultado
-function getTaxaLabelCurto(tipoTaxa: string, t: (key: string) => string): string {
+function getTaxaLabelCurto(tipoTaxa: string, t: (key: string) => string, mod: Modalidade): string {
+  if (mod === "emprestimo_diario") return t('simulator.dailySingleRateShort');
   switch (tipoTaxa) {
     case "diaria": return t('simulator.taxaLabelCurto.diaria');
     case "semanal": return t('simulator.taxaLabelCurto.semanal');
@@ -105,6 +107,7 @@ export default function Simulador() {
   const [modoComparacao, setModoComparacao] = useState(false);
   const [comparacoes, setComparacoes] = useState<ResultadoSimulacao[]>([]);
   const [parcelaDesejada, setParcelaDesejada] = useState("");
+  const [erroDiario, setErroDiario] = useState<string | null>(null);
 
   // tipoTaxa efetivo: automatico para diario/semanal/quinzenal, manual para os demais
   const tipoTaxaAuto = getTipoTaxaAuto(modalidade);
@@ -156,6 +159,14 @@ export default function Simulador() {
   }
 
   function calcularResultado(mod: Modalidade): ResultadoSimulacao | null {
+    if (mod === "emprestimo_diario") {
+      const diario = simularDiario120({ valorPrincipal, taxaJuros, numeroParcelas, parcelaDesejada });
+      const datas = gerarParcelas(diario.numeroParcelas, diario.valorParcela, dataInicio, diaVencimento, "diaria");
+      return {
+        ...diario, modalidade: mod, tipoTaxa: "diaria",
+        parcelas: datas.map((p, i) => ({ ...p, valor: diario.parcelas[i].valor })),
+      };
+    }
     const principal = parseFloat(valorPrincipal.replace(",", "."));
     const taxa = parseFloat(taxaJuros.replace(",", "."));
     const parcelas = parseInt(numeroParcelas);
@@ -189,8 +200,7 @@ export default function Simulador() {
     } else if (mod === "tabela_price") {
       valorParcela = calcularParcelasPrice(principal, taxaEfetiva, parcelas);
     } else {
-      // emprestimo_padrao, emprestimo_diario, emprestimo_semanal, emprestimo_quinzenal
-      // Todos usam juros simples: (principal + principal * taxa/100 * n) / n
+      // Padrão, semanal e quinzenal preservam o cálculo de juros simples.
       valorParcela = calcularParcelaPadrao(principal, taxaEfetiva, parcelas);
     }
     const totalPagar = valorParcela * parcelas;
@@ -203,15 +213,24 @@ export default function Simulador() {
   }
 
   const calcular = useCallback(() => {
-    if (modoComparacao) {
-      // Calcular todas as modalidades para comparacao
-      const mods: Modalidade[] = ["emprestimo_padrao", "emprestimo_semanal", "emprestimo_quinzenal", "emprestimo_diario", "tabela_price"];
-      const resultados = mods.map(m => calcularResultado(m)).filter(Boolean) as ResultadoSimulacao[];
-      setComparacoes(resultados);
-      setResultado(resultados[0] || null);
-    } else {
-      const r = calcularResultado(modalidade);
-      setResultado(r);
+    setErroDiario(null);
+    try {
+      if (modoComparacao) {
+        // Validar o limite diário antes de gerar qualquer agenda da comparação.
+        const diario = calcularResultado("emprestimo_diario");
+        const mods: Modalidade[] = ["emprestimo_padrao", "emprestimo_semanal", "emprestimo_quinzenal", "emprestimo_diario", "tabela_price"];
+        const resultados = mods.map(m => m === "emprestimo_diario" ? diario : calcularResultado(m)).filter(Boolean) as ResultadoSimulacao[];
+        setComparacoes(resultados);
+        setResultado(resultados[0] || null);
+      } else {
+        const r = calcularResultado(modalidade);
+        setResultado(r);
+        setComparacoes([]);
+      }
+    } catch (error) {
+      if (!(error instanceof SimuladorDiario120Error)) throw error;
+      setErroDiario(error.message);
+      setResultado(null);
       setComparacoes([]);
     }
   }, [valorPrincipal, taxaJuros, numeroParcelas, modalidade, dataInicio, diaVencimento, tipoTaxa, modoComparacao, parcelaDesejada]);
@@ -270,7 +289,7 @@ export default function Simulador() {
     const params = [
       [t('simulator.modality'), getModalidadeLabel(r.modalidade, t)],
       [t('simulator.loanedCapital'), formatarMoeda(r.valorPrincipal)],
-      [t('simulator.interestRate'), `${parseFloat(r.taxaJuros.toFixed(4))}% ${getTaxaLabelCurto(r.tipoTaxa, t)}`],
+      [t('simulator.interestRate'), `${parseFloat(r.taxaJuros.toFixed(4))}% ${getTaxaLabelCurto(r.tipoTaxa, t, r.modalidade)}`],
       [t('simulator.installments'), `${r.numeroParcelas}x`],
     ];
     params.forEach(([k, v]) => {
@@ -344,7 +363,7 @@ export default function Simulador() {
       head: [[t('simulator.modality'), t('simulator.periodicity'), t('common.installment'), t('simulator.totalInterest'), t('simulator.totalToPay'), t('simulator.cet')]],
       body: comparacoes.map(r => [
         getModalidadeLabel(r.modalidade, t),
-        getTaxaLabelCurto(r.tipoTaxa, t),
+        getTaxaLabelCurto(r.tipoTaxa, t, r.modalidade),
         formatarMoeda(r.valorParcela),
         formatarMoeda(r.totalJuros),
         formatarMoeda(r.totalPagar),
@@ -358,7 +377,8 @@ export default function Simulador() {
     doc.save(`comparacao-modalidades-${new Date().toISOString().split("T")[0]}.pdf`);
   }
 
-  const taxaLabel = getTaxaLabel(tipoTaxa, t);
+  const taxaLabel = modalidade === "emprestimo_diario"
+    ? t('simulator.dailySingleRate') : getTaxaLabel(tipoTaxa, t);
   const parcelasLabel = modalidade === "emprestimo_diario" ? t('simulator.prazoEmDias')
     : modalidade === "emprestimo_semanal" ? t('simulator.numeroSemanas')
     : modalidade === "emprestimo_quinzenal" ? t('simulator.numeroQuinzenas')
@@ -382,7 +402,11 @@ export default function Simulador() {
         <div className="flex items-center gap-2 bg-card border border-border rounded-lg px-3 py-2">
           <GitCompare className="h-4 w-4 text-muted-foreground" />
           <span className="text-sm text-muted-foreground">{t('simulator.compareModes')}</span>
-          <Switch checked={modoComparacao} onCheckedChange={setModoComparacao} />
+          <Switch checked={modoComparacao} onCheckedChange={(ativo) => {
+            if (ativo) setParcelaDesejada("");
+            setErroDiario(null);
+            setModoComparacao(ativo);
+          }} />
         </div>
       </div>
 
@@ -419,9 +443,9 @@ export default function Simulador() {
             {/* Badge informativo para modalidades com periodicidade fixa */}
             {!modoComparacao && tipoTaxaAuto && (
               <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400">
-                {t('simulator.autoPeriodicidade', {
-                  tipo: tipoTaxaAuto === "diaria" ? t('simulator.diarias') : tipoTaxaAuto === "semanal" ? t('simulator.semanais') : t('simulator.quinzenais'),
-                  periodo: getTaxaLabelCurto(tipoTaxaAuto, t)
+                {modalidade === "emprestimo_diario" ? t('simulator.dailyRule') : t('simulator.autoPeriodicidade', {
+                  tipo: tipoTaxaAuto === "semanal" ? t('simulator.semanais') : t('simulator.quinzenais'),
+                  periodo: getTaxaLabelCurto(tipoTaxaAuto, t, modalidade)
                 })}
               </div>
             )}
@@ -520,6 +544,7 @@ export default function Simulador() {
               <Calculator className="h-4 w-4 mr-2" />
               {modoComparacao ? t('simulator.compareModalities') : t('simulator.calculate')}
             </Button>
+            {erroDiario && <p role="alert" className="text-sm text-red-400">{t(erroDiario)}</p>}
           </CardContent>
         </Card>
 
@@ -566,7 +591,7 @@ export default function Simulador() {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">{t('simulator.interestRate')}</span>
-                  <span className="font-medium">{parseFloat(resultado.taxaJuros.toFixed(4))}% {getTaxaLabelCurto(resultado.tipoTaxa, t)}</span>
+                  <span className="font-medium">{parseFloat(resultado.taxaJuros.toFixed(4))}% {getTaxaLabelCurto(resultado.tipoTaxa, t, resultado.modalidade)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">{t('simulator.effectiveCost')}</span>
@@ -685,7 +710,7 @@ export default function Simulador() {
                             {isMelhor && <span className="text-xs text-emerald-400">{t('simulator.lowestCost')}</span>}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground capitalize">{getTaxaLabelCurto(r.tipoTaxa, t)}</td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground capitalize">{getTaxaLabelCurto(r.tipoTaxa, t, r.modalidade)}</td>
                         <td className="px-4 py-3 text-right font-semibold text-emerald-400">{formatarMoeda(r.valorParcela)}</td>
                         <td className="px-4 py-3 text-right text-amber-400">{formatarMoeda(r.totalJuros)}</td>
                         <td className="px-4 py-3 text-right font-semibold">{formatarMoeda(r.totalPagar)}</td>
@@ -718,7 +743,7 @@ export default function Simulador() {
                 return (
                   <div key={r.modalidade} className={`p-3 rounded-lg border ${isMelhor ? "border-emerald-500/40 bg-emerald-500/10" : "border-border bg-muted/20"}`}>
                     <p className="text-xs font-medium text-muted-foreground mb-1">{getModalidadeLabel(r.modalidade, t)}</p>
-                    <p className="text-xs text-muted-foreground/70 mb-2">{getTaxaLabelCurto(r.tipoTaxa, t)}</p>
+                    <p className="text-xs text-muted-foreground/70 mb-2">{getTaxaLabelCurto(r.tipoTaxa, t, r.modalidade)}</p>
                     <p className="text-lg font-bold text-foreground">{formatarMoeda(r.valorParcela)}</p>
                     <p className="text-xs text-muted-foreground">{r.numeroParcelas}x - {formatarMoeda(r.totalPagar)} total</p>
                   </div>
