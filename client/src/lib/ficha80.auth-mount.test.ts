@@ -253,10 +253,17 @@ describe('Ficha80 — AST local e preservação integral', () => {
       expect(element.end).toBeLessThanOrEqual(returns[0].end);
     }
     let details = false, footer = false;
-    for (let n: ts.Node | undefined = receivers[0].parent; n && n !== parent; n = n.parent) {
+    //135: localizar por vínculo literal, não pela ordem de apresentação.
+    const forParcel = (expression: string) => {
+      const found = receivers.filter(e => e.attributes.properties.some(p =>
+        ts.isJsxAttribute(p) && p.name.getText(file) === 'parcelaId' && p.initializer &&
+        ts.isJsxExpression(p.initializer) && p.initializer.expression?.getText(file) === expression));
+      expect(found).toHaveLength(1); return found[0];
+    };
+    for (let n: ts.Node | undefined = forParcel('p.id').parent; n && n !== parent; n = n.parent) {
       if (ts.isBinaryExpression(n) && n.left.getText(file) === "aba === 'detalhes'") details = true;
     }
-    for (let n: ts.Node | undefined = receivers[1].parent; n && n !== parent; n = n.parent) {
+    for (let n: ts.Node | undefined = forParcel('parcela.id').parent; n && n !== parent; n = n.parent) {
       if (ts.isJsxElement(n) && n.openingElement.attributes.properties.some(p =>
         ts.isJsxAttribute(p) && p.name.getText(file) === 'id' && ts.isStringLiteral(p.initializer!) && p.initializer.text === 'receber-conferir')) footer = true;
     }

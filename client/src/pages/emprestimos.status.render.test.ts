@@ -54,7 +54,7 @@ describe('Ficha real renderizada: rótulos explícitos preservam os valores rece
     expect(html).toContain(label);
     expect(html).not.toContain('EM DIA');
     expect(html).not.toContain('Em dia');
-    expect(html).toContain('Restante a Receber');
+    expect(html).toContain('Saldo a receber');
     expect(JSON.stringify(h.data)).toBe(before);
     expect(h.mutate).not.toHaveBeenCalled();
   });

@@ -50,6 +50,8 @@ function mounted(parcelas: any[] = [], hash = '#receber-conferir') {
       contratos: { obterDetalhes: { useQuery: query }, historico: { useQuery: () => ({ ...settled, data: undefined, refetch: async () => ({ ...settled, data: undefined }) }) }, historicoSessao: { useQuery: () => ({ ...settled, data: { ownerId: 41, sessionScope: 'a'.repeat(64) }, refetch: async () => ({ ...settled, data: { ownerId: 41, sessionScope: 'a'.repeat(64) } }) }) } }, configuracoes: { get: { useQuery: config } },
     },
   };
+  //109: folha de observação inerte para que os guards reais sejam exercitados também nos erros.
+  bindings.ObservacaoDisponibilidade109 = 'ObservacaoDisponibilidade109';
   for (const name of ['Button', 'Badge', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar', 'HistoricoAba', 'Comprovantes35Ro', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock']) bindings[name] = name;
   const locals = ast.statements.filter(n => ts.isVariableStatement(n) || (ts.isFunctionDeclaration(n) && !['EmprestimoDetalhes', 'HistoricoAba'].includes(n.name?.text ?? ''))).map(n => n.getText(ast)).join('\n');
   const component = compile(locals + '\n' + code(ast, 'EmprestimoDetalhes') + '\nreturn EmprestimoDetalhes;', bindings);
@@ -162,7 +164,8 @@ describe('Ficha62: quatro destinos inertes exclusivamente no rodapé atual', () 
       { contratoId: 31, alvoInicial: { tipo: 'parcela', parcelaId: 45 }, acaoInicial: 'editar', label: 'Editar / cancelar / arquivar parcela', onSuccess: cb },
       { contratoId: 31, alvoInicial: { tipo: 'contrato' }, acaoInicial: 'editar', label: 'Adicionar parcela / editar obrigação / quitar', onSuccess: cb },
     ]);
-    expect(tags('RecebimentoValidado').map(n => props(n, bindings))).toEqual([
+    //135: a hierarquia visual mudou; quantidade, IDs, sessão e callbacks seguem exatos.
+    expect(tags('RecebimentoValidado').map(n => props(n, bindings)).sort((a, b) => b.parcelaId - a.parcelaId)).toEqual([
       { contratoId: 31, parcelaId: 45, permitirRenovacao: true, revalidarSessaoAoMontar: false, onSuccess: cb },
       { contratoId: 31, parcelaId: 44, permitirRenovacao: true, revalidarSessaoAoMontar: false, onSuccess: cb },
     ]);
@@ -177,7 +180,9 @@ describe('Ficha62: quatro destinos inertes exclusivamente no rodapé atual', () 
     // examinando todo o resto da página, inclusive qualquer outra referência/storage.
     const storage79 = nodes(ast, n => ts.isCallExpression(n) && n.expression.getText(ast).startsWith('sessionStorage.'));
     expect(storage79.map(n => n.getText(ast))).toEqual(['sessionStorage.getItem(chave79)']);
-    const sourceText = ast.getText().replace('sessionStorage.getItem(chave79)', 'undefined');
+    const guardedAlias131 = "import { operationalSessionStorage131 as sessionStorage } from '@/lib/dataGeneration131';";
+    expect(ast.getText().split(guardedAlias131)).toHaveLength(2);
+    const sourceText = ast.getText().replace(guardedAlias131, '').replace('sessionStorage.getItem(chave79)', 'undefined');
     expect(sourceText).not.toMatch(/\.click\(|location\.hash.*setAba|useMutation|randomUUID|localStorage|sessionStorage/);
     expect(sourceText).toContain("const parcela = emprestimo.todasParcelas?.find((p: any) => ['pendente', 'atrasada', 'vencendo_hoje', 'parcial'].includes(p.status)) ?? emprestimo.todasParcelas?.find((p: any) => ['paga', 'pago'].includes(p.status));");
     const buttons = nodes(ast, n => ts.isJsxElement(n) && n.openingElement.tagName.getText(ast) === 'Button') as ts.JsxElement[];

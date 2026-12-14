@@ -568,67 +568,100 @@ export default function EmprestimoDetalhes() {
   };
 
   return (
-    <div className="space-y-6">
+    <div id="manutencao-financeira" className="space-y-6 min-w-0">
       {apresentacaoParcial109 ? <ObservacaoDisponibilidade109 tipo="parcial" compacta />
         : !estadoFinanceiroConfirmado109 ? <ObservacaoDisponibilidade109 tipo={registroDetectado109 ? 'registro' : 'consulta'} compacta />
         : aba === 'comprovante' && comprovante79.erro ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => setLocation('/emprestimos')}>
+      {/* Identificação da ficha */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <Button variant="ghost" size="icon" aria-label="Voltar para Empréstimos" className="shrink-0" onClick={() => setLocation('/emprestimos')}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <div>
-            <h1 className="font-display text-3xl text-foreground tracking-wide">{emprestimo.clienteNome}</h1>
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground mb-1">Empréstimo #{emprestimo.id}</p>
+            <h1 className="font-display text-2xl sm:text-3xl text-foreground tracking-wide break-words [overflow-wrap:anywhere]">{emprestimo.clienteNome}</h1>
             <p className="text-sm text-muted-foreground mt-1">{emprestimo.modalidade}</p>
           </div>
         </div>
-        <Badge variant={statusBadge.variant}>
+        <Badge variant={statusBadge.variant} className="whitespace-normal">
           {statusBadge.label}{emprestimo.arquivado ? ' · Arquivado' : ''}
         </Badge>
       </div>
 
-      {/* KPI Principal */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-6 rounded-lg bg-gradient-to-br from-red-500/10 to-orange-500/10 border border-red-500/20">
-          <p className="text-sm text-muted-foreground mb-2">Restante a Receber</p>
-          <p className="text-4xl font-bold text-red-400 mb-1">{moedaFicha109(emprestimo.totalReceber)}</p>
-          <p className="text-xs text-muted-foreground">{abertasConfirmadas109 ? `${emprestimo.parcelasAbertas} parcelas pendentes` : 'Contagem de parcelas não confirmada'}</p>
+      {/* Resumo: valores e próxima parcela do reader, sem novo cálculo. */}
+      <section aria-label="Resumo do empréstimo" className="rounded-xl border border-primary/20 bg-card text-card-foreground p-4 sm:p-6 space-y-5 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div className="min-w-0 sm:col-span-1">
+            <h2 className="text-sm text-muted-foreground mb-2">Saldo a receber</h2>
+            <p className="text-3xl sm:text-4xl font-bold tracking-tight break-words [overflow-wrap:anywhere]">{moedaFicha109(emprestimo.totalReceber)}</p>
+            <p className="text-xs text-muted-foreground mt-2">Valor apresentado na ficha. A operação confere o valor de recebimento.</p>
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm text-muted-foreground mb-2">Próximo vencimento</h2>
+            <p className="text-xl font-semibold break-words">{typeof emprestimo.proximaParcela?.data_vencimento === 'string' && dataCivilLocal79(emprestimo.proximaParcela.data_vencimento)
+              ? formatarData(emprestimo.proximaParcela.data_vencimento)
+              : emprestimo.proximaParcela === null ? 'Sem parcela em aberto' : 'Vencimento não confirmado'}</p>
+            <p className="text-xs text-muted-foreground mt-2">Próxima parcela operacional da consulta, inclusive vencida. Ausência de vencimento não confirma quitação.</p>
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm text-muted-foreground mb-2">Parcelas</h2>
+            <p className="text-xl font-semibold">{abertasConfirmadas109 ? `${emprestimo.parcelasAbertas} em aberto` : 'Contagem não confirmada'}</p>
+            <p className="text-xs text-muted-foreground mt-2">{parcelasConfirmadas109 ? `${contagens.pagas} pagas reais · ${emprestimo.todasParcelas.length} no total` : 'Lista de parcelas não confirmada'}</p>
+            <Button variant="outline" size="sm" className="mt-3 min-h-11" onClick={() => setAba('detalhes')}>Ver parcelas</Button>
+          </div>
         </div>
+        <div id="receber-conferir" tabIndex={-1} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>button]:min-h-11 [&>button]:w-full sm:[&>button]:w-auto">
+          <div className="min-w-0">
+            <p className="font-semibold">Recebimento</p>
+            <p className="text-sm text-muted-foreground">Confira a parcela, os valores e a conta antes de confirmar.</p>
+          </div>
+          {parcela ? <RecebimentoValidado contratoId={emprestimo.id} parcelaId={parcela.id} permitirRenovacao revalidarSessaoAoMontar={false} onSuccess={atualizarFinanceiro} /> :
+            <p className="text-sm text-muted-foreground">Nenhuma parcela disponível para receber nesta ficha. Abra a aba Detalhes para conferir as parcelas; nenhuma parcela será escolhida pelo atalho.</p>}
+        </div>
+      </section>
+
+      <details className="rounded-lg border bg-card text-card-foreground p-3">
+        <summary className="cursor-pointer text-sm font-medium min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Composição e encargos</summary>
+        <div className="space-y-3 mt-3">
         <div className="p-6 rounded-lg bg-gradient-to-br from-orange-500/10 to-yellow-500/10 border border-orange-500/20">
           <p className="text-sm text-muted-foreground mb-2">Juros por Atraso</p>
           <p className="text-4xl font-bold text-orange-400 mb-1">{!atrasoConfirmado109 ? 'Valor não confirmado' : isAtrasado ? moedaFicha109(jurosAtraso) : 'R$ 0,00'}</p>
           <p className="text-xs text-muted-foreground">{!atrasoConfirmado109 ? 'Situação de atraso não confirmada' : emprestimo.status !== 'ativo' ? statusBadge.label : isAtrasado ? `${diasAtraso} dias de atraso` : 'Em dia'}</p>
         </div>
-      </div>
-
       <section aria-label="Composição da obrigação" className="rounded-lg border p-3 text-sm space-y-1">
         <p>Obrigação registrada51: {referenciaMonetaria51(emprestimo.obrigacaoAtual)}</p>
         <p>A — obrigação adicional não desembolsada: {referenciaMonetaria51(emprestimo.obrigacaoAdicional)}. Não compõe capital, juros ou lucro.</p>
         <p>{parcelasConfirmadas109 ? `${contagens.pagas} pagas reais · ${contagens.canceladas} canceladas · ${contagens.arquivadas} arquivadas (atributo separado).` : 'Contagens de parcelas não confirmadas.'}</p>
         <p className="text-xs text-muted-foreground">{REFERENCIA51} Restante a receber acima conserva a apresentação validada do reader.</p>
       </section>
+        </div>
+      </details>
       {/* Abas */}
-      <div className="border-b border-border">
-        <div className="flex gap-2">
+      <nav aria-label="Seções da ficha" className="border-b border-border">
+        <div className="flex flex-wrap gap-1">
           {(['etiqueta', 'detalhes', 'comprovante', 'historico'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setAba(tab)}
-              className={`px-4 py-3 text-sm font-medium transition-colors border-b-2 ${
+              aria-pressed={aba === tab}
+              className={`px-3 py-3 min-h-11 text-sm font-medium transition-colors border-b-2 ${
                 aba === tab ? 'text-foreground border-primary' : 'text-muted-foreground border-transparent hover:text-foreground'
               }`}
             >
-              {tab === 'etiqueta' ? '🏷️ Etiqueta' : tab === 'detalhes' ? '📋 Detalhes' : tab === 'comprovante' ? '📄 Comprovante' : '📜 Histórico'}
+              {tab === 'etiqueta' ? 'Resumo' : tab === 'detalhes' ? 'Parcelas / Detalhes' : tab === 'comprovante' ? 'Comprovante' : 'Histórico'}
             </button>
           ))}
         </div>
-      </div>
+      </nav>
 
       {/* Conteúdo das Abas */}
       <div className="space-y-4">
         {aba === 'etiqueta' && (
           <div className="space-y-4">
+            <details className="rounded-lg border bg-card text-card-foreground p-3">
+              <summary className="cursor-pointer text-sm font-medium min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Valores e detalhes do contrato</summary>
+              <div className="space-y-3 mt-3">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="p-4 rounded-lg bg-muted/50 border border-border">
                 <p className="text-xs text-muted-foreground mb-1">Emprestado</p>
@@ -643,7 +676,7 @@ export default function EmprestimoDetalhes() {
                 <p className="text-xl font-bold text-green-500">{moedaFicha109(emprestimo.lucroRealizado)}</p>
               </div>
               <div className="p-4 rounded-lg bg-muted/50 border border-border">
-                <p className="text-xs text-muted-foreground mb-1">{t('common.dueDate')}</p>
+                <p className="text-xs text-muted-foreground mb-1">Primeiro vencimento do contrato</p>
                 <p className="text-xl font-bold text-foreground">{formatarData(emprestimo.dataVencimento)}</p>
               </div>
             </div>
@@ -651,6 +684,8 @@ export default function EmprestimoDetalhes() {
               <p className="text-sm font-semibold text-foreground mb-2">Só Juros (por parcela)</p>
               <p className="text-3xl font-bold text-amber-400">{moedaFicha109(emprestimo.valorJurosParcela)}</p>
             </div>
+              </div>
+            </details>
             {emprestimo.parcelasComAtraso?.length > 0 && (
               <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 space-y-3">
                 <div className="flex items-center gap-2">
@@ -706,14 +741,15 @@ export default function EmprestimoDetalhes() {
               ))}
             </div>
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-foreground">Todas as Parcelas</p>
-                <div className="flex gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold text-foreground">Todas as Parcelas</h2>
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar parcelas por estado">
                   {(['todas', 'pendente', 'paga', 'atrasada', 'cancelada', 'arquivada'] as const).map(f => (
                     <button
                       key={f}
                       onClick={() => setFiltroStatus(f)}
-                      className={`px-2 py-1 text-xs rounded-md border transition-colors ${
+                      aria-pressed={filtroStatus === f}
+                      className={`px-2 py-2 min-h-10 text-xs rounded-md border transition-colors ${
                         filtroStatus === f
                           ? 'bg-emerald-600 border-emerald-600 text-white'
                           : 'border-border text-muted-foreground hover:bg-muted/50'
@@ -814,12 +850,13 @@ export default function EmprestimoDetalhes() {
         )}
       </div>
 
-      {/* Botões de Ação */}
-      <div id="manutencao-financeira" className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-6 border-t border-border">
-        <div id="receber-conferir" tabIndex={-1} className="rounded-lg border border-border p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {parcela ? <RecebimentoValidado contratoId={emprestimo.id} parcelaId={parcela.id} permitirRenovacao revalidarSessaoAoMontar={false} onSuccess={atualizarFinanceiro} /> :
-            <p className="text-sm text-muted-foreground">Nenhuma parcela disponível para receber nesta ficha. Abra a aba Detalhes para conferir as parcelas; nenhuma parcela será escolhida pelo atalho.</p>}
+      {/* Ações secundárias: destinos sempre visíveis para os atalhos62. */}
+      <section aria-label="Outras ações do empréstimo" className="space-y-3 pt-5 border-t border-border">
+        <div>
+          <h2 className="text-sm font-semibold">Outras ações</h2>
+          <p className="text-xs text-muted-foreground mt-1">Edição, encargos, reparcelamento, cobrança e documentos.</p>
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 [&_button]:whitespace-normal [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:break-words">
         <ManutencaoJuros48 contratoId={emprestimo.id} parcelasIds={(emprestimo.todasParcelas??[]).map((p: {id:number})=>p.id)} onSuccess={atualizarFinanceiro} />
         <ManutencaoCalendario contratoId={emprestimo.id} onSuccess={atualizarFinanceiro} />
         <div id="editar-obrigacao" tabIndex={-1} className="rounded-lg border border-border p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -844,7 +881,8 @@ export default function EmprestimoDetalhes() {
         <Button id="cancelar-arquivar" title="Renúncia sem estorno ou arquivo de contrato encerrado; nunca exclusão do histórico." className="gap-2" variant="destructive" size="sm" onClick={() => setModalDeletar(true)}>
           <Trash2 className="h-4 w-4" /> Cancelar / arquivar
         </Button>
-      </div>
+        </div>
+      </section>
 
       {/* ── MODAL DELETAR ── */}
       <DeleteEmprestimoDialog
