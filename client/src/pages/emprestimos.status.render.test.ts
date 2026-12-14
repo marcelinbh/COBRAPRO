@@ -33,6 +33,8 @@ vi.mock('@/components/RecebimentoValidado', () => ({ RecebimentoValidado: () => 
 vi.mock('@/components/ManutencaoJuros48', () => ({ ManutencaoJuros48: () => null }));
 vi.mock('@/components/ManutencaoCalendario', () => ({ ManutencaoCalendario: () => null }));
 vi.mock('@/components/MultaManualOperacoes', () => ({ MultaManualAplicar: () => null }));
+//139: painel novo é folha inerte neste ensaio de rótulos; cobertura real é separada.
+vi.mock('@/components/GarantiasEmprestimo139', () => ({ GarantiasEmprestimo139: () => null }));
 import EmprestimoDetalhes from './EmprestimoDetalhes';
 
 beforeEach(() => {

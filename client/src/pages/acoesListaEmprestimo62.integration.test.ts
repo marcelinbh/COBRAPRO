@@ -52,6 +52,8 @@ function mounted(parcelas: any[] = [], hash = '#receber-conferir') {
   };
   //109: folha de observação inerte para que os guards reais sejam exercitados também nos erros.
   bindings.ObservacaoDisponibilidade109 = 'ObservacaoDisponibilidade109';
+  //139: folha nova, inerte neste harness histórico; painel real é testado à parte.
+  bindings.GarantiasEmprestimo139 = 'GarantiasEmprestimo139';
   for (const name of ['Button', 'Badge', 'DeleteEmprestimoDialog', 'OperacoesObrigacao51', 'ManutencaoSucessor53', 'RecebimentoValidado', 'ManutencaoJuros48', 'ManutencaoCalendario', 'MultaManualAplicar', 'HistoricoAba', 'Comprovantes35Ro', 'MessageCircle', 'AlertTriangle', 'Trash2', 'FileText', 'Send', 'ArrowLeft', 'Download', 'Loader2', 'History', 'Clock']) bindings[name] = name;
   const locals = ast.statements.filter(n => ts.isVariableStatement(n) || (ts.isFunctionDeclaration(n) && !['EmprestimoDetalhes', 'HistoricoAba'].includes(n.name?.text ?? ''))).map(n => n.getText(ast)).join('\n');
   const component = compile(locals + '\n' + code(ast, 'EmprestimoDetalhes') + '\nreturn EmprestimoDetalhes;', bindings);

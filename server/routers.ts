@@ -6,6 +6,7 @@ import { despesas49Router } from './routers/despesas49';
 import { despesasRecorrencia68Router } from './routers/despesasRecorrencia68';
 import { reconciliacao115Router } from './routers/reconciliacao115';
 import { autocadastro122Router } from './routers/autocadastro122';
+import { garantias139Router } from './routers/garantias139';
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -3880,6 +3881,7 @@ export const appRouter = router({
   despesasRecorrencia68: despesasRecorrencia68Router,
   emprestimosProspectivos: emprestimosProspectivosRouter,
   emprestimosMultimodal: emprestimosMultimodalRouter,
+  garantias139: garantias139Router,
   renovacaoProspectiva: renovacaoProspectivaRouter,
   recebimentosLegados: recebimentosLegadosRouter,
   multaManual: multaManualRouter,

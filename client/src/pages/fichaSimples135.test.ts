@@ -86,7 +86,19 @@ const MANIFEST = {
     ]
   }
 };
-const src = readFileSync(resolve(ROOT, FILE), 'utf8');
+const atual139 = readFileSync(resolve(ROOT, FILE), 'utf8');
+//139: remove exclusivamente os dois deltas aditivos, comprovando a imagem inteira
+// da BASE139 antes de executar TODAS as asserções históricas135 sem modificá-las.
+const deltas139 = [
+  "import { GarantiasEmprestimo139 } from '@/components/GarantiasEmprestimo139';\n",
+  '      <details className="rounded-xl border bg-card text-card-foreground p-4">\n        <summary className="min-h-11 cursor-pointer font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Garantias e bens do empréstimo</summary>\n        {leitura78.scope && <GarantiasEmprestimo139 key={contexto79} ownerId={leitura78.scope.ownerId} sessionScope={leitura78.scope.sessionScope} contratoId={emprestimoId} />}\n      </details>\n',
+];
+const src = deltas139.reduce((image, delta) => {
+  expect(image.split(delta).length - 1, '139: delta aditivo único').toBe(1);
+  return image.replace(delta, '');
+}, atual139);
+const base139 = execFileSync('git', ['show', `8937264313c9bab87c2a52feccd7c2be9acc8378:${FILE}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024 });
+expect(Buffer.from(src), '139: página inteira após duas inversas preserva BASE139').toEqual(Buffer.from(base139));
 const base = execFileSync('git', ['show', `${BASE}:${FILE}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024 });
 const parse = (text: string, path = FILE) => ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 const ast = parse(src), old = parse(base);

@@ -9,6 +9,9 @@ import { calcularMultimodal, gerarAgendaMultimodal, tipoTaxaMultimodal, validarE
 import { dataHojeBrasilia } from "../../../shared/finance";
 import { ClienteNoEmprestimo125 } from "./ClienteNoEmprestimo125";
 import { ClienteEmprestimo133 } from "./ClienteEmprestimo133";
+import { GarantiasCampos139, normalizarRascunhoGarantias139, rascunhoGarantias139, type RascunhoGarantia139 } from './GarantiasCampos139';
+import { garantiasRpc139 } from '@/lib/garantias139Rpc';
+import { entradaCriacaoGarantias139Schema, temGarantias139, type EntradaCadastro139 } from '../../../shared/criacaoGarantias139';
 
 const moeda125 = (valor: string) => { const [inteiro, centavos] = valor.split("."); return `R$ ${inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${centavos}`; };
 const data125 = (valor: string) => valor.split("-").reverse().join("/");
@@ -26,6 +29,8 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
   const [principal, setPrincipal] = useState(""), [taxa, setTaxa] = useState("0");
   const [inicio, setInicio] = useState(dataHojeBrasilia), [primeira, setPrimeira] = useState("");
   const [numero, setNumero] = useState("1"), [multa, setMulta] = useState("2.0000"), [mora, setMora] = useState("0.0330");
+  const [garantias139, setGarantias139] = useState<RascunhoGarantia139[]>([]);
+  useEffect(() => { setGarantias139([]); }, [auth.data?.id]);
   const vencimentoEditado = useRef(false);
   const clienteOcupadoRef = useRef(false);
   const [clienteOcupado, setClienteOcupado] = useState(false);
@@ -36,7 +41,7 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
   const erroDados = clientesQ.isError || contasQ.isError || capacidadesQ.isError;
   const disponivel = !!user && !capacidadesQ.isError && !capacidadesQ.isLoading && !capacidadesQ.isFetching && capacidadesQ.data?.disponivel === true && Array.isArray(capacidadesQ.data.modalidades) && capacidadesQ.data.modalidades.includes(modalidade);
   const podeCriar = useRef(false); podeCriar.current = disponivel && !loading && !erroDados && !clienteOcupadoRef.current;
-  const intent = useIntencaoMultimodal<EntradaMultimodal>(user?.id, "criar", result => {
+  const intent = useIntencaoMultimodal<EntradaCadastro139>(user?.id, "criar", result => {
     const id = (result as { id?: number })?.id;
     if (!Number.isInteger(id) || !id || id <= 0) return;
     void Promise.all([utils.contratos.list.invalidate(), utils.contratos.listComParcelas.invalidate(), utils.parcelas.list.invalidate(), utils.caixa.contas.invalidate(), utils.dashboard.kpis.invalidate(), utils.dashboard.resumoCaixa.invalidate()]).catch(() => {});
@@ -91,6 +96,16 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
       setPrincipal(""); setCliente(""); setConta(""); setInicio(""); setPrimeira("");
     }
   }
+  async function novoPayloadGarantias139(): Promise<EntradaCadastro139> {
+    const garantias = normalizarRascunhoGarantias139(garantias139);
+    const financeira = await novoPayload();
+    return garantias.length ? entradaCriacaoGarantias139Schema.parse({ ...financeira, garantias }) : financeira;
+  }
+  function corrigirGarantias139() {
+    const saved = intent.pendente;
+    corrigirOuConcluir();
+    if (intent.encerrada()) setGarantias139(saved && !saved.confirmacao && temGarantias139(saved.payload) ? rascunhoGarantias139(saved.payload.garantias) : []);
+  }
   if (!intent.pronta) return <p role="status">Aguardando a sessão atual.</p>;
   return <section className="space-y-4 rounded-lg border p-4 sm:p-6">
     <div>
@@ -108,8 +123,9 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
       <p>Intenção preservada: <code>{intent.pendente.payload.idempotencyKey}</code></p>
       <p>{nomes[intent.pendente.payload.modalidade]} — {intent.pendente.payload.numeroParcelas} parcelas.</p>
       <p>{intent.pendente.confirmacao ? "Confirmada. Não será enviado outro desembolso ao repetir." : "Aguardando confirmação. Após timeout/reload será usado exatamente o UUID e payload original."}</p>
+      {temGarantias139(intent.pendente.payload) && <p className="text-sm">{intent.pendente.payload.garantias.length} garantia(s) preservada(s) na mesma intenção. A confirmação inclui o vínculo dos bens ao empréstimo.</p>}
       {!intent.pendente.confirmacao && <Button type="button" variant="outline" disabled={intent.busy} onClick={intent.reconciliar}>Conferir intenção no servidor</Button>}
-      {(!!intent.pendente.confirmacao || intent.recovery?.status === "not_executed") && <Button type="button" variant="outline" disabled={intent.busy} onClick={corrigirOuConcluir}>{intent.pendente.confirmacao ? "Iniciar outro cadastro após confirmação" : "Corrigir após não execução comprovada"}</Button>}
+      {(!!intent.pendente.confirmacao || intent.recovery?.status === "not_executed") && <Button type="button" variant="outline" disabled={intent.busy} onClick={corrigirGarantias139}>{intent.pendente.confirmacao ? "Iniciar outro cadastro após confirmação" : "Corrigir após não execução comprovada"}</Button>}
     </div> : <>
       <fieldset disabled={intent.busy || loading || clienteOcupado} className="grid gap-3 sm:grid-cols-2">
         <legend className="mb-3 font-medium">1. Cliente e modalidade</legend>
@@ -138,6 +154,7 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
           </div>
         </details>
       </fieldset>
+      <GarantiasCampos139 value={garantias139} onChange={setGarantias139} disabled={intent.busy || loading || clienteOcupado || erroDados} />
       {erroPrevia && <p role="alert">{erroPrevia}</p>}
       {previa && <section aria-label="Prévia do empréstimo" className="space-y-3 rounded-lg bg-muted/40 p-4">
         <h3 className="font-semibold">3. Confira antes de confirmar</h3>
@@ -161,7 +178,8 @@ export function EmprestimoMultimodalCriar({ onSuccess, modalidadeInicial = "mens
     </>}
     {!intent.pendente?.confirmacao && <div className="space-y-2 border-t pt-4">
       <p className="text-xs text-muted-foreground">Ao confirmar, o contrato, as parcelas e a saída do valor emprestado na conta escolhida são registrados juntos.</p>
-      <Button type="button" disabled={intent.busy || clienteOcupado || !disponivel || !!intent.erro || intent.recovery?.status === "not_executed" || (!intent.pendente && (loading || erroDados || clientes.length === 0 || contas.length === 0))} onClick={() => { if (!clienteOcupadoRef.current) return intent.enviar(novoPayload, payload => multimodalRpc.criar.mutate(payload)); }}>{intent.busy ? "Conferindo..." : intent.pendente ? "Conferir/repetir a mesma intenção" : "Confirmar cadastro e desembolso"}</Button>
+      <p className="text-xs text-muted-foreground">Garantias são opcionais. Quando preenchidas, os bens também ficam vinculados nessa confirmação, sem mudar a dívida.</p>
+      <Button type="button" disabled={intent.busy || clienteOcupado || !disponivel || !!intent.erro || intent.recovery?.status === "not_executed" || (!intent.pendente && (loading || erroDados || clientes.length === 0 || contas.length === 0))} onClick={() => { if (!clienteOcupadoRef.current) return intent.enviar(novoPayloadGarantias139, payload => temGarantias139(payload) ? garantiasRpc139.criar.mutate(payload) : multimodalRpc.criar.mutate(payload)); }}>{intent.busy ? "Conferindo..." : intent.pendente ? "Conferir/repetir a mesma intenção" : "Confirmar cadastro e desembolso"}</Button>
     </div>}
   </section>;
 }

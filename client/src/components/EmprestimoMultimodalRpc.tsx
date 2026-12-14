@@ -6,6 +6,8 @@ import superjson from "superjson";
 import { toast } from "sonner";
 import type { EmprestimosMultimodalAppRouter } from "../../../server/routers/emprestimosMultimodal";
 import { guardarIntencao, lerIntencao, type IntencaoPersistida } from "./EmprestimoSeguroRpc";
+import { entradaCriacaoGarantias139Schema, financeiroCriacao139, temGarantias139, validarRecuperacaoGarantias139, normalizarRecuperacaoGarantias139 } from '../../../shared/criacaoGarantias139';
+import { garantiasRpc139 } from '@/lib/garantias139Rpc';
 import { canCloseRejectedIntent, recoveryRequest, type RecoveryEvidence } from "../../../shared/financialIntentRecovery";
 import {
   entradaMultimodalSchema, recebimentoMultimodalSchema, renovacaoMultimodalSchema,
@@ -28,6 +30,7 @@ export function percentualMultimodal(value: string): string {
   return `${BigInt(inteiro)}.${fracao.padEnd(4, "0")}`;
 }
 function confirmar(acao: AcaoMultimodal, result: unknown, payload: Record<string, unknown>) {
+  if (acao === "criar" && temGarantias139(payload)) return normalizarResultadoCriacaoMultimodal(result, financeiroCriacao139(payload));
   if (acao === "criar") return normalizarResultadoCriacaoMultimodal(result, payload as EntradaMultimodal);
   if (acao === "receber") return normalizarRecebimentoMultimodal(result, payload as EntradaRecebimentoMultimodal);
   return normalizarRenovacaoMultimodal(result, payload as EntradaRenovacaoMultimodal);
@@ -59,7 +62,8 @@ export function useIntencaoMultimodal<T extends Record<string, unknown> & { idem
     const saved = lerIntencao<T>({ getItem: () => raw }, key);
     if (!saved) return null;
     const schema = acao === "criar" ? entradaMultimodalSchema : acao === "receber" ? recebimentoMultimodalSchema : renovacaoMultimodalSchema;
-    if (!schema.safeParse(saved.payload).success ||
+    const schemaDoPedido139 = acao === "criar" && temGarantias139(saved.payload) ? entradaCriacaoGarantias139Schema : schema;
+    if (!schemaDoPedido139.safeParse(saved.payload).success ||
         (acao !== "criar" && (saved.payload.contratoId !== contratoId || saved.payload.parcelaId !== parcelaId))) {
       throw new Error("Intenção não corresponde à ação/contrato/parcela. Preserve UUID/payload e confira o histórico.");
     }
@@ -145,11 +149,12 @@ export function useIntencaoMultimodal<T extends Record<string, unknown> & { idem
     flight.current = true; setBusy(true);
     try {
       conferirStorage();
-      const request = validarRecuperacaoMultimodal(recoveryRequest(family, saved.payload));
-      const value = await multimodalRpc.reconciliar.mutate(request);
+      const comGarantias139 = acao === "criar" && temGarantias139(saved.payload);
+      const request = comGarantias139 ? validarRecuperacaoGarantias139(recoveryRequest(family, saved.payload)) : validarRecuperacaoMultimodal(recoveryRequest(family, saved.payload));
+      const value = comGarantias139 ? await garantiasRpc139.reconciliar.mutate(request) : await multimodalRpc.reconciliar.mutate(request);
       if (!atual()) return;
       conferirStorage();
-      const result = normalizarRecuperacaoMultimodal(value, userId, request);
+      const result = comGarantias139 ? normalizarRecuperacaoGarantias139(value, userId, request) : normalizarRecuperacaoMultimodal(value, userId, request);
       if (result.status === "confirmed") {
         const confirmed = { ...saved, confirmacao: confirmar(acao, result.result, saved.payload) };
         persistir(confirmed); recoveryRef.current = result; setRecovery(result);

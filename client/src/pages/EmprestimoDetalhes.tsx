@@ -31,6 +31,7 @@ import { gerarComprovanteRecebimentoPDF79 } from '@/lib/gerarComprovante';
 import { useComprovantes35Ro } from '@/lib/useComprovantes35Ro';
 import { Comprovantes35Ro } from '@/components/Comprovantes35Ro';
 import { ObservacaoDisponibilidade109 } from '@/components/ObservacaoDisponibilidade109';
+import { GarantiasEmprestimo139 } from '@/components/GarantiasEmprestimo139';
 import type { EntradaRecebimentoProspectivo, ResultadoRecebimentoProspectivo } from '../../../server/services/cicloEmprestimosRpc';
 import type { EntradaRecebimentoLegado, ResultadoRecebimentoLegado } from '../../../server/services/recebimentosLegadosRpc';
 
@@ -636,6 +637,10 @@ export default function EmprestimoDetalhes() {
         <p className="text-xs text-muted-foreground">{REFERENCIA51} Restante a receber acima conserva a apresentação validada do reader.</p>
       </section>
         </div>
+      </details>
+      <details className="rounded-xl border bg-card text-card-foreground p-4">
+        <summary className="min-h-11 cursor-pointer font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Garantias e bens do empréstimo</summary>
+        {leitura78.scope && <GarantiasEmprestimo139 key={contexto79} ownerId={leitura78.scope.ownerId} sessionScope={leitura78.scope.sessionScope} contratoId={emprestimoId} />}
       </details>
       {/* Abas */}
       <nav aria-label="Seções da ficha" className="border-b border-border">
