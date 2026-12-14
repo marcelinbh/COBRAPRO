@@ -1,6 +1,6 @@
 export const GRUPOS129 = [
   { id: 'visao', pt: 'Visão geral', es: 'Visión general', paths: ['/dashboard', '/perfil'] },
-  { id: 'clientes', pt: 'Clientes', es: 'Clientes', paths: ['/clientes', '/scores', '/analise-risco', '/blacklist'] },
+  { id: 'clientes', pt: 'Clientes', es: 'Clientes', paths: ['/clientes', '/scores', '/analise-risco', '/blacklist', '/consultas'] },
   { id: 'emprestimos', pt: 'Empréstimos', es: 'Préstamos', paths: ['/emprestimos', '/contratos', '/simulador', '/reparcelamento'] },
   { id: 'cobrancas', pt: 'Cobranças', es: 'Cobros', paths: ['/parcelas', '/calendario', '/whatsapp', '/notificacoes-automaticas', '/inadimplencia'] },
   { id: 'financeiro', pt: 'Financeiro', es: 'Finanzas', paths: ['/caixa', '/contas-pagar', '/vendas', '/cheques', '/veiculos', '/vendas-telefone'] },

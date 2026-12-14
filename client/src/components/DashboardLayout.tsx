@@ -71,6 +71,7 @@ import { MarcaCobraPro129, WorkspaceHeader129 } from './Workspace129';
 import { ThemeToggle130, WorkspaceThemeScope130 } from './Theme130';
 import './workspace129.css';
 import { DataGenerationBarrier131 } from './DataGenerationBarrier131';
+import { textosConsultas136 } from '@/lib/consultas136';
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
 const DEFAULT_WIDTH = 280;
@@ -89,6 +90,7 @@ export default function DashboardLayout({
     { icon: LayoutDashboard, label: t("menu.dashboard"), path: "/dashboard" },
     { icon: User, label: t("menu.my_profile"), path: "/perfil" },
     { icon: Users, label: t("menu.clients"), path: "/clientes" },
+    { icon: Search, label: textosConsultas136(i18n.language).menu, path: "/consultas" },
     { icon: DollarSign, label: t("menu.loans"), path: "/emprestimos" },
     { icon: Star, label: t("menu.client_score"), path: "/scores" },
     { icon: Car, label: t("menu.vehicles"), path: "/veiculos" },

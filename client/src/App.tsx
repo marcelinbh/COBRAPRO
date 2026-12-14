@@ -28,6 +28,7 @@ const APP_ROUTES = [
   "/notificacoes-automaticas", "/onboarding", "/admin/login-logs", "/blacklist",
   "/blacklist/nova", "/blacklist/meus", "/reconciliacao-vinculos", "/404",
   "/ajuda",
+  "/consultas",
 ];
 
 if (typeof window !== "undefined") {
@@ -106,6 +107,7 @@ import BlacklistNova from "./pages/BlacklistNova";
 import BlacklistMeus from "./pages/BlacklistMeus";
 import ReconciliacaoVinculos115 from "./pages/ReconciliacaoVinculos115";
 import Ajuda121 from "./pages/Ajuda121";
+import Consultas136 from "./pages/Consultas136";
 
 // ─── Stable wrapper components (avoid inline functions in Route) ──────────────
 const DashboardPage = () => <DashboardLayout><Dashboard /></DashboardLayout>;
@@ -145,6 +147,7 @@ const BlacklistNovaPage = () => <DashboardLayout><BlacklistNova /></DashboardLay
 const BlacklistMeusPage = () => <DashboardLayout><BlacklistMeus /></DashboardLayout>;
 const ReconciliacaoVinculosPage = () => <DashboardLayout><ReconciliacaoVinculos115 /></DashboardLayout>;
 const AjudaPage = () => <DashboardLayout><Ajuda121 /></DashboardLayout>;
+const ConsultasPage = () => <DashboardLayout><Consultas136 /></DashboardLayout>;
 
 function Router() {
   return (
@@ -198,6 +201,7 @@ function Router() {
       <Route path="/blacklist/meus" component={BlacklistMeusPage} />
       <Route path="/reconciliacao-vinculos" component={ReconciliacaoVinculosPage} />
       <Route path="/ajuda" component={AjudaPage} />
+      <Route path="/consultas" component={ConsultasPage} />
 
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
