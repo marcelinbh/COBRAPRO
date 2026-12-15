@@ -6,6 +6,9 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Shield, Zap, TrendingUp, Star, CheckCircle2, Plus, Minus, Smartphone, FileText, MessageCircle, BarChart3, ShieldAlert, Eye, UserX, AlertTriangle, Lock } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import "./publicHome143.css";
+
+// Ownership143: home — apresentação pública isolada; contratos e handlers preservados.
 
 // ── Links dos planos (não mudam com idioma) ─────────────────────────────────
 const PLANO_LINKS = {
@@ -98,17 +101,20 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white font-sans">
+    <div className="cp-public143 cp-home143 min-h-screen font-sans">
 
       {/* ── HEADER ─────────────────────────────────────────────────────────── */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#0A0A0A]/90 backdrop-blur-sm border-b border-white/5">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <header className="cp-public-header143 sticky top-0 z-50">
+        <div className="cp-public-header-inner143 max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="cp-public-brand143">
           <img
             src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
             alt="CobraPro"
-            className="h-12 w-auto object-contain"
+            className="cp-public-logo143 h-12 w-auto object-contain"
           />
-          <div className="flex items-center gap-4">
+            <span className="cp-public-version143">2.0</span>
+          </div>
+          <div className="cp-public-header-actions143 flex items-center gap-4">
             <LanguageSwitcher />
             <Button
               onClick={goToLogin}
@@ -120,8 +126,9 @@ export default function Home() {
         </div>
       </header>
 
+      <main className="cp-public-main143">
       {/* ── HERO ───────────────────────────────────────────────────────────── */}
-      <section className="pt-32 pb-16 px-4">
+      <section className="cp-public-hero143 pt-16 pb-16 px-4">
         <div className="max-w-4xl mx-auto text-center">
           <div className="inline-flex items-center gap-2 border border-green-500/40 bg-green-500/10 text-green-400 text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-full mb-8">
             <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
@@ -183,7 +190,7 @@ export default function Home() {
       </section>
 
       {/* ── STATS ──────────────────────────────────────────────────────────── */}
-      <section className="border-y border-white/5 bg-white/[0.02]">
+      <section className="cp-public-stats143 border-y border-white/5 bg-white/[0.02]">
         <div className="max-w-6xl mx-auto px-4 py-12 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
           {[
             { value: "50+", label: t('landing.statsUsers') },
@@ -200,7 +207,7 @@ export default function Home() {
       </section>
 
       {/* ── FEATURES ───────────────────────────────────────────────────────── */}
-      <section className="py-24 px-4">
+      <section className="cp-public-features143 py-24 px-4">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <p className="text-red-500 text-xs font-bold uppercase tracking-widest mb-3">{t('landing.arsenalBadge')}</p>
@@ -231,7 +238,7 @@ export default function Home() {
       </section>
 
       {/* ── BLACKLIST ──────────────────────────────────────────────────────── */}
-      <section className="py-16 md:py-24 px-4 bg-gradient-to-b from-transparent via-red-950/10 to-transparent">
+      <section className="cp-public-blacklist143 py-16 md:py-24 px-4">
         <div className="max-w-6xl mx-auto">
 
           {/* Badge + Título */}
@@ -368,7 +375,7 @@ export default function Home() {
       </section>
 
       {/* ── IPHONE FEATURE ─────────────────────────────────────────────────── */}
-      <section className="py-20 px-4">
+      <section className="cp-public-iphone143 py-20 px-4">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-12">
             <p className="text-green-400 text-xs font-bold uppercase tracking-widest mb-3">{t('landing.iphoneBadge')}</p>
@@ -436,6 +443,8 @@ export default function Home() {
                 <button
                   key={key}
                   onClick={() => setPlanoAtivo(key)}
+                  type="button"
+                  aria-pressed={planoAtivo === key}
                   className={`px-6 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wide transition-all ${
                     planoAtivo === key
                       ? "bg-red-600 text-white shadow-lg shadow-red-900/40"
@@ -522,7 +531,7 @@ export default function Home() {
       </section>
 
       {/* ── FAQ ────────────────────────────────────────────────────────────── */}
-      <section className="py-24 px-4">
+      <section className="cp-public-faq143 py-24 px-4">
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-5xl font-black uppercase leading-tight">
@@ -538,6 +547,10 @@ export default function Home() {
               >
                 <button
                   onClick={() => setFaqAberto(faqAberto === i ? null : i)}
+                  type="button"
+                  id={`cp-public-faq-trigger143-${i}`}
+                  aria-expanded={faqAberto === i}
+                  aria-controls={faqAberto === i ? `cp-public-faq-answer143-${i}` : undefined}
                   className="w-full flex items-center justify-between px-6 py-5 text-left hover:bg-white/5 transition-colors"
                 >
                   <span className="font-semibold text-white/90 text-sm md:text-base">{item.q}</span>
@@ -546,7 +559,7 @@ export default function Home() {
                   </span>
                 </button>
                 {faqAberto === i && (
-                  <div className="px-6 pb-5">
+                  <div id={`cp-public-faq-answer143-${i}`} role="region" aria-labelledby={`cp-public-faq-trigger143-${i}`} className="px-6 pb-5">
                     <p className="text-white/50 text-sm leading-relaxed">{item.a}</p>
                   </div>
                 )}
@@ -557,7 +570,7 @@ export default function Home() {
       </section>
 
       {/* ── CTA FINAL ──────────────────────────────────────────────────────── */}
-      <section className="py-24 px-4">
+      <section className="cp-public-final143 py-24 px-4">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-4xl md:text-6xl font-black uppercase leading-tight mb-6">
             {t('landing.ctaFinalTitle')}{" "}
@@ -583,9 +596,10 @@ export default function Home() {
           </p>
         </div>
       </section>
+      </main>
 
       {/* ── FOOTER ─────────────────────────────────────────────────────────── */}
-      <footer className="border-t border-white/5 py-8 px-4 text-center text-white/20 text-sm">
+      <footer className="cp-public-footer143 border-t border-white/5 py-8 px-4 text-center text-white/20 text-sm">
         <span className="text-red-500/60">cobrapro.online</span> — © 2026 CobraPro. {t('landing.footerRights')}
       </footer>
 

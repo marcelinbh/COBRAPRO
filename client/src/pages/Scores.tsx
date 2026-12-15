@@ -40,7 +40,7 @@ export function Scores() {
     return (
       <div className="space-y-4">
         {[...Array(6)].map((_, i) => (
-          <div key={i} className="h-24 bg-slate-800 rounded-lg animate-pulse" />
+          <div key={i} className="h-24 bg-muted rounded-lg animate-pulse" />
         ))}
       </div>
     );
@@ -49,12 +49,12 @@ export function Scores() {
   const clientes = data?.clientes || [];
 
   return (
-    <div className="space-y-6">
+    <div className="cp-page143 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white">{t('scores.title')}</h1>
-          <p className="text-slate-400 mt-1">{t('scores.subtitle')}</p>
+          <h1 className="cp-page143-title text-3xl font-bold text-foreground">{t('scores.title')}</h1>
+          <p className="text-muted-foreground mt-1">{t('scores.subtitle')}</p>
         </div>
         <Select value={ordenarPor} onValueChange={(value: any) => setOrdenarPor(value)}>
           <SelectTrigger className="w-40">
@@ -70,9 +70,9 @@ export function Scores() {
 
       {/* KPIs */}
       <div className="grid grid-cols-4 gap-4">
-        <Card className="bg-slate-800/50 border-slate-700 p-4">
-          <div className="text-slate-400 text-sm">{t('scores.totalClients')}</div>
-          <div className="text-2xl font-bold text-white mt-2">{clientes.length}</div>
+        <Card className="bg-card border-border p-4">
+          <div className="text-muted-foreground text-sm">{t('scores.totalClients')}</div>
+          <div className="text-2xl font-bold text-foreground mt-2">{clientes.length}</div>
         </Card>
         <Card className="bg-emerald-500/10 border-emerald-500/30 p-4">
           <div className="text-emerald-400 text-sm">{t('scores.excellent')}</div>
@@ -97,32 +97,32 @@ export function Scores() {
       {/* Ranking */}
       <div className="space-y-3">
         {clientes.length === 0 ? (
-          <Card className="bg-slate-800/50 border-slate-700 p-8 text-center">
-            <p className="text-slate-400">{t('common.noResults')}</p>
+          <Card className="bg-card border-border p-8 text-center">
+            <p className="text-muted-foreground">{t('common.noResults')}</p>
           </Card>
         ) : (
           clientes.map((cliente: any, idx: number) => (
-            <Card key={cliente.id} className="bg-slate-800/50 border-slate-700 p-4 hover:bg-slate-800/70 transition">
+            <Card key={cliente.id} className="bg-card border-border p-4 hover:bg-muted/50 transition">
               <div className="flex items-center justify-between">
                 {/* Posição + Avatar + Info */}
                 <div className="flex items-center gap-4 flex-1">
-                  <div className="text-2xl font-bold text-slate-500 w-8 text-center">#{idx + 1}</div>
+                  <div className="text-2xl font-bold text-muted-foreground w-8 text-center">#{idx + 1}</div>
                   <Avatar className={`${getAvatarColor(cliente.score)}`}>
                     <AvatarFallback className="bg-inherit text-white font-bold">
                       {getInitials(cliente.nome)}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1">
-                    <div className="font-semibold text-white">{cliente.nome}</div>
-                    <div className="text-sm text-slate-400">{cliente.cpfCnpj || t('scores.noCpf')}</div>
+                    <div className="font-semibold text-foreground">{cliente.nome}</div>
+                    <div className="text-sm text-muted-foreground">{cliente.cpfCnpj || t('scores.noCpf')}</div>
                   </div>
                 </div>
 
                 {/* Score + Badge */}
                 <div className="flex items-center gap-6">
                   <div className="text-right">
-                    <div className="text-3xl font-bold text-white">{cliente.score}</div>
-                    <div className="text-xs text-slate-400">{t('scores.points')}</div>
+                    <div className="text-3xl font-bold text-foreground">{cliente.score}</div>
+                    <div className="text-xs text-muted-foreground">{t('scores.points')}</div>
                   </div>
                   <Badge className={`${getBadgeColor(cliente.score)} border`}>{cliente.badge}</Badge>
                 </div>
@@ -131,28 +131,28 @@ export function Scores() {
                 <div className="flex gap-4 ml-6 text-sm">
                   <div className="text-center">
                     <div className="text-emerald-400 font-semibold">{cliente.parcelasQuitadas}</div>
-                    <div className="text-slate-400 text-xs">{t('scores.paid')}</div>
+                    <div className="text-muted-foreground text-xs">{t('scores.paid')}</div>
                   </div>
                   <div className="text-center">
                     <div className="text-blue-400 font-semibold">{cliente.parcelasEmDia}</div>
-                    <div className="text-slate-400 text-xs">{t('scores.onTime')}</div>
+                    <div className="text-muted-foreground text-xs">{t('scores.onTime')}</div>
                   </div>
                   <div className="text-center">
                     <div className="text-red-400 font-semibold">{cliente.parcelasAtrasadas}</div>
-                    <div className="text-slate-400 text-xs">{t('scores.late')}</div>
+                    <div className="text-muted-foreground text-xs">{t('scores.late')}</div>
                   </div>
                   <div className="text-center">
                     <div className="text-yellow-400 font-semibold">R$ {(cliente.lucroGerado || 0).toFixed(2)}</div>
-                    <div className="text-slate-400 text-xs">{t('scores.profit')}</div>
+                    <div className="text-muted-foreground text-xs">{t('scores.profit')}</div>
                   </div>
                   <div className="text-center">
                     <div className="text-purple-400 font-semibold">{cliente.taxaAdimplencia ?? 0}%</div>
-                    <div className="text-slate-400 text-xs">{t('scores.compliance')}</div>
+                    <div className="text-muted-foreground text-xs">{t('scores.compliance')}</div>
                   </div>
                   {(cliente.pontosRecuperacao ?? 0) > 0 && (
                     <div className="text-center">
                       <div className="text-orange-400 font-semibold">+{cliente.pontosRecuperacao}</div>
-                      <div className="text-slate-400 text-xs">{t('scores.recovery')}</div>
+                      <div className="text-muted-foreground text-xs">{t('scores.recovery')}</div>
                     </div>
                   )}
                 </div>

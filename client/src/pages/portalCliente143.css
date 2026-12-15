@@ -1,0 +1,80 @@
+/* Ownership143: portal. Escopo público exclusivo; sem tokens financeiros globais. */
+.cp-public143[data-portal143-theme] {
+  --background: #14231d;
+  --foreground: #ecf4ee;
+  --card: #1c2f26;
+  --card-foreground: #ecf4ee;
+  --muted: #21372c;
+  --muted-foreground: #b0c2b6;
+  --border: #30443a;
+  --cp-public143-focus: #b7d6ba;
+  color-scheme: dark;
+  color: var(--foreground);
+  background: var(--background);
+  font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.cp-public143[data-portal143-theme][data-portal143-theme="light"] {
+  --background: #f4f6f3;
+  --foreground: #21372e;
+  --card: #ffffff;
+  --card-foreground: #21372e;
+  --muted: #e8eee6;
+  --muted-foreground: #586b60;
+  --border: #d2ddd3;
+  --cp-public143-focus: #365b40;
+  color-scheme: light;
+}
+.cp-public143[data-portal143-theme] .font-display { font-family: inherit; font-weight: 700; letter-spacing: -.02em; }
+.cp-public143[data-portal143-theme] .cp-brand129 { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: #dcebbf; }
+.cp-public143[data-portal143-theme] .cp-logo129 { position: relative; display: block; width: 130px; aspect-ratio: 1576 / 643; overflow: hidden; flex: none; }
+.cp-public143[data-portal143-theme] .cp-logo129 img { position: absolute; width: 129.9492385787%; max-width: none; height: auto; left: -14.9746192893%; top: -42.1461897356%; display: block; }
+.cp-public143[data-portal143-theme] .cp-version129 { border: 1px solid #647d57; border-radius: 5px; font-size: 9px; font-weight: 700; padding: 2px 4px; }
+.cp-public143[data-portal143-theme] .cp-public143-header { background: #183b2e; color: #e9f2ec; border-color: #426050; padding-top: env(safe-area-inset-top, 0px); }
+.cp-public143[data-portal143-theme] .cp-public143-header-inner { gap: 16px; flex-wrap: wrap; }
+.cp-public143[data-portal143-theme] .cp-public143-subtitle { color: #c2d7c9; margin-top: 4px; }
+.cp-public143[data-portal143-theme] .cp-public143-secure { color: #dcebbf; border: 1px solid #647d57; border-radius: 999px; padding: 8px 12px; }
+.cp-public143[data-portal143-theme] .cp-public143-content { padding-top: 28px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.cp-public143[data-portal143-theme] .cp-public143-welcome { border-left: 3px solid #647d57; padding-left: 16px; }
+.cp-public143[data-portal143-theme] [data-slot="card"] { box-shadow: none; }
+.cp-public143[data-portal143-theme] .cp-public143-summary { padding-block: 0; border-radius: 14px; }
+.cp-public143[data-portal143-theme] .cp-public143-summary-row { gap: 16px; }
+.cp-public143[data-portal143-theme] .cp-public143-summary-row > div { min-width: 0; }
+.cp-public143[data-portal143-theme] .cp-public143-summary-row > svg { flex-shrink: 0; }
+.cp-public143[data-portal143-theme] .cp-public143-pix { padding-block: 20px; gap: 16px; border-radius: 14px; }
+.cp-public143[data-portal143-theme] .cp-public143-pix [data-slot="card-header"],
+.cp-public143[data-portal143-theme] .cp-public143-pix [data-slot="card-content"] { padding-inline: 20px; }
+.cp-public143[data-portal143-theme] .cp-public143-pix-row > div { min-width: 0; }
+.cp-public143[data-portal143-theme] .cp-public143-copy { min-width: 44px; min-height: 44px; height: auto; border-color: var(--border); color: var(--foreground); font-family: inherit; }
+.cp-public143[data-portal143-theme] .cp-public143-copy:hover { background: var(--card); }
+.cp-public143[data-portal143-theme] .cp-public143-copy:focus-visible { outline: 2px solid var(--cp-public143-focus); outline-offset: 3px; }
+.cp-public143[data-portal143-theme] .cp-public143-installment { padding-block: 0; gap: 0; border-radius: 12px; }
+.cp-public143[data-portal143-theme] .cp-public143-installment-row { gap: 16px; }
+.cp-public143[data-portal143-theme] .cp-public143-installment-info { min-width: 0; flex: 1 1 0; }
+.cp-public143[data-portal143-theme] .cp-public143-installment-info > svg { flex-shrink: 0; }
+.cp-public143[data-portal143-theme] .cp-public143-installment-info > div { min-width: 0; }
+.cp-public143[data-portal143-theme] .cp-public143-installment-amount { min-width: 0; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.cp-public143[data-portal143-theme] .cp-public143-footer { border-top: 1px solid var(--border); line-height: 1.7; }
+.cp-public143[data-portal143-theme].cp-public143-state { padding: 24px 16px; }
+.cp-public143[data-portal143-theme] .cp-public143-state-card { width: 100%; max-width: 28rem; padding: 28px 24px; background: var(--card); color: var(--foreground); border: 1px solid var(--border); border-radius: 16px; }
+.cp-public143[data-portal143-theme] .cp-public143-state-card p { line-height: 1.7; }
+.cp-public143[data-portal143-theme] .cp-public143-brand { display: flex; justify-content: center; margin-bottom: 24px; }
+.cp-public143[data-portal143-theme] .cp-public143-brand > .cp-brand129 { padding: 8px 12px; border-radius: 8px; background: #183b2e; }
+.cp-public143[data-portal143-theme] .cp-public143-spinner { border-color: #647d57; border-top-color: transparent; }
+@media (max-width: 480px) {
+  .cp-public143[data-portal143-theme] .cp-public143-header-inner { gap: 12px; }
+  .cp-public143[data-portal143-theme] .cp-public143-secure { font-size: 11px; padding: 6px 8px; }
+  .cp-public143[data-portal143-theme] .cp-logo129 { width: 112px; }
+  .cp-public143[data-portal143-theme] .cp-public143-pix-row { align-items: stretch; flex-direction: column; }
+  .cp-public143[data-portal143-theme] .cp-public143-copy { width: 100%; }
+  .cp-public143[data-portal143-theme] .cp-public143-installment-row { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .cp-public143[data-portal143-theme] .cp-public143-installment-amount { width: 100%; text-align: left; padding-left: 32px; }
+  .cp-public143[data-portal143-theme] .cp-public143-welcome h1 { font-size: 1.375rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-public143[data-portal143-theme] .cp-public143-spinner { animation: none; }
+  .cp-public143[data-portal143-theme] .cp-public143-copy { transition: none; }
+}

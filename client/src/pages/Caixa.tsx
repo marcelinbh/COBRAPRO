@@ -317,7 +317,7 @@ export function CaixaEmpresa({ userId, atual }: { userId: number; atual: () => b
     <div className="space-y-6">
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl text-foreground tracking-wide">{t('cashbox.title').toUpperCase()}</h1>
+          <h1 className="cp-page143-title font-display text-3xl text-foreground tracking-wide">{t('cashbox.title').toUpperCase()}</h1>
           <p className="text-sm text-muted-foreground mt-1">{t('cashbox.transactions')}</p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">

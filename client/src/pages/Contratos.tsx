@@ -39,7 +39,7 @@ export default function Contratos() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-3xl text-foreground tracking-wide">CONTRATOS</h1>
+          <h1 className="cp-page143-title font-display text-3xl text-foreground tracking-wide">CONTRATOS</h1>
           <p className="text-sm text-muted-foreground mt-1">{isLoading ? 'Carregando contratos...' : isError ? 'Consulta de contratos indisponível' : `${filtrados?.length ?? 0} contratos`}</p>
         </div>
         <Button className="gap-2" onClick={() => setLocation('/contratos/novo')}>

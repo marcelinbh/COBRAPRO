@@ -242,11 +242,11 @@ export default function Backup() {
   const isLoading = (tipo: string) => exportando === tipo;
 
   return (
-    <div className="space-y-6">
+    <div className="cp-page143 space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-white">{t('backup.title')}</h1>
-        <p className="text-slate-400 mt-1">{t('backup.subtitle')}</p>
+        <h1 className="cp-page143-title text-3xl font-bold text-foreground">{t('backup.title')}</h1>
+        <p className="text-muted-foreground mt-1">{t('backup.subtitle')}</p>
       </div>
 
       {/* KPIs */}
@@ -288,49 +288,49 @@ export default function Backup() {
           </div>
         </Card>
       </div>
-      <p className="text-xs text-slate-400">As quantidades se referem somente às projeções retornadas para esta conta e seleção. “—” significa quantidade ainda não confirmada, não zero; dados de consultas anteriores ficam ocultos enquanto a atualização não estiver confirmada.</p>
+      <p className="text-xs text-muted-foreground">As quantidades se referem somente às projeções retornadas para esta conta e seleção. “—” significa quantidade ainda não confirmada, não zero; dados de consultas anteriores ficam ocultos enquanto a atualização não estiver confirmada.</p>
       {(contratoEncontradoSemVinculoConfirmado || consultasParciais) && (
         <div>
           <ObservacaoDisponibilidade109 tipo={contratoEncontradoSemVinculoConfirmado ? 'registro' : 'parcial'} />
-          <p className="text-sm text-slate-400">{contratoEncontradoSemVinculoConfirmado
+          <p className="text-sm text-muted-foreground">{contratoEncontradoSemVinculoConfirmado
             ? 'Contrato encontrado na resposta, mas os dados do cliente vinculado não foram confirmados nesta consulta. Preserve o registro e não recadastre o empréstimo para remover o aviso.'
             : 'Somente as seções com quantidade confirmada têm resposta válida para esta apresentação; as demais continuam não confirmadas.'}</p>
         </div>
       )}
 
       {/* Formato */}
-      <Card className="bg-slate-800/50 border-slate-700 p-5">
-        <h2 className="text-base font-semibold text-white mb-3">Formato de Exportação</h2>
+      <Card className="bg-card border-border p-5">
+        <h2 className="text-base font-semibold text-foreground mb-3">Formato de Exportação</h2>
         <div className="flex gap-6">
           {(['csv', 'json'] as const).map(f => (
             <label key={f} className="flex items-center gap-2 cursor-pointer">
               <input type="radio" name="formato" value={f} checked={formato === f} onChange={() => setFormato(f)} className="w-4 h-4 accent-blue-500" />
-              <span className="text-slate-300 font-medium">{f === 'csv' ? 'CSV (Planilha)' : 'JSON (Estruturado)'}</span>
+              <span className="text-foreground font-medium">{f === 'csv' ? 'CSV (Planilha)' : 'JSON (Estruturado)'}</span>
             </label>
           ))}
         </div>
       </Card>
 
       {/* Filtros de Período */}
-      <Card className="bg-slate-800/50 border-slate-700 p-5">
-        <h2 className="text-base font-semibold text-white mb-3 flex items-center gap-2">
-          <Calendar className="w-4 h-4 text-slate-400" /> Filtros (para Parcelas e Transações)
+      <Card className="bg-card border-border p-5">
+        <h2 className="text-base font-semibold text-foreground mb-3 flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-muted-foreground" /> Filtros (para Parcelas e Transações)
         </h2>
         <div className="grid grid-cols-3 gap-4">
           <div>
-            <label className="text-xs text-slate-400 mb-1 block">Data Início</label>
+            <label className="text-xs text-muted-foreground mb-1 block">Data Início</label>
             <input type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white text-sm" />
+              className="w-full px-3 py-2 bg-background border border-input rounded text-foreground text-sm" />
           </div>
           <div>
-            <label className="text-xs text-slate-400 mb-1 block">Data Fim</label>
+            <label className="text-xs text-muted-foreground mb-1 block">Data Fim</label>
             <input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white text-sm" />
+              className="w-full px-3 py-2 bg-background border border-input rounded text-foreground text-sm" />
           </div>
           <div>
-            <label className="text-xs text-slate-400 mb-1 block">Status Parcelas</label>
+            <label className="text-xs text-muted-foreground mb-1 block">Status Parcelas</label>
             <Select value={filtroStatus} onValueChange={setFiltroStatus}>
-              <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+              <SelectTrigger className="bg-background border-input text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -346,8 +346,8 @@ export default function Backup() {
       </Card>
 
       {/* Exportações Individuais */}
-      <Card className="bg-slate-800/50 border-slate-700 p-5">
-        <h2 className="text-base font-semibold text-white mb-4">Exportar por Módulo</h2>
+      <Card className="bg-card border-border p-5">
+        <h2 className="text-base font-semibold text-foreground mb-4">Exportar por Módulo</h2>
         <div className="grid grid-cols-2 gap-3">
           {[
             { tipo: 'clientes', label: 'Clientes', icon: Users, color: 'blue', desc: descricaoQuantidade(totalClientes, clientesConsulta) },
@@ -362,7 +362,7 @@ export default function Backup() {
                 <Icon className={`w-5 h-5 text-${color}-400`} />
                 <div>
                   <div className={`font-semibold text-${color}-300 text-sm`}>{label}</div>
-                  <div className="text-xs text-slate-400">{desc}</div>
+                  <div className="text-xs text-muted-foreground">{desc}</div>
                 </div>
               </div>
               <Button
@@ -381,14 +381,14 @@ export default function Backup() {
       </Card>
 
       {/* Exportação parcial legada */}
-      <Card className="bg-slate-800/50 border-slate-700 p-5">
+      <Card className="bg-card border-border p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Database className="w-8 h-8 text-blue-400" />
             <div>
-              <div className="font-semibold text-white">{t('backup.fullBackup')}</div>
-              <div className="text-sm text-slate-400">{t('backup.fullBackupSubtitle')}</div>
-              <p className="text-sm text-slate-400 mt-2">Não inclui parcelas nem todas as entidades e campos; não garante snapshot global coerente. Os filtros acima aplicam-se somente às exportações individuais de Parcelas e Transações, não a esta exportação parcial.</p>
+              <div className="font-semibold text-foreground">{t('backup.fullBackup')}</div>
+              <div className="text-sm text-muted-foreground">{t('backup.fullBackupSubtitle')}</div>
+              <p className="text-sm text-muted-foreground mt-2">Não inclui parcelas nem todas as entidades e campos; não garante snapshot global coerente. Os filtros acima aplicam-se somente às exportações individuais de Parcelas e Transações, não a esta exportação parcial.</p>
             </div>
           </div>
           <Button

@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect, useSyncExternalStore } from "react";
 import { trpc } from "@/lib/trpc";
 import { useLocation, useParams } from "wouter";
 import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
+import { ResumoDocumentos143 } from "@/components/ResumoDocumentos143";
+import { interpretarDocumentos143 } from "@/lib/resumoDocumentos143";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +17,8 @@ import {
 } from "lucide-react";
 import { formatarMoeda, formatarData, MODALIDADE_LABELS, STATUS_CONTRATO_LABELS } from "../../../shared/finance";
 import { toast } from "sonner";
+import { abortar143, consultaFresca143, criarLifecycleDocumentos143, criarMutexDocumentos143, documentoOwner143, generation143, mascaraConsulta143, nonceDocumentos143, ownerId143, sessaoReal143, ticketAtual143, urlDocumento143, type IdentidadeDocumentos143, type TicketDocumentos143 } from "@/lib/documentosTicket143";
+import { generationBlock131, generationSnapshot131, subscribeGeneration131 } from "@/lib/dataGeneration131";
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 function getInitials(nome: string) {
@@ -46,78 +50,236 @@ function getStatusColor(status: string) {
 
 // ─── component ───────────────────────────────────────────────────────────────
 export default function ClienteDetalhe() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const nonceRef = useRef<string | null>(null);
+  if (nonceRef.current === null) nonceRef.current = nonceDocumentos143();
+  const auth = trpc.auth.me.useQuery(undefined, {
+    retry: false, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: false,
+    queryKeyHashFn: key => JSON.stringify([nonceRef.current, "auth", key]),
+  });
   const params = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const clienteId = parseInt(params.id ?? "0");
   const [abaAtiva, setAbaAtiva] = useState("resumo");
-
-  const utils = trpc.useUtils();
-  const { data: cliente, isLoading, isError, isFetching, refetch } = trpc.clientes.byId.useQuery({ id: clienteId });
+  const owner = ownerId143(auth.data);
+  const generation = generation143(auth.data);
+  // Public auth has no cookie scope. Its real principal group also participates in the private key.
+  const authGroup = JSON.stringify([auth.data?.openId, auth.data?.sessionVersion, auth.data?.role]);
+  const blocked = useSyncExternalStore(subscribeGeneration131, generationBlock131, generationBlock131);
+  const snapshot = generationSnapshot131();
+  const globalReady = !blocked && snapshot !== null && snapshot.owner === owner && snapshot.generation === generation;
+  const authReady = consultaFresca143(auth, true) && owner !== null && generation !== null &&
+    auth.data?.maintenance131 === false && globalReady;
+  const session = trpc.contratos.historicoSessao.useQuery(undefined, {
+    enabled: authReady, retry: false, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: false,
+    queryKeyHashFn: key => JSON.stringify([nonceRef.current, "session", owner, generation, authGroup, key]),
+  });
+  const sessionScope = sessaoReal143(session.data, owner);
+  const sessionReady = authReady && consultaFresca143(session, true) && sessionScope !== "";
+  const mountedRef = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
+  const mutexRef = useRef(criarMutexDocumentos143());
+  const busy = useSyncExternalStore(mutexRef.current.subscribe, mutexRef.current.snapshot, mutexRef.current.snapshot);
+  const lifecycleRef = useRef(criarLifecycleDocumentos143());
+  const identityRef = useRef<IdentidadeDocumentos143>({ ownerId: null, sessionScope: "", generation: null, clienteId, epoch: 0, confirmed: false });
+  // Only real scope transitions rotate the query key; status changes rotate tickets, not the key (no fetch loop).
+  const scopeRef = useRef({ signature: "", epoch: 0 });
+  const scopeSignature = JSON.stringify([owner, generation, authGroup, sessionScope, clienteId]);
+  if (scopeRef.current.signature !== scopeSignature) {
+    scopeRef.current = { signature: scopeSignature, epoch: scopeRef.current.epoch + 1 };
+    abortar143(abortRef.current);
+  }
+  const contextKey = JSON.stringify([nonceRef.current, scopeRef.current.epoch, scopeSignature]);
+  const queryKeyPrivate = [nonceRef.current, "clientes.byId.documentos143", scopeRef.current.epoch, owner, sessionScope, generation, authGroup, clienteId];
+  const query = trpc.clientes.byId.useQuery({ id: clienteId }, {
+    enabled: sessionReady && Number.isSafeInteger(clienteId) && clienteId > 0,
+    retry: false, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: false,
+    queryKeyHashFn: key => JSON.stringify([queryKeyPrivate, key]),
+  });
+  const { data: cliente, isLoading, isError, isFetching, isSuccess, refetch } = query;
+  const fonteDocumentosConfirmada143 = sessionReady && consultaFresca143(query, true) &&
+    cliente?.id === clienteId && documentoOwner143(cliente) === owner;
+  const nextIdentity = lifecycleRef.current.observe({ ownerId: owner, sessionScope, generation, clienteId, confirmed: fonteDocumentosConfirmada143 },
+    [authGroup, mascaraConsulta143(auth), mascaraConsulta143(session), mascaraConsulta143(query),
+      auth.data?.maintenance131, blocked, snapshot?.owner, snapshot?.generation, documentoOwner143(cliente), cliente?.id]);
+  if (identityRef.current.epoch !== nextIdentity.epoch) abortar143(abortRef.current);
+  identityRef.current = nextIdentity;
   const { data: contratos, isSuccess: contratosSuccess, isFetching: contratosFetching } = trpc.clientes.contratosByCliente.useQuery({ clienteId });
   const { data: parcelas, isSuccess: parcelasSuccess, isFetching: parcelasFetching } = trpc.parcelas.list.useQuery({ clienteId });
-  const contratosConsultados = contratosSuccess && !contratosFetching && Array.isArray(contratos);
-  const parcelasConsultadas = parcelasSuccess && !parcelasFetching && Array.isArray(parcelas);
+  const contratosConsultados = fonteDocumentosConfirmada143 && contratosSuccess && !contratosFetching && Array.isArray(contratos);
+  const parcelasConsultadas = fonteDocumentosConfirmada143 && parcelasSuccess && !parcelasFetching && Array.isArray(parcelas);
 
-  // ─── Upload de documentos ─────────────────────────────────────────────────
   const docInputRef = useRef<HTMLInputElement>(null);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [observacaoUpload, setObservacaoUpload] = useState<"parcial" | "operacao" | null>(null);
+  const readMutexRef = useRef(criarMutexDocumentos143());
+  const rereading = useSyncExternalStore(readMutexRef.current.subscribe, readMutexRef.current.snapshot, readMutexRef.current.snapshot);
+  const [readRevision, setReadRevision] = useState(0);
+  // Survives scope A-B-A and errors. Only this scope's post-attempt explicit fresh read clears it.
+  const rereadRef = useRef(new Map<string, number>());
+  const attemptRef = useRef(0);
+  const readRef = useRef<object | null>(null);
+  const readConfirmationRef = useRef<{ contextKey: string; signature: string; attempt: number | undefined; data: unknown } | null>(null);
+  const workContextRef = useRef<string | null>(null);
+  const updateDocumentosMutation = trpc.clientes.updateDocumentos.useMutation();
+  const currentRef = useRef({ auth, session, query, contextKey, scopeSignature, fonteDocumentosConfirmada143 });
+  currentRef.current = { auth, session, query, contextKey, scopeSignature, fonteDocumentosConfirmada143 };
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false; lifecycleRef.current.revoke(); abortar143(abortRef.current);
+    };
+  }, []);
+  const capturaTicket = (): TicketDocumentos143 => ({ ...identityRef.current, ticket: identityRef.current.epoch });
+  useEffect(() => {
+    const confirmed = readConfirmationRef.current;
+    const current = currentRef.current;
+    if (!confirmed || !mountedRef.current || current.contextKey !== confirmed.contextKey ||
+      generationBlock131() || !current.fonteDocumentosConfirmada143 || mutexRef.current.locked ||
+      current.query.data !== confirmed.data || rereadRef.current.get(confirmed.signature) !== confirmed.attempt) return;
+    readConfirmationRef.current = null;
+    rereadRef.current.delete(confirmed.signature);
+    updateDocumentosMutation.reset();
+    setObservacaoUpload(null);
+    setReadRevision(value => value + 1);
+  }, [readRevision, nextIdentity.epoch, query.data, contextKey]);
+  const ticketAtual = (ticket: TicketDocumentos143) => {
+    const current = currentRef.current;
+    const global = generationSnapshot131();
+    return ticketAtual143(ticket, identityRef.current, mountedRef.current) && !generationBlock131() &&
+      global?.owner === ticket.ownerId && global?.generation === ticket.generation &&
+      consultaFresca143(current.auth, true) && current.auth.data?.maintenance131 === false &&
+      consultaFresca143(current.session, true) && sessaoReal143(current.session.data, ticket.ownerId) === ticket.sessionScope &&
+      consultaFresca143(current.query, true) && current.query.data?.id === ticket.clienteId && documentoOwner143(current.query.data) === ticket.ownerId;
+  };
+  const podeAlterar = () => {
+    const current = currentRef.current;
+    return current.fonteDocumentosConfirmada143 && !rereadRef.current.has(current.scopeSignature) &&
+      interpretarDocumentos143(current.query.data?.documentosUrls) !== null && !mutexRef.current.locked && readRef.current === null;
+  };
+  function exigirReleitura() {
+    const current = currentRef.current;
+    const attempt = ++attemptRef.current;
+    rereadRef.current.set(current.scopeSignature, attempt);
+    setReadRevision(value => value + 1);
+  }
+  // Explicit read only: never retries a mutation or interprets a timeout as rollback.
+  async function reconsultarDocumentos143() {
+    if (mutexRef.current.locked || readRef.current !== null) return;
+    const captured = { ...identityRef.current };
+    const key = currentRef.current.contextKey;
+    const signature = currentRef.current.scopeSignature;
+    const attempt = rereadRef.current.get(signature);
+    const read = readMutexRef.current.tryAcquire(); if (!read) return;
+    readRef.current = read;
+    const same = () => mountedRef.current && readRef.current === read && currentRef.current.contextKey === key &&
+      !generationBlock131() && generationSnapshot131()?.owner === captured.ownerId && generationSnapshot131()?.generation === captured.generation;
+    try {
+      if (!same() || captured.ownerId === null || captured.generation === null || !captured.sessionScope) return;
+      const freshAuth = await currentRef.current.auth.refetch();
+      if (!same() || !consultaFresca143(freshAuth) || ownerId143(freshAuth.data) !== captured.ownerId ||
+        generation143(freshAuth.data) !== captured.generation || freshAuth.data?.maintenance131 !== false ||
+        JSON.stringify([freshAuth.data?.openId, freshAuth.data?.sessionVersion, freshAuth.data?.role]) !== authGroup) return;
+      const freshSession = await currentRef.current.session.refetch();
+      if (!same() || !consultaFresca143(freshSession) || sessaoReal143(freshSession.data, captured.ownerId) !== captured.sessionScope) return;
+      const freshCliente = await currentRef.current.query.refetch();
+      if (!same() || !consultaFresca143(freshCliente) || freshCliente.data?.id !== captured.clienteId ||
+        documentoOwner143(freshCliente.data) !== captured.ownerId || interpretarDocumentos143(freshCliente.data?.documentosUrls) === null ||
+        rereadRef.current.get(signature) !== attempt) return;
+      // Promise settlement may precede the observer render. Never clear on the old cached DTO.
+      readConfirmationRef.current = { contextKey: key, signature, attempt, data: freshCliente.data };
+      setReadRevision(value => value + 1);
+    } catch {
+      if (same()) setObservacaoUpload("operacao");
+    } finally {
+      if (readRef.current === read) readRef.current = null;
+      readMutexRef.current.release(read);
+    }
+  }
 
-  const updateDocumentosMutation = trpc.clientes.updateDocumentos.useMutation({
-    onSuccess: () => {
-      utils.clientes.byId.invalidate({ id: clienteId });
-      toast.success("Documentos atualizados!");
-    },
-    onError: (err) => toast.error("Erro ao salvar documentos: " + err.message),
-  });
-
-  async function uploadDocFile(file: File): Promise<{ url: string; nome: string; tamanho: number; data: string } | null> {
+  async function uploadDocFile(file: File, ticket: TicketDocumentos143, controller: AbortController): Promise<{ url: string; nome: string; tamanho: number; data: string } | null> {
+    if (!ticketAtual(ticket) || controller.signal.aborted) return null;
     const base64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve((reader.result as string).split(",")[1]);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+      const abort = () => { try { reader.abort(); } catch {} cleanup(); reject(new DOMException("Aborted", "AbortError")); };
+      const cleanup = () => { reader.onload = null; reader.onerror = null; reader.onabort = null; controller.signal.removeEventListener("abort", abort); };
+      reader.onload = () => { cleanup(); if (!ticketAtual(ticket) || controller.signal.aborted) return reject(new DOMException("Aborted", "AbortError")); const result = typeof reader.result === "string" ? reader.result.split(",")[1] : ""; result ? resolve(result) : reject(new Error("Arquivo inválido")); };
+      reader.onerror = () => { cleanup(); reject(reader.error ?? new Error("Leitura falhou")); };
+      reader.onabort = () => { cleanup(); reject(new DOMException("Aborted", "AbortError")); };
+      controller.signal.addEventListener("abort", abort, { once: true });
+      if (!ticketAtual(ticket) || controller.signal.aborted) { abort(); return; }
+      try { reader.readAsDataURL(file); } catch (error) { cleanup(); reject(error); }
     });
+    if (!ticketAtual(ticket) || controller.signal.aborted) return null;
     const res = await fetch("/api/upload", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ base64, contentType: file.type, filename: file.name, folder: "clientes/documentos" }),
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ base64, contentType: file.type, filename: file.name, folder: "clientes/documentos" }), signal: controller.signal,
     });
-    if (!res.ok) return null;
+    if (!ticketAtual(ticket) || controller.signal.aborted || !res.ok) return null;
     const { url } = await res.json();
+    if (!ticketAtual(ticket) || controller.signal.aborted || !urlDocumento143(url)) return null;
     return { url, nome: file.name, tamanho: file.size, data: new Date().toISOString() };
   }
 
   async function handleAddDocumentos(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    setUploadingDoc(true);
-    setObservacaoUpload(null);
+    const ticket = capturaTicket();
+    if (!files || files.length === 0 || !ticketAtual(ticket) || !podeAlterar()) return;
+    const lock = mutexRef.current.tryAcquire(); if (!lock) return;
+    const context = currentRef.current.contextKey;
+    workContextRef.current = context;
+    const controller = new AbortController(); abortRef.current = controller;
+    setUploadingDoc(true); setObservacaoUpload(null);
     try {
       const novos: { url: string; nome: string; tamanho: number; data: string }[] = [];
       for (const file of Array.from(files)) {
-        const doc = await uploadDocFile(file);
+        if (!ticketAtual(ticket) || controller.signal.aborted) return;
+        const doc = await uploadDocFile(file, ticket, controller);
+        if (!ticketAtual(ticket) || controller.signal.aborted) return;
         if (doc) novos.push(doc);
       }
+      if (!ticketAtual(ticket) || controller.signal.aborted) return;
       if (novos.length === 0) { setObservacaoUpload("operacao"); toast.error("Falha no upload dos arquivos"); return; }
-      const atuais = documentos as { url: string; nome: string; tamanho?: number; data?: string }[];
+      // Always merge the CURRENT confirmed DTO, never a closure captured before FileReader.
+      const atuais = interpretarDocumentos143(currentRef.current.query.data?.documentosUrls);
+      if (atuais === null || rereadRef.current.has(currentRef.current.scopeSignature)) return;
       const merged = [...atuais, ...novos];
-      await updateDocumentosMutation.mutateAsync({ id: clienteId, documentosUrls: JSON.stringify(merged) });
-      toast.success(`${novos.length} documento(s) adicionado(s)!`);
+      if (!ticketAtual(ticket) || controller.signal.aborted) return;
+      exigirReleitura(); // Must precede dispatch, including uncertain errors/timeouts.
+      await updateDocumentosMutation.mutateAsync({ id: ticket.clienteId, documentosUrls: JSON.stringify(merged) });
+      if (!ticketAtual(ticket) || controller.signal.aborted) return;
+      toast.success(`${novos.length} documento(s) enviado(s); reconsulte o vínculo ao cadastro.`);
       if (novos.length < files.length) setObservacaoUpload("parcial");
     } catch {
-      setObservacaoUpload("operacao");
-      toast.error("Erro ao fazer upload dos documentos");
+      if (ticketAtual(ticket)) { setObservacaoUpload("operacao"); toast.error("Erro ao fazer upload dos documentos; resultado não confirmado"); }
     } finally {
-      setUploadingDoc(false);
-      if (docInputRef.current) docInputRef.current.value = "";
+      if (ticketAtual(ticket) && currentRef.current.contextKey === context) { setUploadingDoc(false); if (docInputRef.current) docInputRef.current.value = ""; }
+      // Only release this exact acquisition, and only at settlement (never on scope switch).
+      mutexRef.current.release(lock);
+      if (abortRef.current === controller) abortRef.current = null;
+      if (workContextRef.current === context) workContextRef.current = null;
     }
   }
 
   async function handleRemoveDocumento(idx: number) {
-    const atuais = [...(documentos as any[])];
-    atuais.splice(idx, 1);
-    await updateDocumentosMutation.mutateAsync({ id: clienteId, documentosUrls: JSON.stringify(atuais) });
+    const ticket = capturaTicket();
+    if (!ticketAtual(ticket) || !podeAlterar()) return;
+    const atuais = interpretarDocumentos143(currentRef.current.query.data?.documentosUrls);
+    if (atuais === null || !Number.isInteger(idx) || idx < 0 || idx >= atuais.length) return;
+    const lock = mutexRef.current.tryAcquire(); if (!lock) return;
+    const context = currentRef.current.contextKey; workContextRef.current = context;
+    const remaining = [...atuais]; remaining.splice(idx, 1);
+    try {
+      if (!ticketAtual(ticket)) return;
+      exigirReleitura();
+      await updateDocumentosMutation.mutateAsync({ id: ticket.clienteId, documentosUrls: JSON.stringify(remaining) });
+      if (!ticketAtual(ticket)) return;
+      toast.success("Alteração enviada; reconsulte os documentos.");
+    } catch (error) {
+      if (ticketAtual(ticket)) { setObservacaoUpload("operacao"); toast.error("Erro ao salvar documentos; resultado não confirmado: " + (error instanceof Error ? error.message : "falha desconhecida")); }
+    } finally {
+      mutexRef.current.release(lock);
+      if (workContextRef.current === context) workContextRef.current = null;
+    }
   }
 
   // Métricas calculadas
@@ -134,16 +296,20 @@ export default function ClienteDetalhe() {
     return { totalPago, totalPendente, totalAtrasado, qtdPagas: pagas.length, qtdAtrasadas: atrasadas.length, qtdPendentes: pendentes.length, taxaAdimplencia };
   }, [parcelas]);
 
-  // Documentos
-  const documentos = useMemo(() => {
-    if (!(cliente as any)?.documentosUrls) return [];
-    try { return JSON.parse((cliente as any).documentosUrls as string); } catch { return []; }
-  }, [cliente]);
-
-  const documentosInterpretaveis = (() => {
-    if (!(cliente as any)?.documentosUrls) return true;
-    try { return Array.isArray(JSON.parse((cliente as any).documentosUrls)); } catch { return false; }
-  })();
+  // Documentos: unknown/malformed is never promoted to an empty authoritative list.
+  const releituraObrigatoria143 = rereadRef.current.has(scopeSignature);
+  const documentosVisiveis143 = fonteDocumentosConfirmada143 && !releituraObrigatoria143;
+  const documentosInterpretados143 = useMemo(() => documentosVisiveis143 ? interpretarDocumentos143(cliente?.documentosUrls) : null, [cliente, documentosVisiveis143]);
+  const documentos = documentosInterpretados143 ?? [];
+  const documentosInterpretaveis = documentosInterpretados143 !== null;
+  const bloqueioDocumentos143 = !documentosVisiveis143 || !documentosInterpretaveis || busy || rereading;
+  const uploadVisivel143 = uploadingDoc && busy && workContextRef.current === contextKey;
+  const leituraButton143 = <Button type="button" variant="outline" onClick={() => reconsultarDocumentos143()} disabled={busy || rereading || !globalReady || owner === null || !sessionScope}>
+    {rereading ? "Reconsultando..." : "Reconsultar cadastro e documentos"}
+  </Button>;
+  const renderTicket143 = capturaTicket();
+  const renderDocumentos143 = cliente?.documentosUrls;
+  const callbackDocumentosAtual143 = () => ticketAtual(renderTicket143) && currentRef.current.query.data?.documentosUrls === renderDocumentos143;
 
   // Score
   const score = (cliente as any)?.score ?? 0;
@@ -157,42 +323,17 @@ export default function ClienteDetalhe() {
   };
   const scoreBadge = getScoreBadge(score, t);
 
-  // ─── loading ───────────────────────────────────────────────────────────────
-  if (isLoading) {
-    return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-8 w-48 bg-muted rounded" />
-        <div className="h-48 bg-card border border-border rounded-xl" />
-        <div className="h-64 bg-card border border-border rounded-xl" />
-      </div>
-    );
+  // Mask the WHOLE body, including the customer's name, all financial rows, previews and links.
+  if (!fonteDocumentosConfirmada143) {
+    return <div className="space-y-4 py-10" role={isError || auth.isError || session.isError ? "alert" : "status"}>
+      <p>Cadastro e documentos não confirmados na sessão atual. Não presuma ausência ou exclusão; reconsulte por leitura.</p>
+      <ResumoDocumentos143 documentos={null} fonteConfirmada={false} onAbrir={() => {}} />
+      <Tabs value={abaAtiva}><TabsList><TabsTrigger value="documentos" disabled>Docs (não confirmado)</TabsTrigger></TabsList></Tabs>
+      {leituraButton143}
+      <Button variant="ghost" onClick={() => setLocation("/clientes")}>Voltar para Clientes</Button>
+    </div>;
   }
-
-  if (isError) {
-    return (
-      <div className="text-center py-16" role="alert">
-        <AlertTriangle className="h-10 w-10 text-destructive mx-auto mb-3" />
-        <p className="text-muted-foreground">Não foi possível consultar o cadastro nesta conta; existência e estado não foram confirmados. Reconsultar não cadastra novamente.</p>
-        <Button variant="outline" className="mt-4" onClick={() => void refetch()} disabled={isFetching}>
-          {isFetching ? "Reconsultando..." : "Reconsultar cadastro"}
-        </Button>
-        <Button variant="ghost" className="mt-4 ml-2" onClick={() => setLocation("/clientes")}>
-          Voltar para Clientes
-        </Button>
-      </div>
-    );
-  }
-
-  if (!cliente) {
-    return (
-      <div className="text-center py-16">
-        <p className="text-muted-foreground">Cliente não localizado nesta consulta da conta atual. Isso não confirma exclusão do cadastro.</p>
-        <Button variant="ghost" className="mt-4" onClick={() => setLocation("/clientes")}>
-          Voltar para Clientes
-        </Button>
-      </div>
-    );
-  }
+  if (!cliente) return null;
 
   const whatsappNum = (cliente.whatsapp ?? cliente.telefone ?? "").replace(/\D/g, "");
 
@@ -229,7 +370,7 @@ export default function ClienteDetalhe() {
           </Button>
           <Button
             size="sm"
-            className="gap-2"
+            className="gap-2 bg-emerald-700 hover:bg-emerald-800 text-white"
             onClick={() => setLocation("/contratos/novo")}
           >
             <Plus className="h-4 w-4" /> Novo Contrato
@@ -304,7 +445,7 @@ export default function ClienteDetalhe() {
                   <div className={`font-display text-lg ${metricas.taxaAdimplencia >= 80 ? "text-emerald-400" : metricas.taxaAdimplencia >= 50 ? "text-yellow-400" : "text-red-400"}`}>
                     {metricas.taxaAdimplencia}%
                   </div>
-                  <div className="text-xs text-muted-foreground mt-1">{t('common.adimplencia')}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{t('common.adimplencia', { defaultValue: i18n.language.toLowerCase().startsWith('es') ? 'Cumplimiento' : 'Adimplência' })}</div>
                 </div>
               </div>
               ) : <p className="text-sm text-muted-foreground">Totais e adimplência não confirmados nesta consulta.</p>}
@@ -312,6 +453,14 @@ export default function ClienteDetalhe() {
           </div>
         </CardContent>
       </Card>
+
+      <ResumoDocumentos143
+        documentos={documentosInterpretados143}
+        fonteConfirmada={documentosVisiveis143}
+        resultadoNaoConfirmado={releituraObrigatoria143 || updateDocumentosMutation.isError || observacaoUpload !== null}
+        emAndamento={busy || rereading}
+        onAbrir={() => { if (ticketAtual(renderTicket143) && !rereadRef.current.has(currentRef.current.scopeSignature)) setAbaAtiva("documentos"); }}
+      />
 
       {/* Tabs */}
       <Tabs value={abaAtiva} onValueChange={setAbaAtiva}>
@@ -568,7 +717,8 @@ export default function ClienteDetalhe() {
             multiple
             accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.xls,.xlsx,.txt"
             className="hidden"
-            onChange={(e) => handleAddDocumentos(e.target.files)}
+            disabled={bloqueioDocumentos143}
+            onChange={(e) => { if (ticketAtual(renderTicket143)) return handleAddDocumentos(e.target.files); }}
           />
 
           <Card className="border-border">
@@ -579,11 +729,11 @@ export default function ClienteDetalhe() {
                 </CardTitle>
                 <Button
                   size="sm"
-                  className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
-                  onClick={() => docInputRef.current?.click()}
-                  disabled={uploadingDoc}
+                  className="gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
+                  onClick={() => { if (ticketAtual(renderTicket143) && podeAlterar()) docInputRef.current?.click(); }}
+                  disabled={bloqueioDocumentos143}
                 >
-                  {uploadingDoc ? (
+                  {uploadVisivel143 ? (
                     <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Enviando...</>
                   ) : (
                     <><Upload className="h-3.5 w-3.5" /> Adicionar Documento</>
@@ -596,16 +746,17 @@ export default function ClienteDetalhe() {
                 <ObservacaoDisponibilidade109 tipo={updateDocumentosMutation.isError ? "operacao" : observacaoUpload!} compacta />
               ) : !documentosInterpretaveis ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}
               {!documentosInterpretaveis && <p className="text-xs text-muted-foreground mb-3">A informação registrada de anexos não pôde ser interpretada. Isso não confirma ausência ou perda de arquivos; confira antes de alterar anexos, sem salvar uma lista vazia para corrigir o aviso.</p>}
+              {(releituraObrigatoria143 || observacaoUpload || updateDocumentosMutation.isError) && <div className="mb-3" role="status"><p>Resultado ainda não reconfirmado. Upload e remoção bloqueados até releitura própria fresca após esta tentativa.</p>{leituraButton143}</div>}
               <p className="text-xs text-muted-foreground mb-3">Upload e vínculo ao cadastro são etapas distintas. O total confirmado pode ser menor que o selecionado; confira os arquivos listados por leitura antes de repetir. Falha de resposta não comprova que a alteração deixou de ocorrer.</p>
-              {(uploadingDoc || updateDocumentosMutation.isPending || updateDocumentosMutation.isError || observacaoUpload === "operacao") && <p className="text-xs text-muted-foreground mb-3" role="status">Aguarde a resposta e confira o cadastro e os anexos; não repita envio ou remoção por causa deste aviso.</p>}
-              {documentosInterpretaveis && documentos.length === 0 && !uploadingDoc && (
+              {(busy || releituraObrigatoria143 || updateDocumentosMutation.isError || observacaoUpload === "operacao") && <p className="text-xs text-muted-foreground mb-3" role="status">Aguarde a resposta e confira o cadastro e os anexos; não repita envio ou remoção por causa deste aviso.</p>}
+              {documentosInterpretaveis && documentos.length === 0 && !busy && (
                 <div className="text-center py-10">
                   <FileText className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
                   <p className="text-sm text-muted-foreground">Nenhum anexo retornado na informação deste cadastro</p>
                   <p className="text-xs text-muted-foreground mt-1">Antes de adicionar, confira se há resultado anterior ainda não confirmado.</p>
                 </div>
               )}
-              {uploadingDoc && (
+              {uploadVisivel143 && (
                 <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Enviando arquivos...
@@ -636,7 +787,7 @@ export default function ClienteDetalhe() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          onClick={() => window.open(doc.url, "_blank")}
+                          onClick={() => { if (callbackDocumentosAtual143() && !rereadRef.current.has(currentRef.current.scopeSignature)) window.open(doc.url, "_blank"); }}
                           title="Visualizar"
                         >
                           <Eye className="h-3.5 w-3.5" />
@@ -646,6 +797,7 @@ export default function ClienteDetalhe() {
                           size="icon"
                           className="h-8 w-8"
                           onClick={() => {
+                            if (!callbackDocumentosAtual143() || rereadRef.current.has(currentRef.current.scopeSignature)) return;
                             const a = document.createElement("a");
                             a.href = doc.url;
                             a.download = doc.nome || "documento";
@@ -659,8 +811,8 @@ export default function ClienteDetalhe() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-red-400 hover:text-red-500 hover:bg-red-500/10 opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={() => handleRemoveDocumento(i)}
-                          disabled={updateDocumentosMutation.isPending}
+                          onClick={() => { if (callbackDocumentosAtual143()) return handleRemoveDocumento(i); }}
+                          disabled={bloqueioDocumentos143}
                           title="Remover"
                         >
                           <Trash2 className="h-3.5 w-3.5" />

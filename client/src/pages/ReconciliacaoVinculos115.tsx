@@ -15,11 +15,11 @@ export default function ReconciliacaoVinculos115() {
   const auth = trpc.auth.me.useQuery(undefined, { retry: false, staleTime: 0, refetchOnWindowFocus: false });
   const owner = auth.data?.id;
   if (auth.isFetching || auth.isPending || auth.isError || !Number.isInteger(owner) || !owner || owner <= 0) {
-    return <section className="space-y-3"><h1 className="text-2xl font-bold">Corrigir vínculos antigos</h1>
+    return <section className="space-y-3"><h1 className="cp-page143-title text-2xl font-bold">Corrigir vínculos antigos</h1>
       <p role={auth.isError ? 'alert' : 'status'}>{auth.isError ? 'Não foi possível confirmar a sessão. Nenhum dado de empresa é exibido.' : 'Confirmando a sessão da sua empresa...'}</p>
       <Button disabled={auth.isFetching} onClick={() => void auth.refetch()}>Reconsultar sessão</Button></section>;
   }
-  if (auth.data?.role !== 'user') return <section className="space-y-3"><h1 className="text-2xl font-bold">Corrigir vínculos antigos</h1>
+  if (auth.data?.role !== 'user') return <section className="space-y-3"><h1 className="cp-page143-title text-2xl font-bold">Corrigir vínculos antigos</h1>
     <p>As contas ADM estão fora desta correção de históricos.</p><a href="/emprestimos">Voltar aos empréstimos</a></section>;
   return <CachePrivado115 key={owner} owner={owner} />;
 }
@@ -36,7 +36,7 @@ function CachePrivado115({ owner }: { owner: number }) {
 function Sessao115({ owner }: { owner: number }) {
   const session = trpc.reconciliacao115.sessao.useQuery(undefined, { retry: false, staleTime: 0, refetchOnWindowFocus: false });
   if (session.isFetching || session.isPending || session.isError || session.data?.ownerId !== owner || !session.data?.sessionScope)
-    return <section className="space-y-3"><h1 className="text-2xl font-bold">Corrigir vínculos antigos</h1>
+    return <section className="space-y-3"><h1 className="cp-page143-title text-2xl font-bold">Corrigir vínculos antigos</h1>
       <p role={session.isError ? 'alert' : 'status'}>{session.isError ? 'Não foi possível confirmar a autorização para esta empresa.' : 'Confirmando a sessão de reconciliação...'}</p>
       <Button disabled={session.isFetching} onClick={() => void session.refetch()}>Conferir autorização</Button></section>;
   return <Formulario115 key={session.data.sessionScope} owner={owner} scope={session.data.sessionScope} onSessionInvalid={() => { void session.refetch(); }} />;
@@ -138,7 +138,7 @@ export function Formulario115({ owner, scope, onSessionInvalid }: { owner: numbe
   };
 
   return <section className="space-y-5">
-    <div><h1 className="text-2xl font-bold">Corrigir vínculos antigos</h1>
+    <div><h1 className="cp-page143-title text-2xl font-bold">Corrigir vínculos antigos</h1>
       <p className="text-sm text-muted-foreground">Associação à conta de Caixa original confirmada pelo responsável da sua empresa. Documento é opcional. Esta operação não altera valores, pagamentos ou saldos.</p>
       <a className="text-sm underline" href="/emprestimos">Voltar aos empréstimos</a></div>
     {notice && <p role="status" className="rounded-lg border p-3">{notice}</p>}

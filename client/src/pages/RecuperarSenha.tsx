@@ -5,9 +5,38 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Mail, CheckCircle2, AlertCircle } from "lucide-react";
+import "./recuperarVisual143.css";
+
+// Ownership143: recuperar — somente apresentação pública; contrato de autenticação intacto.
+const textosRecuperar143 = {
+  pt: {
+    title: "Recuperar senha",
+    instructions: "Informe seu e-mail cadastrado e enviaremos as instruções para redefinir sua senha.",
+    email: "E-mail",
+    sent: "E-mail enviado!",
+    successStart: "Se o e-mail",
+    successEnd: "estiver cadastrado, você receberá as instruções para redefinir sua senha em breve.",
+    spam: "Verifique também a pasta de spam ou lixo eletrônico.",
+    back: "Voltar ao login",
+    sending: "Enviando...",
+  },
+  es: {
+    title: "Recuperar contraseña",
+    instructions: "Introduzca su correo registrado y le enviaremos las instrucciones para restablecer su contraseña.",
+    email: "Correo electrónico",
+    sent: "¡Correo enviado!",
+    successStart: "Si el correo",
+    successEnd: "está registrado, recibirá las instrucciones para restablecer su contraseña en breve.",
+    spam: "Revise también la carpeta de spam o correo no deseado.",
+    back: "Volver al inicio de sesión",
+    sending: "Enviando...",
+  },
+};
 
 export default function RecuperarSenha() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const espanhol143 = (i18n.resolvedLanguage || i18n.language || "pt-BR").toLowerCase().startsWith("es");
+  const textos143 = textosRecuperar143[espanhol143 ? "es" : "pt"];
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,52 +67,57 @@ export default function RecuperarSenha() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-green-400">CobraPro</h1>
-          <p className="text-gray-500 text-sm mt-1">{t('recoverPassword.managementSystem')}</p>
-        </div>
+    <main className="cp-public143 cp-recuperar143" lang={espanhol143 ? "es" : "pt-BR"}>
+      <div className="cp-recuperar143-layout">
+        <header className="cp-recuperar143-brand">
+          <span className="cp-recuperar143-logo">
+            <img
+              src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
+              alt="CobraPro"
+              decoding="async"
+            />
+          </span>
+          <span className="cp-recuperar143-version">2.0</span>
+          <p>{t('recoverPassword.managementSystem')}</p>
+        </header>
 
-        <div className="bg-[#111111] border border-[#1f2937] rounded-2xl p-8 shadow-2xl">
+        <p className="cp-recuperar143-sr" role="status" aria-live="polite" aria-atomic="true">
+          {loading ? textos143.sending : success ? textos143.sent : ""}
+        </p>
+        <section className="cp-recuperar143-card" aria-labelledby="recuperar-title143" aria-busy={loading}>
           {success ? (
-            <div className="text-center">
-              <div className="flex justify-center mb-4">
-                <div className="w-16 h-16 bg-green-500/10 rounded-full flex items-center justify-center">
-                  <CheckCircle2 className="w-8 h-8 text-green-400" />
-                </div>
+            <div className="cp-recuperar143-success">
+              <div className="cp-recuperar143-success-icon">
+                <CheckCircle2 aria-hidden="true" />
               </div>
-              <h2 className="text-xl font-bold text-white mb-2">E-mail enviado!</h2>
-              <p className="text-gray-400 text-sm leading-relaxed mb-6">
-                Se o e-mail <strong className="text-white">{email}</strong> estiver cadastrado, você receberá as instruções para redefinir sua senha em breve.
+              <h1 id="recuperar-title143">{textos143.sent}</h1>
+              <p className="cp-recuperar143-description">
+                {textos143.successStart} <strong>{email}</strong> {textos143.successEnd}
               </p>
-              <p className="text-gray-500 text-xs mb-6">
-                Verifique também a pasta de spam ou lixo eletrônico.
-              </p>
+              <p className="cp-recuperar143-note">{textos143.spam}</p>
               <Button
                 onClick={() => setLocation("/login")}
-                className="w-full bg-green-500 hover:bg-green-600 text-black font-semibold"
+                className="cp-recuperar143-primary"
               >
-                Voltar ao login
+                {textos143.back}
               </Button>
             </div>
           ) : (
             <>
-              <div className="mb-6">
-                <h2 className="text-xl font-bold text-white mb-1">Recuperar senha</h2>
-                <p className="text-gray-400 text-sm">
-                  Informe seu e-mail cadastrado e enviaremos as instruções para redefinir sua senha.
+              <div className="cp-recuperar143-intro">
+                <h1 id="recuperar-title143">{textos143.title}</h1>
+                <p id="recuperar-help143" className="cp-recuperar143-description">
+                  {textos143.instructions}
                 </p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="cp-recuperar143-form">
                 <div>
-                  <Label htmlFor="email" className="text-gray-300 text-sm font-medium">
-                    E-mail
+                  <Label htmlFor="email" className="cp-recuperar143-label">
+                    {textos143.email}
                   </Label>
-                  <div className="relative mt-1">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                  <div className="cp-recuperar143-field">
+                    <Mail className="cp-recuperar143-mail" aria-hidden="true" />
                     <Input
                       id="email"
                       type="email"
@@ -91,40 +125,48 @@ export default function RecuperarSenha() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
-                      className="pl-10 bg-[#1a1a1a] border-[#2d3748] text-white placeholder:text-gray-600 focus:border-green-500 focus:ring-green-500/20"
+                      name="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      inputMode="email"
+                      aria-invalid={!!error}
+                      aria-describedby={error ? "recuperar-help143 recuperar-error143" : "recuperar-help143"}
+                      className="cp-recuperar143-input"
                     />
                   </div>
                 </div>
 
                 {error && (
-                  <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-                    <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
-                    <p className="text-red-400 text-sm">{error}</p>
+                  <div id="recuperar-error143" role="alert" className="cp-recuperar143-error">
+                    <AlertCircle aria-hidden="true" />
+                    <p>{error}</p>
                   </div>
                 )}
 
                 <Button
                   type="submit"
                   disabled={loading || !email}
-                  className="w-full bg-green-500 hover:bg-green-600 text-black font-semibold h-11 mt-2"
+                  className="cp-recuperar143-primary"
                 >
-                  {loading ? "Enviando..." : t('recoverPassword.sendInstructions')}
+                  {loading ? textos143.sending : t('recoverPassword.sendInstructions')}
                 </Button>
               </form>
 
-              <div className="mt-6 text-center">
+              <div className="cp-recuperar143-back-wrap">
                 <button
                   onClick={() => setLocation("/login")}
-                  className="flex items-center gap-1 text-gray-500 hover:text-gray-300 text-sm mx-auto transition-colors"
+                  className="cp-recuperar143-back"
+                  type="button"
                 >
-                  <ArrowLeft className="w-4 h-4" />
-                  Voltar ao login
+                  <ArrowLeft aria-hidden="true" />
+                  {textos143.back}
                 </button>
               </div>
             </>
           )}
-        </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

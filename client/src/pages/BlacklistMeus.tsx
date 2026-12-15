@@ -236,7 +236,7 @@ export default function BlacklistMeus() {
               <ShieldAlert className="h-5 w-5 text-red-500" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-foreground">Meus Registros</h1>
+              <h1 className="cp-page143-title text-xl font-bold text-foreground">Meus Registros</h1>
               <p className="text-sm text-muted-foreground">
                 {listaConfirmada109 ? `${registros.length} registro(s) carregado(s), até 100 por leitura` : "Quantidade de registros não confirmada nesta leitura"}
               </p>

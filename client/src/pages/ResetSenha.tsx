@@ -5,9 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, CheckCircle2, AlertCircle, Lock } from "lucide-react";
+import "./ResetSenha143.css";
 
+// Ownership143: reset — apresentação pública exclusiva; contrato de reset preservado.
 export default function ResetSenha() {
-  const { t } = useTranslation();
+  const { i18n } = useTranslation();
+  const es143 = i18n.language.toLowerCase().startsWith("es");
   const [, setLocation] = useLocation();
   const search = useSearch();
   const token = new URLSearchParams(search).get("token") ?? "";
@@ -60,28 +63,36 @@ export default function ResetSenha() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-green-400">CobraPro</h1>
-          <p className="text-gray-500 text-sm mt-1">Sistema de Gestao de Cobranças</p>
-        </div>
+    <main className="cp-public143 cp-reset143">
+      <div className="cp-reset143-shell">
+        <header className="cp-reset143-brand">
+          <img
+            src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
+            alt="CobraPro"
+            className="cp-reset143-logo"
+            width="180"
+            height="44"
+          />
+          <span className="cp-reset143-version">2.0</span>
+          <h1 className="sr-only">CobraPro</h1>
+          <p className="cp-reset143-tagline">Sistema de Gestao de Cobranças</p>
+        </header>
 
-        <div className="bg-[#111111] border border-[#1f2937] rounded-2xl p-8 shadow-2xl">
+        <div className="cp-reset143-card">
           {success ? (
-            <div className="text-center">
+            <div className="text-center" role="status">
               <div className="flex justify-center mb-4">
-                <div className="w-16 h-16 bg-green-500/10 rounded-full flex items-center justify-center">
-                  <CheckCircle2 className="w-8 h-8 text-green-400" />
+                <div className="cp-reset143-success-icon">
+                  <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
                 </div>
               </div>
-              <h2 className="text-xl font-bold text-white mb-2">Senha redefinida!</h2>
-              <p className="text-gray-400 text-sm leading-relaxed mb-6">
+              <h2 className="cp-reset143-title mb-2">Senha redefinida!</h2>
+              <p className="cp-reset143-description mb-6">
                 Sua senha foi alterada com sucesso. Agora voce pode entrar com a nova senha.
               </p>
               <Button
                 onClick={() => setLocation("/login")}
-                className="w-full bg-green-500 hover:bg-green-600 text-black font-semibold"
+                className="cp-reset143-primary"
               >
                 Ir para o login
               </Button>
@@ -89,19 +100,19 @@ export default function ResetSenha() {
           ) : (
             <>
               <div className="mb-6">
-                <h2 className="text-xl font-bold text-white mb-1">Criar nova senha</h2>
-                <p className="text-gray-400 text-sm">
+                <h2 className="cp-reset143-title mb-1">Criar nova senha</h2>
+                <p className="cp-reset143-description">
                   Escolha uma nova senha segura para sua conta CobraPro.
                 </p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <Label htmlFor="password" className="text-gray-300 text-sm font-medium">
+                  <Label htmlFor="password" className="cp-reset143-label">
                     Nova senha
                   </Label>
                   <div className="relative mt-1">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                    <Lock className="cp-reset143-field-icon" aria-hidden="true" />
                     <Input
                       id="password"
                       type={showPassword ? "text" : "password"}
@@ -110,24 +121,28 @@ export default function ResetSenha() {
                       onChange={(e) => setPassword(e.target.value)}
                       required
                       minLength={6}
-                      className="pl-10 pr-10 bg-[#1a1a1a] border-[#2d3748] text-white placeholder:text-gray-600 focus:border-green-500 focus:ring-green-500/20"
+                      autoComplete="new-password"
+                      className="cp-reset143-input"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+                      aria-label={es143 ? (showPassword ? "Ocultar nueva contraseña" : "Mostrar nueva contraseña") : (showPassword ? "Ocultar nova senha" : "Mostrar nova senha")}
+                      aria-pressed={showPassword}
+                      aria-controls="password"
+                      className="cp-reset143-visibility"
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <Label htmlFor="confirm" className="text-gray-300 text-sm font-medium">
+                  <Label htmlFor="confirm" className="cp-reset143-label">
                     Confirmar nova senha
                   </Label>
                   <div className="relative mt-1">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                    <Lock className="cp-reset143-field-icon" aria-hidden="true" />
                     <Input
                       id="confirm"
                       type={showConfirm ? "text" : "password"}
@@ -135,14 +150,18 @@ export default function ResetSenha() {
                       value={confirm}
                       onChange={(e) => setConfirm(e.target.value)}
                       required
-                      className="pl-10 pr-10 bg-[#1a1a1a] border-[#2d3748] text-white placeholder:text-gray-600 focus:border-green-500 focus:ring-green-500/20"
+                      autoComplete="new-password"
+                      className="cp-reset143-input"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirm(!showConfirm)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+                      aria-label={es143 ? (showConfirm ? "Ocultar confirmación de contraseña" : "Mostrar confirmación de contraseña") : (showConfirm ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha")}
+                      aria-pressed={showConfirm}
+                      aria-controls="confirm"
+                      className="cp-reset143-visibility"
                     >
-                      {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showConfirm ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                     </button>
                   </div>
                 </div>
@@ -153,7 +172,7 @@ export default function ResetSenha() {
                       {[1, 2, 3, 4].map((i) => (
                         <div
                           key={i}
-                          className={`h-1 flex-1 rounded-full transition-colors ${
+                          className={`cp-reset143-strength-track h-1 flex-1 rounded-full transition-colors ${
                             password.length >= i * 3
                               ? password.length >= 12
                                 ? "bg-green-500"
@@ -165,7 +184,7 @@ export default function ResetSenha() {
                         />
                       ))}
                     </div>
-                    <p className="text-xs text-gray-500">
+                    <p className="cp-reset143-strength-copy text-xs">
                       {password.length < 6
                         ? "Senha muito curta"
                         : password.length < 8
@@ -178,16 +197,16 @@ export default function ResetSenha() {
                 )}
 
                 {error && (
-                  <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-                    <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
-                    <p className="text-red-400 text-sm">{error}</p>
+                  <div className="cp-reset143-error" role="alert">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                    <p className="text-sm">{error}</p>
                   </div>
                 )}
 
                 <Button
                   type="submit"
                   disabled={loading || !password || !confirm || !token}
-                  className="w-full bg-green-500 hover:bg-green-600 text-black font-semibold h-11 mt-2"
+                  className="cp-reset143-primary mt-2"
                 >
                   {loading ? "Salvando..." : "Salvar nova senha"}
                 </Button>
@@ -196,7 +215,7 @@ export default function ResetSenha() {
               <div className="mt-6 text-center">
                 <button
                   onClick={() => setLocation("/recuperar-senha")}
-                  className="text-gray-500 hover:text-gray-300 text-sm transition-colors"
+                  className="cp-reset143-recovery"
                 >
                   Solicitar novo link de recuperacao
                 </button>
@@ -205,6 +224,6 @@ export default function ResetSenha() {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

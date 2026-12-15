@@ -208,7 +208,7 @@ export default function ContasPagar() {
 
   return <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-6">
     <div className="flex items-center justify-between gap-3">
-      <div><h1 className="text-2xl font-bold flex gap-2"><Receipt />Contas a Pagar</h1><p className="text-sm text-muted-foreground">Despesas novas no trilho atômico; histórico somente consulta.</p></div>
+      <div><h1 className="cp-page143-title text-2xl font-bold flex gap-2"><Receipt />Contas a Pagar</h1><p className="text-sm text-muted-foreground">Despesas novas no trilho atômico; histórico somente consulta.</p></div>
       <Button disabled={!habilitado || locked('criar')} onClick={() => setNovo(true)}><Plus className="h-4 w-4 mr-2" />Nova despesa</Button>
     </div>
     {userId && <ConferenciaDespesasCaixa key={`${userId}:${sessao.cacheId}`} userId={userId} atual={pertenceSessao} />}

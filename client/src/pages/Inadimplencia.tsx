@@ -63,7 +63,7 @@ export default function Inadimplencia() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="cp-page143 space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -71,7 +71,7 @@ export default function Inadimplencia() {
               <TrendingDown className="h-6 w-6 text-red-400" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold">{t('inadimplencia.title')}</h1>
+              <h1 className="cp-page143-title text-2xl font-bold">{t('inadimplencia.title')}</h1>
               <p className="text-sm text-muted-foreground">{t('inadimplencia.subtitle')}</p>
             </div>
           </div>

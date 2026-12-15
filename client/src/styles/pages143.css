@@ -1,0 +1,318 @@
+/* Ownership143: visual. Camada de apresentação sobre design126–130.
+   Não redefine temas, marca, tokens financeiros, cores de status ou ring.
+   Portais Radix herdam html[data-workspace130]; público opta por cp-public143.
+   Sem seletor global, alteração de montagem, ocultação ou dependência de rede. */
+
+:where(html[data-workspace130], .cp-public143) .cp-page143 {
+  min-width: 0;
+}
+
+:where(html[data-workspace130], .cp-public143) .cp-page143-title {
+  font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+/* Só a geometria de cards; backgrounds/bordas coloridos continuam do chamador. */
+:where(html[data-workspace130], .cp-public143) [data-slot="card"] {
+  min-width: 0;
+  border-radius: .875rem;
+}
+
+:where(html[data-workspace130], .cp-public143) [data-slot="card-title"] {
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: normal;
+}
+
+:where(html[data-workspace130], .cp-public143) [data-slot="card-header"] {
+  min-width: 0;
+  align-items: start;
+}
+
+:where(html[data-workspace130], .cp-public143) [data-slot="card-header"] > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:where(html[data-workspace130], .cp-public143) :is(
+  [data-slot="card-description"],
+  [data-slot="dialog-description"],
+  [data-slot="alert-dialog-description"],
+  [data-slot="empty-description"]
+) {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+/* Inputs shadcn e campos nativos das páginas explicitamente decoradas.
+   Não inclui radio/checkbox nem ajusta bordas, seleção ou estados inválidos. */
+:where(html[data-workspace130], .cp-public143) :is(
+  [data-slot="input"],
+  [data-slot="textarea"],
+  [data-slot="select-trigger"]
+) {
+  border-radius: .5rem;
+}
+
+:where(html[data-workspace130], .cp-public143) :is(
+  [data-slot="input"]:not([type="checkbox"]):not([type="radio"]),
+  [data-slot="select-trigger"]
+) {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: max(1rem, 12px);
+}
+
+:where(html[data-workspace130], .cp-public143) [data-slot="textarea"] {
+  min-height: 6rem;
+  line-height: 1.5;
+}
+
+/* Complementa o foco sem substituir box-shadow/ring ou alerta vermelho. */
+:where(html[data-workspace130], .cp-public143) :is(
+  [data-slot="input"],
+  [data-slot="textarea"],
+  [data-slot="select-trigger"],
+  [data-slot="tabs-trigger"]
+):not([aria-invalid="true"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+:where(html[data-workspace130], .cp-public143) [data-slot="tabs-list"] {
+  height: auto;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  gap: .375rem;
+  border-radius: .625rem;
+}
+
+:where(html[data-workspace130], .cp-public143) [data-slot="tabs-trigger"] {
+  height: auto;
+  min-height: 44px;
+  min-width: 44px;
+  font-size: max(.75rem, 12px);
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  border-radius: .5rem;
+}
+
+/* Não altera overlay, z-index, posição/transform, fechar ou focus trap. */
+:where(html[data-workspace130], .cp-public143) :is(
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"]
+) {
+  border-radius: .875rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:where(html[data-workspace130], .cp-public143) :is(
+  [data-slot="dialog-title"],
+  [data-slot="alert-dialog-title"],
+  [data-slot="empty-title"]
+) {
+  line-height: 1.4;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+
+:where(html[data-workspace130], .cp-public143) [data-slot="empty"] {
+  border-radius: .875rem;
+}
+
+:where(html[data-workspace130], .cp-public143) [data-slot="skeleton"] {
+  border-radius: .5rem;
+}
+
+/* Erro/status permanece com a cor semântica já definida no componente. */
+:where(html[data-workspace130], .cp-public143) :is(
+  [data-slot="alert"],
+  .cp-page143 [role="alert"],
+  .cp-page143 [role="status"]
+) {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(html[data-workspace130], .cp-public143) :is(
+    [data-slot="skeleton"],
+    .cp-page143 .animate-pulse
+  ) {
+    animation: none;
+  }
+}
+
+/* Geometria04: controles desktop reais identificados pelo RUN03.
+   Não modifica marca/sidebar, eventos, tokens, visibilidade ou montagem. */
+:where(html[data-workspace130], .cp-public143) :is(
+  [data-slot=sidebar-header] button,
+  [data-slot=sidebar-content] [data-slot=sidebar-menu-button],
+  .cp-topbar129 .cp-header-actions129 button,
+  .cp-topbar129 .cp-new129,
+  .cp-nav-search129 input[type="search"]
+) {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Geometria03: alvos reais, inclusive desabilitados e portais do workspace.
+   Checkbox/radio/switch mantêm a caixa visual própria; a área é a label. */
+:where(html[data-workspace130], .cp-public143) :is(
+  :is(.cp-page143, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main, [data-slot="dialog-content"], [data-slot=sheet-content]) button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]),
+  .cp-client140 button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]),
+  [data-slot=button],
+  [data-slot="dialog-close"],
+  [data-slot=sheet-close],
+  [data-slot=sidebar-trigger],
+  [data-slot=sidebar-menu-button],
+  .cp-mobile-bottom129 button,
+  .cp-theme-toggle130,
+  .cp-catalog-button129
+) {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: max(.875rem, 12px);
+}
+
+:where(html[data-workspace130], .cp-public143) .cp-mobile-bottom129 button > span {
+  font-size: max(.75rem, 12px);
+}
+
+/* Campos nativos explicitamente decorados: não amplia file, hidden ou seleção. */
+:where(html[data-workspace130], .cp-public143) :is(.cp-page143, .cp-client140, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]),
+  select
+) {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: max(1rem, 12px);
+}
+
+:where(html[data-workspace130], .cp-public143) :is(.cp-page143, .cp-client140, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) summary {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: max(.75rem, 12px);
+  line-height: 1.5;
+}
+
+:where(html[data-workspace130], .cp-public143) :is(.cp-page143, .cp-client140, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) label:has(input:is([type="checkbox"], [type="radio"])) {
+  min-height: 44px;
+  min-width: 44px;
+  padding-block: .875rem;
+}
+
+/* Links funcionais, não marca/versionamento ou links financeiros arbitrários. */
+:where(html[data-workspace130], .cp-public143) :is(a[href="/ajuda"], a[href="/install"]) {
+  min-height: 44px;
+  min-width: 44px;
+  padding-block: .75rem;
+  line-height: 1.25;
+  font-size: max(.75rem, 12px);
+}
+
+/* ResumoDocumentos143 usa este aria-label em português e espanhol. */
+:where(html[data-workspace130], .cp-public143) :is(.cp-page143, .cp-client140, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) section[aria-label^="Documentos"] {
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+:where(html[data-workspace130], .cp-public143) :is(.cp-page143, .cp-client140, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) section[aria-label^="Documentos"] > [role="status"] {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+:where(html[data-workspace130], .cp-public143) :is(.cp-page143, .cp-client140, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) section[aria-label^="Documentos"] :is(h3, p) {
+  font-size: max(.75rem, 12px);
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: normal;
+}
+
+/* Conservar display/grid do CardHeader; só os filhos flex com ação se enrolam. */
+:where(html[data-workspace130], .cp-public143) :is(.cp-page143, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) [data-slot="card-header"] > .flex:has(> [data-slot="card-title"]):has(> [data-slot=button]) {
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .75rem;
+}
+
+:where(html[data-workspace130], .cp-public143) :is(.cp-page143, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) [data-slot="card-header"] > .flex:has(> [data-slot=button]) > [data-slot="card-title"] {
+  flex: 1 1 10rem;
+  min-width: min-content;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  /* Documento móvel: metadados legíveis, ações em linha seguinte; sem handlers. */
+  :where(html[data-workspace130], .cp-public143) [data-slot="tabs-content"] .group:has(button[title="Visualizar"]):has(button[title="Baixar"]) {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  :where(html[data-workspace130], .cp-public143) [data-slot="tabs-content"] .group:has(button[title="Visualizar"]):has(button[title="Baixar"]) > .flex-1 {
+    flex: 1 1 calc(100% - 52px);
+    min-width: 0;
+  }
+
+  :where(html[data-workspace130], .cp-public143) [data-slot="tabs-content"] .group:has(button[title="Visualizar"]):has(button[title="Baixar"]) > .flex-1 > .text-xs {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  /* Override restrito ao tablist: substitui grid-cols-4, sem remontar Radix. */
+  :where(html[data-workspace130], .cp-public143) [data-slot="tabs-list"] {
+    display: flex;
+    flex-wrap: wrap;
+    height: auto;
+    width: 100%;
+    gap: .375rem;
+  }
+
+  :where(html[data-workspace130], .cp-public143) [data-slot="tabs-trigger"] {
+    flex: 1 1 8rem;
+    min-width: 44px;
+    max-width: 100%;
+    height: auto;
+    padding-block: .5rem;
+  }
+
+  :where(html[data-workspace130], .cp-public143) .cp-client140-tabs {
+    flex-wrap: wrap;
+    height: auto;
+    gap: .375rem;
+  }
+
+  :where(html[data-workspace130], .cp-public143) .cp-client140-tab {
+    flex: 1 1 8rem;
+    white-space: normal;
+  }
+
+  :where(html[data-workspace130], .cp-public143) :is(.cp-page143, .cp-client140, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) section[aria-label^="Documentos"] > [role="status"] {
+    flex-basis: calc(100% - 1.75rem);
+  }
+
+  :where(html[data-workspace130], .cp-public143) :is(.cp-page143, .cp-client140, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) section[aria-label^="Documentos"] > [data-slot=button] {
+    flex-basis: 100%;
+    width: 100%;
+    white-space: normal;
+  }
+
+  :where(html[data-workspace130], .cp-public143) :is(.cp-page143, [data-slot=sidebar-inset] > main, .cp-mobile-header129 ~ main) [data-slot="card-header"] > .flex:has(> [data-slot="card-title"]) > [data-slot=button] {
+    flex-basis: 100%;
+    width: 100%;
+    white-space: normal;
+  }
+}

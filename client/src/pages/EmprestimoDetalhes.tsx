@@ -32,6 +32,7 @@ import { useComprovantes35Ro } from '@/lib/useComprovantes35Ro';
 import { Comprovantes35Ro } from '@/components/Comprovantes35Ro';
 import { ObservacaoDisponibilidade109 } from '@/components/ObservacaoDisponibilidade109';
 import { GarantiasEmprestimo139 } from '@/components/GarantiasEmprestimo139';
+import { Promessas143 } from '@/components/Promessas143';
 import type { EntradaRecebimentoProspectivo, ResultadoRecebimentoProspectivo } from '../../../server/services/cicloEmprestimosRpc';
 import type { EntradaRecebimentoLegado, ResultadoRecebimentoLegado } from '../../../server/services/recebimentosLegadosRpc';
 
@@ -438,6 +439,16 @@ export default function EmprestimoDetalhes() {
   const historico78 = useHistoricoConsulta78(emprestimoId, leitura78, aba === 'historico', consultaPronta78(ficha78) && propria78 && ficha78.data !== null);
   const repetirFicha78 = leitura78.conferirLeitura(ficha78);
   useAcoesListaEmprestimo62({ id, emprestimo, isPending, isLoading, isError, isFetching });
+  // Host estável: a ficha pode ser mascarada por loading/erro durante a
+  // revalidação, mas a posse RAM do painel não deve ser desmontada.
+  const promessasScopeRef = useRef<{ ownerId: number; sessionScope: string } | null>(null);
+  if (leitura78.scope) promessasScopeRef.current = leitura78.scope;
+  const promessasScope = promessasScopeRef.current;
+  const promessasHost = promessasScope ? (
+    <Promessas143 key={`promessas143:${promessasScope.ownerId}:${promessasScope.sessionScope}:${emprestimoId}`}
+      ownerId={promessasScope.ownerId} sessionScope={promessasScope.sessionScope} contratoId={emprestimoId}
+      scopeConfirmed={!!leitura78.scope && leitura78.pronta && !leitura78.busy && !leitura78.erro} />
+  ) : null;
   const cliente79 = idLocal79.safeParse(ficha78.data?.clienteId);
   const clienteId79 = cliente79.success ? cliente79.data : 0;
   const contexto79 = JSON.stringify([leitura78.geracao.epoch, leitura78.ownerId, leitura78.scope?.sessionScope, emprestimoId, clienteId79]);
@@ -477,6 +488,7 @@ export default function EmprestimoDetalhes() {
   if (leituraEmAndamento) {
     return (
       <div className="space-y-6">
+        {promessasHost}
         <p role="status" aria-live="polite">Carregando ficha do empréstimo...</p>
         <p className="text-sm text-muted-foreground">A leitura ainda não foi confirmada. Aguarde ou volte para Empréstimos; não recadastre a dívida nem repita operações financeiras por este aviso.</p>
         <div className="animate-pulse space-y-4">
@@ -493,6 +505,7 @@ export default function EmprestimoDetalhes() {
 
   if (isError) {
     return <div role="alert" className="space-y-4 rounded-lg border p-4">
+      {promessasHost}
       <ObservacaoDisponibilidade109 tipo="consulta" compacta />
       <p>Não foi possível carregar a ficha do empréstimo. A consulta precisa ser conferida; isso não significa que o contrato foi apagado. Não cadastre novamente a mesma dívida.</p>
       <p>Não foi possível validar os dados ou vínculos necessários nesta consulta; nenhum saldo ou elegibilidade pode ser concluído por esta falha.</p>
@@ -504,6 +517,7 @@ export default function EmprestimoDetalhes() {
   if (!emprestimo) {
     return (
       <div className="text-center py-16">
+        {promessasHost}
         <p className="text-muted-foreground mb-4">{emprestimoId === 0
           ? 'O endereço tem identificação inválida. Volte para Empréstimos e abra a ficha pela lista.'
           : 'Nenhum empréstimo foi localizado para esta identificação na conta consultada. Isso não comprova exclusão ou inexistência em outra conta. Não recadastre a dívida por este resultado.'}</p>
@@ -570,6 +584,7 @@ export default function EmprestimoDetalhes() {
 
   return (
     <div id="manutencao-financeira" className="space-y-6 min-w-0">
+      {promessasHost}
       {apresentacaoParcial109 ? <ObservacaoDisponibilidade109 tipo="parcial" compacta />
         : !estadoFinanceiroConfirmado109 ? <ObservacaoDisponibilidade109 tipo={registroDetectado109 ? 'registro' : 'consulta'} compacta />
         : aba === 'comprovante' && comprovante79.erro ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}

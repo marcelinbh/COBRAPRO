@@ -12,7 +12,7 @@ export default function Consultas136() {
   const t = textosConsultas136(i18n.language);
   return <div className="space-y-6 min-w-0" data-consultas136="nao-configurada">
     <header className="space-y-2">
-      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{t.titulo}</h1>
+      <h1 className="cp-page143-title text-2xl sm:text-3xl font-semibold tracking-tight">{t.titulo}</h1>
       <p className="text-sm text-muted-foreground">{t.subtitulo}</p>
     </header>
     <section aria-label={t.aviso} className="rounded-xl border bg-card text-card-foreground p-4 sm:p-5 flex items-start gap-3">

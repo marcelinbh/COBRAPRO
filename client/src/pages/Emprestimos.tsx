@@ -638,7 +638,7 @@ function EmprestimosListaEstritaLegada() {
   const leituraEmAndamento = isLoading || isPending || (!isError && (!emprestimos || (isFetching && emprestimos.length === 0)));
   if (leituraEmAndamento || isError) return <div className="space-y-4">
     <div className="flex items-center justify-between gap-2">
-      <h1 className="text-2xl font-bold">{t('loans.title')}</h1>
+      <h1 className="cp-page143-title text-2xl font-bold">{t('loans.title')}</h1>
       <Button onClick={() => setLocation('/contratos/novo')}><Plus className="h-4 w-4" /> Novo empréstimo</Button>
     </div>
     {leituraEmAndamento ? <p role="status">Carregando empréstimos...</p> : <div role="alert" className="space-y-3 rounded-lg border p-4">
@@ -652,7 +652,7 @@ function EmprestimosListaEstritaLegada() {
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">{t('loans.title')}</h1>
+          <h1 className="cp-page143-title text-2xl sm:text-3xl font-bold">{t('loans.title')}</h1>
           <p className="text-sm text-muted-foreground hidden sm:block">{t('loans.manageLoans')}</p>
         </div>
         <div className="flex gap-2">

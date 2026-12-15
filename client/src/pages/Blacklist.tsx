@@ -53,7 +53,7 @@ export default function Blacklist() {
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-red-500/10"><ShieldAlert className="h-6 w-6 text-red-500" /></div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Blacklist CobraPro</h1>
+            <h1 className="cp-page143-title text-2xl font-bold text-foreground">Blacklist CobraPro</h1>
             <p className="text-sm text-muted-foreground">Consulta compartilhada e protegida entre assinantes</p>
           </div>
         </div>

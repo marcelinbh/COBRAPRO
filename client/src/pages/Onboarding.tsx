@@ -1,3 +1,4 @@
+import "./auxiliarVisual143.css";
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n/i18n';
 import { useState } from "react";
@@ -68,13 +69,13 @@ export default function Onboarding() {
   const progresso = ((etapa - 1) / (ETAPAS.length - 1)) * 100;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+    <div className="cp-public143 cp-auxiliar143 cp-onboarding143 min-h-screen bg-background flex flex-col items-center justify-center p-4">
       {/* Logo */}
       <div className="flex items-center gap-2 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
-          <span className="text-primary-foreground font-bold text-lg">C</span>
+        <div className="cp-auxiliar143-logo-wrap">
+          <img src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp" alt="CobraPro" className="cp-auxiliar143-logo" width="150" height="44" />
         </div>
-        <span className="text-xl font-bold text-foreground">CobraPro</span>
+        <span className="text-xs font-semibold tracking-wide">2.0</span>
       </div>
 
       {/* Barra de progresso */}

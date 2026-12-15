@@ -394,7 +394,7 @@ export default function Simulador() {
             <Calculator className="h-6 w-6 text-emerald-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">{t('simulator.pageTitle')}</h1>
+            <h1 className="cp-page143-title text-2xl font-bold text-foreground">{t('simulator.pageTitle')}</h1>
             <p className="text-sm text-muted-foreground">{t('simulator.pageSubtitle')}</p>
           </div>
         </div>

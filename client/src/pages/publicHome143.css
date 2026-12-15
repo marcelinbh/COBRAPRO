@@ -1,0 +1,117 @@
+/* Ownership143: home. Apenas a página pública; sem tokens globais ou sidebar.
+   Paleta compatível com design129/130. Classes legadas ficam como ponte local
+   para preservar o conteúdo comercial, os estados e os handlers existentes. */
+.cp-public143.cp-home143 {
+  --cp-public-bg143: #f4f6f3;
+  --cp-public-ink143: #21372e;
+  --cp-public-muted143: #586b60;
+  --cp-public-border143: #d2ddd3;
+  --cp-public-green143: #365b40;
+  color-scheme: light;
+  min-height: 100vh;
+  background: var(--cp-public-bg143);
+  color: var(--cp-public-ink143);
+  font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.cp-public143.cp-home143 button { font-family: inherit; }
+.cp-public143.cp-home143 :is(button, a):focus-visible {
+  outline: 3px solid var(--cp-public-green143);
+  outline-offset: 4px;
+}
+.cp-public143.cp-home143 .cp-public-header143 {
+  background: #183b2e;
+  color: #ecf4ee;
+  border-bottom: 1px solid #426050;
+  box-shadow: 0 3px 16px rgb(24 59 46 / 8%);
+}
+.cp-public143.cp-home143 .cp-public-header-inner143 { gap: 16px; }
+.cp-public143.cp-home143 .cp-public-logo143 { flex-shrink: 0; max-width: 38%; }
+.cp-public143.cp-home143 .cp-public-header-actions143 { gap: 12px; }
+.cp-public143.cp-home143 .cp-public-brand143 { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 0; }
+.cp-public143.cp-home143 .cp-public-brand143 .cp-public-logo143 { max-width: none; }
+.cp-public143.cp-home143 .cp-public-version143 { display: inline-flex; padding: 2px 5px; border: 1px solid #9cad9f; border-radius: 5px; color: #ecf4ee; font-size: 12px; font-weight: 700; line-height: 1.4; }
+.cp-public143.cp-home143 .cp-public-header143 button {
+  min-height: 44px;
+  height: auto;
+  background: #e6efcc;
+  color: #254333;
+  border-color: #b7d6ba;
+  box-shadow: none;
+}
+.cp-public143.cp-home143 .cp-public-header143 button:hover { background: #d3e3b8; color: #254333; }
+.cp-public143.cp-home143 .cp-public-header143 button:focus-visible { outline-color: #b7d6ba; }
+.cp-public143.cp-home143 .cp-public-header143 button span[class*="bg-amber-"] { background: #365b40; color: #fff; }
+.cp-public143.cp-home143 .cp-public-main143 > section { scroll-margin-top: 112px; }
+.cp-public143.cp-home143 .cp-public-hero143 {
+  padding-top: clamp(48px, 7vw, 88px);
+  padding-bottom: clamp(48px, 7vw, 88px);
+  background: linear-gradient(160deg, #f4f6f3 10%, #e8eee6 100%);
+}
+.cp-public143.cp-home143 h1 { font-size: clamp(2rem, 5.1vw, 3.75rem); letter-spacing: -.035em; }
+.cp-public143.cp-home143 h2 { letter-spacing: -.025em; }
+.cp-public143.cp-home143 h3 { letter-spacing: -.01em; }
+.cp-public143.cp-home143 .font-black { font-weight: 800; }
+.cp-public143.cp-home143 .cp-public-stats143 { background: #e8eee6; border-color: var(--cp-public-border143); }
+.cp-public143.cp-home143 :is(.cp-public-features143, .cp-public-iphone143, .cp-public-faq143) { background: #fff; }
+.cp-public143.cp-home143 .cp-public-blacklist143 { background: #f4f6f3; }
+.cp-public143.cp-home143 .cp-public-final143 { background: #e8eee6; }
+.cp-public143.cp-home143 .cp-public-footer143 { background: #f4f6f3; border-color: var(--cp-public-border143); color: var(--cp-public-muted143); }
+
+/* Contraste da apresentação pública sobre superfícies claras. */
+.cp-public143.cp-home143 [class~="text-white"] { color: var(--cp-public-ink143); }
+.cp-public143.cp-home143 :is([class~="text-white/20"], [class~="text-white/30"], [class~="text-white/40"], [class~="text-white/50"]) { color: var(--cp-public-muted143); }
+.cp-public143.cp-home143 :is([class~="text-white/60"], [class~="text-white/70"]) { color: #496653; }
+.cp-public143.cp-home143 :is([class~="text-white/80"], [class~="text-white/90"]) { color: var(--cp-public-ink143); }
+.cp-public143.cp-home143 :is([class~="text-red-500"], [class~="text-red-400"], [class~="text-red-500/60"], [class~="text-green-400"]) { color: var(--cp-public-green143); }
+.cp-public143.cp-home143 [class*="border-white/"] { border-color: var(--cp-public-border143); }
+.cp-public143.cp-home143 :is([class*="border-green-500/"], [class*="border-red-500/"]) { border-color: #c2d3c2; }
+.cp-public143.cp-home143 :is([class~="bg-white/[0.03]"], [class~="bg-[#141414]"], [class*="bg-red-950/"]) {
+  background: #fff;
+  box-shadow: 0 4px 20px rgb(24 59 46 / 4%);
+}
+.cp-public143.cp-home143 :is([class~="bg-white/5"], [class*="bg-red-500/"], [class*="bg-green-500/"]) { background: #e8eee6; }
+.cp-public143.cp-home143 [class~="bg-green-400"] { background: #365b40; }
+.cp-public143.cp-home143 [class*="bg-gradient-to-"] { background: #fff; }
+.cp-public143.cp-home143 :is(.cp-public-features143, .cp-public-iphone143) [class*="rounded-2xl"] { border-color: var(--cp-public-border143); }
+.cp-public143.cp-home143 :is(.cp-public-features143, .cp-public-iphone143) [class*="rounded-2xl"]:hover { border-color: #9cad9f; }
+
+/* Ações mantêm destinos e eventos; só o acabamento muda. Status de risco
+   ilustrativos conservam vermelho/laranja e texto branco. */
+.cp-public143.cp-home143 :is([class~="bg-red-600"], [class~="bg-orange-600"], [class~="bg-orange-700"])[class~="text-white"] { color: #fff; }
+.cp-public143.cp-home143 :is(button, a):is([class~="bg-red-600"], [class~="bg-green-500"], [class*="bg-gradient-to-"]) {
+  background: var(--cp-public-green143);
+  color: #fff;
+  box-shadow: 0 5px 16px rgb(24 59 46 / 12%);
+}
+.cp-public143.cp-home143 :is(button, a):is([class~="bg-red-600"], [class~="bg-green-500"], [class*="bg-gradient-to-"]):hover { background: #284b3b; color: #fff; }
+.cp-public143.cp-home143 :is(button, a):is([class~="bg-red-600"], [class~="bg-green-500"], [class*="bg-gradient-to-"]):active { transform: scale(.98); }
+.cp-public143.cp-home143 button[class~="bg-white/5"] { background: #fff; color: var(--cp-public-ink143); border-color: #9cad9f; }
+.cp-public143.cp-home143 button[class~="bg-white/5"]:hover { background: #e8eee6; }
+.cp-public143.cp-home143 button[aria-pressed="true"] { background: var(--cp-public-green143); color: #fff; box-shadow: none; }
+.cp-public143.cp-home143 button[aria-pressed="false"]:hover { background: #e8eee6; color: var(--cp-public-ink143); }
+.cp-public143.cp-home143 #precos span[class~="bg-red-600"] { background: #365b40; color: #fff; box-shadow: none; }
+.cp-public143.cp-home143 .cp-public-faq143 button:hover { background: #e8eee6; }
+.cp-public143.cp-home143 :is(button, a)[class*="uppercase"] { white-space: normal; height: auto; min-height: 44px; }
+/* Cabeçalho precisa prevalecer sobre a ponte de utilities acima. */
+.cp-public143.cp-home143 .cp-public-header143 button[class~="bg-red-600"] { background: #e6efcc; color: #254333; }
+.cp-public143.cp-home143 .cp-public-header143 button[class~="bg-red-600"]:hover { background: #d3e3b8; color: #254333; }
+
+@media (max-width: 639px) {
+  .cp-public143.cp-home143 .cp-public-header-inner143 { gap: 8px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
+  .cp-public143.cp-home143 .cp-public-header-actions143 { gap: 8px; flex: 1 1 100%; width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .cp-public143.cp-home143 .cp-public-header-actions143 button { padding: 8px 10px; font-size: 12px; letter-spacing: .02em; }
+  .cp-public143.cp-home143 .cp-public-header-actions143 button > span.font-semibold { display: none; }
+  .cp-public143.cp-home143 .cp-public-logo143 { height: 40px; max-width: 30%; }
+  .cp-public143.cp-home143 .cp-public-brand143 { gap: 4px; }
+  .cp-public143.cp-home143 .cp-public-brand143 .cp-public-logo143 { width: 100px; height: 44px; max-width: none; }
+  .cp-public143.cp-home143 .cp-public-main143 > section { padding-top: 48px; padding-bottom: 48px; }
+  .cp-public143.cp-home143 #precos button[aria-pressed] { padding: 10px 12px; font-size: 12px; }
+  .cp-public143.cp-home143 #precos > div > .relative > [class*="rounded-3xl"] { padding: 28px 20px; }
+  .cp-public143.cp-home143 .cp-public-faq143 button { padding: 16px 20px; }
+  .cp-public143.cp-home143 .cp-public-final143 a { display: block; width: 100%; padding: 20px 24px; font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-public143.cp-home143 *, .cp-public143.cp-home143 *::before, .cp-public143.cp-home143 *::after { animation: none; transition: none; scroll-behavior: auto; }
+  .cp-public143.cp-home143 :is(button, a):hover, .cp-public143.cp-home143 :is(button, a):active { transform: none; }
+}

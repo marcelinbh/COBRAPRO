@@ -189,7 +189,7 @@ export default function BlacklistNova() {
             <ShieldAlert className="h-5 w-5 text-red-500" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground">Nova Inclusão na Blacklist</h1>
+            <h1 className="cp-page143-title text-xl font-bold text-foreground">Nova Inclusão na Blacklist</h1>
             <p className="text-sm text-muted-foreground">Adicionar devedor à lista compartilhada</p>
           </div>
         </div>

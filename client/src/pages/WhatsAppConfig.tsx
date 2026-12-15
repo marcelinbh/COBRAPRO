@@ -229,7 +229,7 @@ export default function WhatsAppConfig() {
             <Smartphone className="h-5 w-5 text-green-500" />
           </div>
           <div>
-            <h1 className="text-xl font-bold">WhatsApp</h1>
+            <h1 className="cp-page143-title text-xl font-bold">WhatsApp</h1>
             <p className="text-sm text-muted-foreground">{t('whatsapp.connectWhatsapp')}</p>
           </div>
         </div>

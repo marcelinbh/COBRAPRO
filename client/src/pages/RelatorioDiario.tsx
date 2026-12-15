@@ -67,7 +67,7 @@ export default function RelatorioDiario() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <h1 className="cp-page143-title text-2xl font-bold text-foreground flex items-center gap-2">
             <BarChart3 className="w-7 h-7 text-primary" />
             Relatório Diário
           </h1>

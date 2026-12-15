@@ -79,7 +79,7 @@ export default function Reparcelamento() {
   }
   if(!visible)return <main className="p-6"><p>Conferindo sessão da empresa atual...</p></main>;
   return <main className="p-6 space-y-5 max-w-4xl">
-    <h1 className="text-2xl font-semibold">Reparcelamento</h1>
+    <h1 className="cp-page143-title text-2xl font-semibold">Reparcelamento</h1>
     <ReparcelamentoAtual47 key={`${owner}:${contratoInicial ?? ""}`} owner={owner!} permitido={!pending} contratoInicial={contratoInicial}/>
     <h2 className="text-xl font-semibold">Legado43 — fluxo separado</h2>
     <p>O fluxo43 permanece restrito ao legado inteiramente aberto; nenhum fallback atual25 para origem21 ou43.</p>

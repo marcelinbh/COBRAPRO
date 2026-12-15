@@ -162,7 +162,7 @@ export default function AdminLoginLogs() {
 
   return (
     <DashboardLayout>
-      <div className="p-4 md:p-6 space-y-6">
+      <div className="cp-page143 p-4 md:p-6 space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -170,7 +170,7 @@ export default function AdminLoginLogs() {
               <Shield className="h-6 w-6 text-red-400" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-foreground">Logs de Acesso</h1>
+              <h1 className="cp-page143-title text-xl font-bold text-foreground">Logs de Acesso</h1>
               <p className="text-sm text-muted-foreground">
                 Rastreamento de IP, localização e dispositivo por login
               </p>

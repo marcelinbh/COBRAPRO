@@ -16,6 +16,8 @@ import { statusCalendarioParcela } from "../../../shared/parcelasCalendar";
 import { useLocation, useSearch } from "wouter";
 import { RecebimentoValidado } from "@/components/RecebimentoValidado";
 import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
+import { TriagemAgenda143 } from "@/components/TriagemAgenda143";
+import { resumirTriagemAgenda143, rotulosTriagemAgenda143 } from "@/lib/triagemAgenda143";
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -61,7 +63,10 @@ export function mensagemCalendario(parcela: Parcela, hoje = dataHojeBrasilia()):
 }
 
 export default function Calendario() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Ownership143: agenda — textos locais PT/ES, sem alteração do catálogo global.
+  const idiomaTriagem143 = i18n?.resolvedLanguage ?? i18n?.language;
+  const textosTriagem143 = rotulosTriagemAgenda143(idiomaTriagem143);
   const hoje = dataHojeBrasilia();
   const [anoHoje, mesHoje, diaHoje] = hoje.split("-").map(Number);
   const [mes, setMes] = useState(mesHoje - 1);
@@ -229,6 +234,36 @@ export default function Calendario() {
     ? (parcelasPorDia.get(chaveCalendario(ano, mes, diaSelecionado)) ?? [])
     : [];
 
+  // Ownership143: usa as mesmas referências B já filtradas (arquivo AND cobrador).
+  // Semanal cruza mês/ano; seleção de dia restringe o período, nunca o substitui.
+  const diasTriagem143 = new Set(diasSemana.map(d => d.toISOString().slice(0, 10)));
+  const periodoTriagem143 = modo === 'semanal'
+    ? Array.from(parcelasPorDia.entries()).filter(([data]) => diasTriagem143.has(data)).flatMap(([, ps]) => ps)
+    : parcelasMes;
+  const diaTriagem143 = diaSelecionado === null ? null : chaveCalendario(ano, mes, diaSelecionado);
+  const recorteTriagem143 = diaTriagem143 === null ? periodoTriagem143
+    : periodoTriagem143.filter(p => dataVencimentoCivil(p.dataVencimento) === diaTriagem143);
+  const busyTriagem143 = isFetching || coletoresQuery.isFetching || coletoresQuery.isLoading || coletoresQuery.isPending;
+  const erroTriagem143 = leituraNaoConfirmada109 || !!coletoresQuery.error || coletoresQuery.isError;
+  const resumoTriagem143 = resumirTriagemAgenda143(recorteTriagem143, {
+    pronta, carregando: busyTriagem143, erro: erroTriagem143,
+    filtroBloqueado: filtroKoletorBloqueado, parcial, hoje,
+  });
+  const nomePeriodoTriagem143 = modo === 'semanal'
+    ? `${textosTriagem143.semanal} ${formatarData(diasSemana[0].toISOString().slice(0, 10))} — ${formatarData(diasSemana[6].toISOString().slice(0, 10))}`
+    : `${textosTriagem143.mensal} ${String(mes + 1).padStart(2, '0')}/${ano}`;
+  const nomeRecorteTriagem143 = `${nomePeriodoTriagem143}${diaTriagem143 ? ` AND ${textosTriagem143.dia} ${formatarData(diaTriagem143)}` : ''} · ${textosTriagem143[arquivo]} · ${textosTriagem143.cobrador}: ${filtroKoletor === 'todos' ? textosTriagem143.todos : `#${filtroKoletor}`}`;
+  const conferirDiaTriagem143 = (dia: string) => {
+    if (!atual() || busyTriagem143 || erroTriagem143 || filtroKoletorBloqueado || resumoTriagem143.estado !== 'pronto') return;
+    if (!Object.values(resumoTriagem143.dias).includes(dia)) return;
+    const [novoAno, novoMes, novoDia] = dia.split('-').map(Number);
+    if (novoMes - 1 === mes && novoAno === ano) selecionarDia(novoDia);
+    else if (modo === 'semanal' && diasTriagem143.has(dia)) {
+      // Mesma seleção/navegação do clique semanal existente; revoga antes de mudar.
+      revogar(); setMes(novoMes - 1); setAno(novoAno); setDiaSelecionado(novoDia);
+    }
+  };
+
   const statusBadge = (status: string) => {
     if (status === 'cancelada') return <Badge variant="secondary">Cancelada</Badge>;
     if (status === 'renovada') return <Badge variant="secondary">Principal transferido</Badge>;
@@ -322,6 +357,7 @@ export default function Calendario() {
         {(['operacional', 'historico', 'todos'] as const).map(a => <Button key={a} aria-pressed={arquivo === a} variant={arquivo === a ? 'default' : 'outline'} onClick={() => trocarArquivo(a)}>{a === 'operacional' ? 'Operacionais' : a === 'historico' ? 'Histórico' : 'Todos'}</Button>)}
       </div>
       {filtroKoletorBloqueado && <p role="alert">Filtro por cobrador não comprovável sem metadados B validados91; B não será exibido sob esse critério. Isso não é vazio confirmado. Selecione Todos. Nenhum vínculo foi inferido.</p>}
+      <TriagemAgenda143 resumo={resumoTriagem143} recorte={nomeRecorteTriagem143} idioma={idiomaTriagem143} busy={busyTriagem143} onConferirDia={conferirDiaTriagem143} />
       <p className="text-xs text-muted-foreground">{REFERENCIA51}</p>
       {estadoMes?.desconhecido && parcelasMes.length === 0 && <p role="status">Sem B comprovado correspondente ao mês/filtro. Não é vazio confirmado; datas e correspondência de A são desconhecidas.</p>}
       {estadoMes?.vazioConfirmado && <p role="status">{cobertura!.coverage.scopedParcelas === 0 ? 'Escopo comprovado sem parcelas.' : 'Nenhuma parcela comprovada correspondente ao mês/filtro.'}</p>}
@@ -578,7 +614,7 @@ export default function Calendario() {
                           <div className="flex items-center gap-2">
                             {statusBadge(statusParcela51(p))}{arquivada51(p) && <Badge variant="secondary">Arquivada</Badge>}
                             {parcelaAberta51(p) && (
-                              <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => abrirWhatsApp(p)}>
+                              <Button size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label={textosTriagem143.abrirWhatsApp} title={`${textosTriagem143.abrirWhatsApp}. ${textosTriagem143.semEnvio}`} onClick={() => abrirWhatsApp(p)}>
                                 <MessageCircle className="h-3 w-3 text-success" />
                               </Button>
                             )}
@@ -630,9 +666,10 @@ export default function Calendario() {
                     }}
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
-                    Enviar WhatsApp para todos ({parcelasDiaSelecionado.filter((p: Parcela) => parcelaAberta51(p)).length} pendentes B)
+                    {textosTriagem143.abrirTodos} ({parcelasDiaSelecionado.filter((p: Parcela) => parcelaAberta51(p)).length} {textosTriagem143.abertasB})
                   </button>
                 )}
+                {parcelasDiaSelecionado.some((p: Parcela) => parcelaAberta51(p)) && <p className="text-xs text-muted-foreground">{textosTriagem143.semEnvio}</p>}
                 {parcelasDiaSelecionado.map((p: Parcela) => (
                   <div key={`${dadosEpoch.epoch}:${p.id}`} onClickCapture={e => { if (!atual()) { e.preventDefault(); e.stopPropagation(); } }} className="p-2 rounded-lg border border-border bg-muted/10 space-y-1.5">
                     <div className="flex items-center justify-between">
@@ -651,7 +688,7 @@ export default function Calendario() {
                           className="flex-1 h-6 text-[10px] gap-1"
                           onClick={() => abrirWhatsApp(p)}
                         >
-                          <MessageCircle className="h-3 w-3" /> WhatsApp
+                          <MessageCircle className="h-3 w-3" /> {textosTriagem143.abrirWhatsApp}
                         </Button>}
                         {Number.isInteger(p.contratoId) && p.contratoId > 0 && Number.isInteger(p.id) && p.id > 0
                           ? <RecebimentoValidado key={`${dadosEpoch.epoch}:${p.id}`} contratoId={p.contratoId} parcelaId={p.id} permitirRenovacao revalidarSessaoAoMontar={false} onSuccess={() => { if (atual()) void refetch(); }} />

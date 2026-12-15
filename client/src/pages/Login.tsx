@@ -10,6 +10,10 @@ import { PRAZO_OBSERVACAO109_MS } from "@/lib/observacoesDisponibilidade109";
 import { toast } from "sonner";
 import { Eye, EyeOff, Lock, Mail, Infinity, Clock, Zap, BarChart3 } from "lucide-react";
 
+// Ownership143: login — somente apresentação; autenticação própria preservada.
+import { useTheme } from "@/contexts/ThemeContext";
+import "./loginVisual143.css";
+
 const LOGIN_TIMEOUT_MS = 15_000;
 const LOGIN_UNAVAILABLE_MESSAGE = "Não foi possível confirmar o resultado da tentativa de acesso. Isso não confirma que a conta não existe ou foi perdida. Verifique o estado da sessão; este aviso não orienta reenviar as credenciais.";
 
@@ -56,7 +60,8 @@ function isLoginSuccess(data: unknown): boolean {
 }
 
 export default function Login() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { theme } = useTheme();
   const { isAuthenticated, loading, error, refresh } = useAuth();
   const [, setLocation] = useLocation();
   const [showPassword, setShowPassword] = useState(false);
@@ -114,38 +119,35 @@ export default function Login() {
     : error ? "sessao" : loading && esperaSessao ? "espera" : null;
 
   return (
-    <div className="min-h-screen flex bg-[#0A0A0A]">
+    <div className="cp-public143 cp-login143" data-login-theme143={theme}>
 
       {/* ── LADO ESQUERDO ─────────────────────────────────────────────────── */}
-      <div
-        className="hidden md:flex flex-col justify-between w-1/2 p-12 relative overflow-hidden"
-        style={{
-          background: "radial-gradient(ellipse at 20% 50%, #0d2b1a 0%, #050f0a 60%, #000 100%)",
-        }}
-      >
+      <aside className="cp-login-brand-panel143">
         {/* Logo */}
         <div>
-          <a href="/" className="inline-block">
-            <img
+          <a href="/" className="cp-login-brand-link143" aria-label={t('login.backToHome')}>
+            <span className="cp-login-logo143"><img
               src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
               alt="CobraPro"
-              className="h-10 w-auto object-contain"
-            />
+              width={2048}
+              height={1143}
+            /></span>
+            <span className="cp-login-version143">2.0</span>
           </a>
         </div>
 
         {/* Conteúdo central */}
-        <div>
-          <h1 className="text-4xl font-black text-white leading-tight mb-3">
+        <div className="cp-login-hero143">
+          <h2 className="cp-login-hero-title143">
             {t('login.heroTitle')}<br />
-            <span className="text-green-400">{t('login.heroHighlight')}</span>
-          </h1>
-          <p className="text-white/50 text-base mb-10">
+            <span>{t('login.heroHighlight')}</span>
+          </h2>
+          <p className="cp-login-hero-description143">
             {t('login.heroSubtitle')}
           </p>
 
           {/* Stats grid */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="cp-login-stats143">
             {[
               { icon: <Infinity className="w-5 h-5 text-green-400" />, value: "∞", label: t('login.activeClients') },
               { icon: <BarChart3 className="w-5 h-5 text-green-400" />, value: "12+", label: t('login.availableModules') },
@@ -154,17 +156,18 @@ export default function Login() {
             ].map((item, i) => (
               <div
                 key={i}
-                className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-4 hover:border-green-500/20 transition-colors"
+                className="cp-login-stat143"
               >
+                <span className="cp-login-stat-icon143" aria-hidden="true">{item.icon}</span>
                 {item.value ? (
                   <>
-                    <div className="text-green-400 font-black text-xl mb-0.5">{item.value}</div>
-                    <div className="text-white/40 text-xs">{item.label}</div>
+                    <div className="cp-login-stat-value143">{item.value}</div>
+                    <div className="cp-login-stat-label143">{item.label}</div>
                   </>
                 ) : (
                   <>
-                    <div className="text-green-400 font-black text-base mb-0.5">{item.title}</div>
-                    <div className="text-white/40 text-xs">{item.label}</div>
+                    <div className="cp-login-stat-title143">{item.title}</div>
+                    <div className="cp-login-stat-label143">{item.label}</div>
                   </>
                 )}
               </div>
@@ -173,40 +176,39 @@ export default function Login() {
         </div>
 
         {/* Footer */}
-        <div className="text-white/20 text-xs">
+        <div className="cp-login-copyright143">
           {t('login.copyright')}
         </div>
 
-        {/* Decoração de fundo */}
-        <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-green-500/5 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/3 -right-10 w-40 h-40 bg-green-500/5 rounded-full blur-2xl pointer-events-none" />
-      </div>
+      </aside>
 
       {/* ── LADO DIREITO ──────────────────────────────────────────────────── */}
-      <div className="flex-1 flex items-center justify-center p-8 bg-[#0f0f0f]">
-        <div className="w-full max-w-md">
+      <main className="cp-login-main143">
+        <div className="cp-login-content143">
 
           {/* Logo mobile */}
-          <div className="md:hidden mb-8 text-center">
-            <a href="/">
-              <img
+          <div className="cp-login-mobile-brand143">
+            <a href="/" className="cp-login-brand-link143" aria-label={t('login.backToHome')}>
+              <span className="cp-login-logo143"><img
                 src="https://d2xsxph8kpxj0f.cloudfront.net/310519663380431118/BkqW4WQ4ndZHJQHLtTMfxv/cobrapro-logo_ca1f0d34.webp"
                 alt="CobraPro"
-                className="h-10 w-auto object-contain mx-auto"
-              />
+                width={2048}
+                height={1143}
+              /></span>
+              <span className="cp-login-version143">2.0</span>
             </a>
           </div>
 
-          <div className="bg-[#161616] border border-white/8 rounded-2xl p-8 shadow-2xl">
-            <h2 className="text-2xl font-bold text-white mb-1">{t('login.enterPlatform')}</h2>
-            <p className="text-white/40 text-sm mb-7">
+          <div className="cp-login-card143">
+            <h1 id="cp-login-title143" className="cp-login-title143">{t('login.enterPlatform')}</h1>
+            <p className="cp-login-description143">
               {t('login.useCredentials109', { defaultValue: 'Use seu e-mail e sua senha de acesso' })}
             </p>
 
             {tipoObservacao ? (
-              <div>
+              <div className="cp-login-observation143">
                 <ObservacaoDisponibilidade109 tipo={tipoObservacao} compacta />
-                <p role="status" className="text-white/60 text-sm mb-3">
+                <p role="status" className="cp-login-status143">
                   {observacaoLogin === "resultado"
                     ? t('login.resultadoNaoConfirmado109', { defaultValue: LOGIN_UNAVAILABLE_MESSAGE })
                     : error
@@ -214,67 +216,78 @@ export default function Login() {
                       : t('login.esperaSessao109', { defaultValue: 'Ainda verificando a sessão. A demora não confirma falha nem encerramento do acesso; aguarde o resultado da verificação.' })}
                 </p>
                 {(observacaoLogin === "resultado" || error) && (
-                  <Button type="button" variant="outline" onClick={refresh} disabled={loading || submitting} className="mb-4">
+                  <Button type="button" variant="outline" onClick={refresh} disabled={loading || submitting} className="cp-login-refresh143">
                     {t('login.reconsultarSessao109', { defaultValue: 'Reconsultar sessão (somente leitura)' })}
                   </Button>
                 )}
               </div>
             ) : <ObservacaoConsultas109 />}
             {observacaoLogin === "credenciais" && (
-              <p role="status" className="text-white/60 text-sm mb-4">
+              <p role="status" className="cp-login-status143">
                 {t('login.conferirCredenciais109', { defaultValue: 'Confira o e-mail e a senha; se necessário, use “Esqueceu a senha?”. Esta resposta não confirma que a conta não existe ou foi perdida.' })}
               </p>
             )}
             {observacaoLogin === "endereco" && (
-              <p role="status" className="text-white/60 text-sm mb-4">
+              <p role="status" className="cp-login-status143">
                 {t('login.conferirEndereco109', { defaultValue: 'Esta resposta não confirma bloqueio da conta. Confira se está no endereço oficial https://cobrapro.online.' })}
               </p>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="cp-login-form143" aria-labelledby="cp-login-title143" aria-busy={submitting}>
               {/* Email */}
               <div>
-                <Label className="text-white/60 text-sm mb-1.5 block">{t('login.emailLabel')}</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                <Label htmlFor="cp-login-email143" className="cp-login-label143">{t('login.emailLabel')}</Label>
+                <div className="cp-login-field143">
+                  <Mail className="cp-login-field-icon143" aria-hidden="true" />
                   <Input
+                    id="cp-login-email143"
+                    name="email"
+                    autoComplete="username"
                     type="email"
                     placeholder="seu@email.com"
                     value={form.email}
                     onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                     required
-                    className="bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-green-500/50 pl-10 h-12"
+                    className="cp-login-input143"
                   />
                 </div>
               </div>
 
               {/* Senha */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <Label className="text-white/60 text-sm">{t('login.passwordLabel')}</Label>
+                <div className="cp-login-password-header143">
+                  <Label htmlFor="cp-login-password143" className="cp-login-label143">{t('login.passwordLabel')}</Label>
                   <a
                     href="/recuperar-senha"
-                    className="text-green-400 text-xs hover:text-green-300 transition-colors"
+                    className="cp-login-forgot143"
                   >
                     {t('login.forgotPassword')}
                   </a>
                 </div>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                <div className="cp-login-field143">
+                  <Lock className="cp-login-field-icon143" aria-hidden="true" />
                   <Input
+                    id="cp-login-password143"
+                    name="password"
+                    autoComplete="current-password"
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     value={form.password}
                     onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                     required
-                    className="bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-green-500/50 pl-10 pr-10 h-12"
+                    className="cp-login-input143 cp-login-password143"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
+                    className="cp-login-password-toggle143"
+                    aria-controls="cp-login-password143"
+                    aria-pressed={showPassword}
+                    aria-label={i18n.language.toLowerCase().startsWith('es')
+                      ? (showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña')
+                      : (showPassword ? 'Ocultar senha' : 'Mostrar senha')}
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
@@ -283,11 +296,11 @@ export default function Login() {
               <Button
                 type="submit"
                 disabled={submitting}
-                className="w-full bg-green-500 hover:bg-green-400 text-black font-bold text-base h-12 rounded-xl mt-2 transition-all hover:scale-[1.01]"
+                className="cp-login-submit143"
               >
                 {submitting ? (
                   <span className="flex items-center gap-2">
-                    <span className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                    <span className="cp-login-spinner143" aria-hidden="true" />
                     {t('login.signingIn')}
                   </span>
                 ) : (
@@ -297,21 +310,21 @@ export default function Login() {
             </form>
 
             {/* Info box */}
-            <div className="mt-5 bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-              <p className="text-white/30 text-xs leading-relaxed">
+            <div className="cp-login-info143">
+              <p>
                 {t('login.credentialsInfo109', { defaultValue: 'Se recebeu credenciais por e-mail, confira também a caixa de spam. Se não lembrar a senha, use “Esqueceu a senha?”.' })}
               </p>
             </div>
 
             {/* Voltar */}
-            <div className="mt-5 text-center">
-              <a href="/" className="text-white/20 hover:text-white/50 text-sm transition-colors">
+            <div className="cp-login-back143">
+              <a href="/" className="cp-login-home-link143">
                 {t('login.backToHome')}
               </a>
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

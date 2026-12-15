@@ -196,3 +196,81 @@
     transition: transform 0.1s ease, opacity 0.1s ease;
   }
 }
+
+/* WIDEVISUAL12: workspace only; original tokens and stylesheet remain intact. */
+/* Pair legacy headings/descriptions with light surfaces, never white CTA text. */
+html[data-workspace130="light"] .cp-shell129 main h1.text-white {
+  color: var(--workspace130-foreground);
+}
+html[data-workspace130="light"] .cp-shell129 main :is(.text-gray-400, .text-gray-500) {
+  color: var(--color-gray-700);
+}
+/* Explicit semantic utilities retain their hue; dark theme is not recolored. */
+html[data-workspace130="light"] .cp-shell129 main :is(.text-red-400, .text-red-500) { color: var(--color-red-700); }
+html[data-workspace130="light"] .cp-shell129 main :is(.text-green-400, .text-green-500) { color: var(--color-green-700); }
+html[data-workspace130="light"] .cp-shell129 main :is(.text-emerald-400, .text-emerald-500) { color: var(--color-emerald-700); }
+html[data-workspace130="light"] .cp-shell129 main :is(.text-amber-400, .text-amber-500) { color: var(--color-amber-800); }
+html[data-workspace130="light"] .cp-shell129 main :is(.text-yellow-400, .text-yellow-500) { color: var(--color-yellow-800); }
+html[data-workspace130="light"] .cp-shell129 main :is(.text-orange-400, .text-orange-500) { color: var(--color-orange-800); }
+html[data-workspace130="light"] .cp-shell129 main :is(.text-blue-400, .text-blue-500) { color: var(--color-blue-700); }
+html[data-workspace130="light"] .cp-shell129 main :is(.text-purple-400, .text-purple-500) { color: var(--color-purple-700); }
+/* Only textual availability notices and outline tabs, not score branches. */
+html[data-workspace130="light"] .cp-shell129 main p.text-warning { color: var(--color-amber-800); }
+html[data-workspace130="light"] .cp-shell129 main button.text-primary:not([class*="bg-primary"]) { color: var(--color-red-700); }
+/* Solid CTAs with explicit utility backgrounds: preserve white and action hue. */
+html[data-workspace130="light"] .cp-shell129 main :is(button, a[href]).text-white:is(.bg-green-500, .bg-green-600) {
+  background-color: var(--color-green-700);
+}
+html[data-workspace130="light"] .cp-shell129 main :is(button, a[href]).text-white:is(.bg-emerald-500, .bg-emerald-600) {
+  background-color: var(--color-emerald-700);
+}
+html[data-workspace130="light"] .cp-shell129 main :is(button, a[href]).bg-red-600 {
+  background-color: var(--color-red-700);
+}
+/* Native content anchors/buttons only: no sidebar, breadcrumb or drag regions. */
+html[data-workspace130] .cp-shell129 main a[href]:not([data-slot="breadcrumb-link"]):not([data-sidebar]):not(nav[aria-label="breadcrumb"] a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+html[data-workspace130] .cp-shell129 main button:not([role="switch"]):not([role="checkbox"]):not([role="radio"]) {
+  min-height: 44px;
+  min-width: 44px;
+}
+/* Real Radix root hitbox; original 32x18.4 track and 16px thumb/translation.
+   Transparent border is clickable; background stays state-controlled and clipped
+   to its original track. Existing focus ring remains, with no fake overlay. */
+html[data-workspace130] .cp-shell129 main button[data-slot="switch"][role="switch"] {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-width: 12.8px 6px;
+  border-color: transparent;
+  padding: 1px;
+  background-clip: padding-box;
+}
+
+/* Curvatura13: raios externos compensam as bordas transparentes para preservar a cápsula interna de raio 9.2px. */
+html[data-workspace130] .cp-shell129 main button[data-slot="switch"][role="switch"] {
+  border-radius: 15.2px / 22px;
+}
+
+/* VISUAL14: contraste restante, sem tokens, handlers ou estados novos. */
+html[data-workspace130="light"] .cp-shell129 main h1.text-white + p.text-slate-400 {
+  color: var(--color-slate-700);
+}
+html[data-workspace130="dark"] .cp-shell129 main button.text-primary:not([class*="bg-primary"]) {
+  color: var(--color-red-300);
+}
+html[data-workspace130="dark"] .cp-shell129 main :is(button, a[href]).text-white:is(.bg-green-500, .bg-green-600) {
+  background-color: var(--color-green-700);
+}
+html[data-workspace130="dark"] .cp-shell129 main :is(button, a[href]).text-white:is(.bg-emerald-500, .bg-emerald-600) {
+  background-color: var(--color-emerald-700);
+}
+html[data-workspace130="dark"] .cp-shell129 main :is(button, a[href]).bg-red-600 {
+  background-color: var(--color-red-700);
+}

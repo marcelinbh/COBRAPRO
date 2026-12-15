@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
 import { ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
 import AutocadastroClientes122 from "@/components/AutocadastroClientes122";
+import { ResumoDocumentos143 } from "@/components/ResumoDocumentos143";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -599,6 +600,18 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
         {/* Conteúdo */}
         <div className="cp-client140-body space-y-4">
           <p className="text-sm text-muted-foreground">Só o nome é obrigatório. Endereço e documentos são opcionais. Você pode salvar em qualquer aba.</p>
+          {/* Ownership143: documentos. Usa somente o snapshot e a lista local guardados pelo estado125. */}
+          {aba !== "documentos" && (
+            <ResumoDocumentos143
+              documentos={documentosNaoInterpretaveis ? null : documentos}
+              fonteConfirmada={snapshotVisivel125 && sessaoPronta125 && ownerCompativel125}
+              resultadoNaoConfirmado={resultadoNaoConfirmado || falhaAposSalvar}
+              emAndamento={isPending || uploadingDoc}
+              rascunho={!isEdit || documentosAlterados}
+              onAbrir={() => { if (geracaoValida125()) setAba("documentos"); }}
+              atalhoDesabilitado={!snapshotVisivel125 || !sessaoPronta125 || !ownerCompativel125}
+            />
+          )}
           {resultadoNaoConfirmado ? <ObservacaoDisponibilidade109 tipo="operacao" compacta /> : documentosNaoInterpretaveis ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}
           {(isPending || uploadingFoto || uploadingDoc || resultadoNaoConfirmado) && (
             <p className="text-xs text-muted-foreground" role="status">Aguarde a resposta ou confira o cadastro e os anexos por leitura antes de repetir. O resultado pode não estar confirmado; este aviso não autoriza reenvio.</p>
@@ -1031,7 +1044,7 @@ export default function Clientes() {
             <Upload className="h-4 w-4" />
             {t('clients.importCSV')}
           </Button>
-          <Button className="gap-2 bg-green-600 hover:bg-green-700" onClick={() => { setClienteEditar(null); setShowNovoModal(true); }}>
+          <Button className="gap-2 bg-green-700 hover:bg-green-800" onClick={() => { setClienteEditar(null); setShowNovoModal(true); }}>
             <Plus className="h-4 w-4" />
             {t('clients.newClient')}
           </Button>
@@ -1113,7 +1126,7 @@ export default function Clientes() {
                   <td colSpan={7} className="px-6 py-8 text-center">
                     <User className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
                     <p className="text-muted-foreground">{clientes.length > 0 ? "Nenhum cliente corresponde à busca ou aos filtros; revise-os." : "Nenhum cliente retornado no escopo desta consulta da conta atual. Isso não indica perda de registros."}</p>
-                    <Button className="mt-4 gap-2 bg-green-600 hover:bg-green-700" onClick={() => { setClienteEditar(null); setShowNovoModal(true); }}>
+                    <Button className="mt-4 gap-2 bg-green-700 hover:bg-green-800" onClick={() => { setClienteEditar(null); setShowNovoModal(true); }}>
                       <Plus className="h-4 w-4" /> {clientes.length > 0 ? "Cadastrar cliente" : t('clients.registerFirstClient')}
                     </Button>
                   </td>

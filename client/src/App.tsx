@@ -1,10 +1,12 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
+import "./styles/pages143.css"; // Ownership143: visual; apresentação somente.
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import DashboardLayout from "./components/DashboardLayout";
+import AuthRetention143 from "./components/AuthRetention143"; // Opt-in: somente ficha143.
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
@@ -132,7 +134,7 @@ const VeiculosPage = () => <DashboardLayout><Veiculos /></DashboardLayout>;
 const BackupPage = () => <DashboardLayout><Backup /></DashboardLayout>;
 const InstallPage = () => <Install />;
 const AnaliseRiscoPage = () => <DashboardLayout><AnaliseRisco /></DashboardLayout>;
-const EmprestimoDetalhesPage = () => <DashboardLayout><EmprestimoDetalhes /></DashboardLayout>;
+const EmprestimoDetalhesPage = () => <AuthRetention143><EmprestimoDetalhes /></AuthRetention143>;
 const VendasTelefonePage = () => <VendasTelefone />;
 const AssinaturasPage = () => <DashboardLayout><Assinaturas /></DashboardLayout>;
 const WhatsAppConfigPage = () => <DashboardLayout><WhatsAppConfig /></DashboardLayout>;

@@ -463,7 +463,7 @@ export default function Parcelas() {
       )}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-3xl text-foreground tracking-wide">{t('installments.title')}</h1>
+          <h1 className="cp-page143-title font-display text-3xl text-foreground tracking-wide">{t('installments.title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">{filtradas?.length ?? 0} {t('installments.installments')} validadas exibidas{parcial ? ' · leitura parcial' : ''}</p>
         </div>
         <div className="flex gap-2">

@@ -108,7 +108,7 @@ export default function Relatorios() {
   }
 
   return <div className="space-y-6">
-    <div className="flex flex-wrap justify-between gap-3"><div><h1 className="font-display text-3xl">{t("reports.title").toUpperCase()}</h1><p className="text-sm text-muted-foreground">Relatório somente leitura. Calendário civil de Brasília, independente do navegador.</p></div>
+    <div className="flex flex-wrap justify-between gap-3"><div><h1 className="cp-page143-title font-display text-3xl">{t("reports.title").toUpperCase()}</h1><p className="text-sm text-muted-foreground">Relatório somente leitura. Calendário civil de Brasília, independente do navegador.</p></div>
       <Button onClick={exportarRelatorioPDF} disabled={!exportavel} className="gap-2"><Download className="h-4 w-4" />Exportar Relatório PDF</Button></div>
     <Card><CardContent className="p-4 grid sm:grid-cols-3 gap-4">
       <div><Label>Data inicial (Brasília)</Label><Input type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)} /></div>

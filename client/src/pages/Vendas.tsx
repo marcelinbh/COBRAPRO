@@ -167,7 +167,7 @@ export default function Vendas() {
         <div className="flex min-w-0 items-center gap-3">
           <div className="shrink-0 p-2 rounded-lg bg-purple-500/10"><ShoppingBag className="h-6 w-6 text-purple-400" /></div>
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-foreground">{t('sales.productSales')}</h1>
+            <h1 className="cp-page143-title text-2xl font-bold text-foreground">{t('sales.productSales')}</h1>
             <p className="text-sm text-muted-foreground">Catálogo de produtos e estoque cadastrado</p>
           </div>
         </div>

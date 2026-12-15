@@ -236,7 +236,7 @@ export default function MeuPerfil() {
       {/* Header do perfil */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Meu Perfil</h1>
+          <h1 className="cp-page143-title text-2xl font-bold text-foreground">Meu Perfil</h1>
           <p className="text-sm text-muted-foreground">{t('profile.accountInfo')}</p>
         </div>
         {!editando ? (

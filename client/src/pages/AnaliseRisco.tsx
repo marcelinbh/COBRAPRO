@@ -106,7 +106,7 @@ export default function AnaliseRisco() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold">Análise de Risco de Crédito</h1>
+        <h1 className="cp-page143-title text-3xl font-bold">Análise de Risco de Crédito</h1>
         <p className="text-muted-foreground mt-2">
           Avaliação automática de risco baseada no Score de cada cliente
         </p>

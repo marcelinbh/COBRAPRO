@@ -260,7 +260,7 @@ export default function Configuracoes() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="font-display text-3xl text-foreground tracking-wide">CONFIGURAÇÕES</h1>
+        <h1 className="cp-page143-title font-display text-3xl text-foreground tracking-wide">CONFIGURAÇÕES</h1>
         <p className="text-sm text-muted-foreground mt-1">Parâmetros do sistema CobraPro</p>
       </div>
 
