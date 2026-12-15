@@ -13,6 +13,8 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ObservacaoConsultas109, ObservacaoDisponibilidade109 } from "@/components/ObservacaoDisponibilidade109";
+import { LeituraDashboard142 } from "@/components/LeituraDashboard142";
+import { resumirLeituraDashboard142 } from "@/lib/leituraDashboard142";
 import { useLocation } from "wouter";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar
@@ -256,6 +258,24 @@ export function DashboardConteudo108({ owner, somenteConfirmados112 = false }: {
           </Button>
         </div>
       </div>
+
+      {somenteConfirmados112 && gestor && <LeituraDashboard142
+        idioma={/^es(?:[-_]|$)/i.test(i18n.language) ? 'es' : 'pt'}
+        leitura={resumirLeituraDashboard142({
+          owner,
+          carteiraEmConferencia: carteiraLoading,
+          carteiraFalhou,
+          carteira: carteira ? {
+            version: carteira.version,
+            userId: carteira.userId,
+            dataReferencia: carteira.dataReferencia,
+            coverage: { complete: carteira.coverage.complete },
+          } : undefined,
+          caixaEmConferencia: caixaLoading,
+          caixaFalhou,
+          caixaConfirmado: !!caixa,
+        })}
+      />}
 
       {relatorioDiarioMutation.isPending && <p role="status" className="text-sm text-warning">Aguardando a resposta da geração da prévia do relatório. O resultado ainda não está confirmado; este aviso não cancela nem repete a solicitação.</p>}
       {relatorioDiarioMutation.isError && <div role="status" className="text-sm text-warning">
