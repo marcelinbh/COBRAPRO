@@ -1,4 +1,5 @@
 'use client';
+import "@/components/cliente140.css";
 import { useTranslation } from 'react-i18next';
 import { textoSeguroParaPlanilha } from "@/lib/spreadsheetSafety";
 import { useState, useRef, useLayoutEffect } from "react";
@@ -566,9 +567,10 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && fecharModal125()}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-hidden flex flex-col p-0">
-        <DialogHeader className="px-6 pt-6 pb-0">
+      <DialogContent className="cp-client140">
+        <DialogHeader className="cp-client140-header">
           <DialogTitle>{isEdit ? t('clients.editClient') : t('clients.newClient')}</DialogTitle>
+          <p className="cp-client140-intro text-muted-foreground">Nome e contato primeiro. Complete o restante quando precisar.</p>
         </DialogHeader>
 
         {!snapshotVisivel125 ? (
@@ -578,24 +580,25 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
           </div>
         ) : <>
         {/* Abas */}
-        <div className="flex border-b border-border mx-6 mt-4">
+        <div className="cp-client140-tabs">
           {(["dados", "endereco", "documentos"] as const).map((a) => (
             <button
               key={a}
               onClick={() => { if (geracaoValida125()) setAba(a); }}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${aba === a ? "border-green-500 text-green-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              className={`cp-client140-tab transition-colors ${aba === a ? "cp-client140-tab-active" : "text-muted-foreground hover:text-foreground"}`}
+              aria-current={aba === a ? "page" : undefined}
             >
               {a === "dados" && <User className="h-3.5 w-3.5" />}
               {a === "endereco" && <MapPin className="h-3.5 w-3.5" />}
               {a === "documentos" && <FileText className="h-3.5 w-3.5" />}
-              {a === "dados" ? "Dados Pessoais" : a === "endereco" ? t('clients.address') : "Documentos"}
+              {a === "dados" ? "Dados" : a === "endereco" ? t('clients.address') : "Documentos"}
             </button>
           ))}
         </div>
 
         {/* Conteúdo */}
-        <div className="flex-1 overflow-y-auto min-h-0 px-6 py-4 space-y-4">
-          <p className="text-xs text-muted-foreground">Você pode concluir em qualquer aba. Endereço e documentos são opcionais.</p>
+        <div className="cp-client140-body space-y-4">
+          <p className="text-sm text-muted-foreground">Só o nome é obrigatório. Endereço e documentos são opcionais. Você pode salvar em qualquer aba.</p>
           {resultadoNaoConfirmado ? <ObservacaoDisponibilidade109 tipo="operacao" compacta /> : documentosNaoInterpretaveis ? <ObservacaoDisponibilidade109 tipo="arquivo" compacta /> : null}
           {(isPending || uploadingFoto || uploadingDoc || resultadoNaoConfirmado) && (
             <p className="text-xs text-muted-foreground" role="status">Aguarde a resposta ou confira o cadastro e os anexos por leitura antes de repetir. O resultado pode não estar confirmado; este aviso não autoriza reenvio.</p>
@@ -620,39 +623,29 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
           {/* ─── ABA DADOS PESSOAIS ─── */}
           {aba === "dados" && (
             <>
-              {/* Avatar */}
-              <div className="flex flex-col items-center gap-2">
-                <div className="relative">
-                  {fotoPreview ? (
-                    <img src={fotoPreview} alt="Avatar" className="h-20 w-20 rounded-full object-cover border-2 border-border" />
-                  ) : (
-                    <div className={`h-20 w-20 rounded-full ${avatarColor} flex items-center justify-center`}>
-                      <span className="text-white font-bold text-2xl">{initials}</span>
-                    </div>
-                  )}
-                  {uploadingFoto && (
-                    <div className="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center">
-                      <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    </div>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">{t('clientes.avatarAuto')}</p>
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => { if (podeEditar125()) fotoInputRef.current?.click(); }} disabled={uploadingFoto || formularioBloqueado125}>
-                  <Camera className="h-3.5 w-3.5" />
-                  {fotoUrl ? "Trocar foto" : "Adicionar foto"}
-                </Button>
-                <p className="text-xs text-muted-foreground">A foto é enviada ao selecioná-la; aguarde o upload e confirme o vínculo ao concluir. Upload e vínculo ao cadastro são etapas distintas.</p>
-                <input ref={fotoInputRef} type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && handleFotoChange(e.target.files[0])} />
-              </div>
-
+              <section className="cp-client140-essential" aria-label="Nome e contato">
+                <h3 className="cp-client140-section-title">Nome e contato</h3>
               {/* Nome */}
               <div>
                 <Label>{t('clientes.fullNameRequired')}</Label>
                 <Input placeholder="Nome completo" value={nome} onChange={e => alterarCampo125(setNome, e.target.value)} className="mt-1" />
               </div>
 
-              {/* CPF / CNPJ / RG */}
-              <div className="grid grid-cols-3 gap-3">
+              {/* Email / Telefone */}
+              <div className="cp-client140-grid">
+                <div>
+                  <Label className="text-xs">{t('clientes.phoneWithDDD')}</Label>
+                  <Input placeholder="(00) 00000-0000" value={telefone} onChange={e => alterarCampo125(setTelefone, maskPhone(e.target.value))} className="mt-1" />
+                  <p className="text-xs text-muted-foreground mt-0.5">{t('clientes.includeDDD')}</p>
+                </div>
+                <div>
+                  <Label className="text-xs">{t('common.email')}</Label>
+                  <Input placeholder="cliente@email.com" value={email} onChange={e => alterarCampo125(setEmail, e.target.value)} className="mt-1" />
+                </div>
+              </div>
+
+              {/* Identificação opcional */}
+              <div className="cp-client140-grid">
                 <div>
                   <Label className="text-xs">CPF</Label>
                   <Input placeholder="000.000.000-00" value={cpf} onChange={e => alterarCampo125(setCpf, maskCPF(e.target.value))} className="mt-1" />
@@ -661,25 +654,17 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
                   <Label className="text-xs">CNPJ</Label>
                   <Input placeholder="00.000.000/0000-00" value={cnpj} onChange={e => alterarCampo125(setCnpj, maskCNPJ(e.target.value))} className="mt-1" />
                 </div>
+              </div>
+
+              </section>
+
+              <details className="cp-client140-optional">
+                <summary>Dados adicionais e foto · opcionais</summary>
+                <div className="cp-client140-optional-body space-y-4">
                 <div>
                   <Label className="text-xs">RG</Label>
                   <Input placeholder="00.000.000-0" value={rg} onChange={e => alterarCampo125(setRg, maskRG(e.target.value))} className="mt-1" />
                 </div>
-              </div>
-
-              {/* Email / Telefone */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs">{t('common.email')}</Label>
-                  <Input placeholder="cliente@email.com" value={email} onChange={e => alterarCampo125(setEmail, e.target.value)} className="mt-1" />
-                </div>
-                <div>
-                  <Label className="text-xs">{t('clientes.phoneWithDDD')}</Label>
-                  <Input placeholder="(00) 00000-0000" value={telefone} onChange={e => alterarCampo125(setTelefone, maskPhone(e.target.value))} className="mt-1" />
-                  <p className="text-xs text-muted-foreground mt-0.5">{t('clientes.includeDDD')}</p>
-                </div>
-              </div>
-
               {/* Instagram / Facebook */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -736,12 +721,43 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
                 <Label className="text-xs">{t('common.notes')}</Label>
                 <Textarea placeholder="Notas sobre o cliente..." value={observacoes} onChange={e => alterarCampo125(setObservacoes, e.target.value)} className="mt-1 resize-none" rows={3} />
               </div>
+              {/* Avatar */}
+              <div className="cp-client140-photo flex flex-col items-center gap-2">
+                <div className="relative">
+                  {fotoPreview ? (
+                    <img src={fotoPreview} alt="Avatar" className="h-20 w-20 rounded-full object-cover border-2 border-border" />
+                  ) : (
+                    <div className={`h-20 w-20 rounded-full ${avatarColor} flex items-center justify-center`}>
+                      <span className="text-white font-bold text-2xl">{initials}</span>
+                    </div>
+                  )}
+                  {uploadingFoto && (
+                    <div className="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center">
+                      <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">{t('clientes.avatarAuto')}</p>
+                <Button variant="outline" size="sm" className="gap-2" onClick={() => { if (podeEditar125()) fotoInputRef.current?.click(); }} disabled={uploadingFoto || formularioBloqueado125}>
+                  <Camera className="h-3.5 w-3.5" />
+                  {fotoUrl ? "Trocar foto" : "Adicionar foto"}
+                </Button>
+                <p className="text-xs text-muted-foreground">A foto é opcional. Aguarde o envio e salve o cadastro para vinculá-la ao cliente.</p>
+                <input ref={fotoInputRef} type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && handleFotoChange(e.target.files[0])} />
+              </div>
+
+                </div>
+              </details>
             </>
           )}
 
           {/* ─── ABA ENDEREÇO ─── */}
           {aba === "endereco" && (
             <>
+              <div>
+                <h3 className="cp-client140-section-title">Endereço · opcional</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Preencha se precisar. Você pode salvar sem informar o endereço.</p>
+              </div>
               <div>
                 <Label className="text-xs">CEP</Label>
                 <div className="flex gap-2 mt-1">
@@ -779,7 +795,7 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
                   <Input placeholder="Bairro" value={bairro} onChange={e => alterarCampo125(setBairro, e.target.value)} className="mt-1" />
                 </div>
                 <div>
-                  <Label className="text-xs">{t('common.address')}</Label>
+                  <Label className="text-xs">{t('clients.city')}</Label>
                   <Input placeholder={t('clients.city')} value={cidade} onChange={e => alterarCampo125(setCidade, e.target.value)} className="mt-1" />
                 </div>
                 <div>
@@ -793,8 +809,8 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
           {/* ─── ABA DOCUMENTOS ─── */}
           {aba === "documentos" && (
             <>
-              <p className="text-xs text-muted-foreground">Documentos são opcionais. Você pode concluir o cadastro sem anexar arquivos e sem percorrer todas as abas.</p>
-              <p className="text-xs text-muted-foreground">Os anexos selecionados só são vinculados ao cadastro após a confirmação de Concluir. O total confirmado pode ser menor que o selecionado; confira os arquivos listados antes de repetir.</p>
+              <h3 className="cp-client140-section-title">Documentos · opcionais</h3>
+              <p className="text-sm text-muted-foreground">Salve sem anexos, se preferir. Os arquivos são vinculados após salvar o cadastro. O total confirmado pode ser menor que o selecionado; confira a lista antes de repetir o envio.</p>
               <div>
                 <Label className="text-xs">{t('clientes.docDescription')}</Label>
                 <Input
@@ -815,7 +831,7 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
               >
                 <Button
                   variant="outline"
-                  className="w-full gap-2 border-0 py-6"
+                  className="w-full gap-2 border-0 py-6 whitespace-normal"
                   onClick={() => { if (podeEditar125() && !documentosNaoInterpretaveis) fileInputRef.current?.click(); }}
                   disabled={uploadingDoc || documentosNaoInterpretaveis || formularioBloqueado125}
                 >
@@ -840,13 +856,13 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
                 Aceita: imagens, PDF, Word, Excel. Você pode selecionar múltiplos arquivos.
               </p>
               <div className="border border-dashed border-border rounded-lg p-3 text-xs text-muted-foreground text-center">
-                Dica (PC): você também pode arrastar e soltar arquivos aqui dentro para anexar.
+                No computador, você também pode arrastar arquivos para a área acima.
               </div>
 
               {/* Documentos salvos */}
               {documentos.length > 0 && (
                 <div>
-                  <p className="text-sm font-semibold mb-2">Documentos selecionados para vincular ao concluir ({documentos.length})</p>
+                  <p className="text-sm font-semibold mb-2">Arquivos para vincular ao salvar ({documentos.length})</p>
                   <div className="space-y-2">
                     {documentos.map((doc, idx) => (
                       <div key={idx} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border border-border">
@@ -861,15 +877,16 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
                           </p>
                         </div>
                         <div className="flex gap-1">
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" asChild>
-                            <a href={doc.url} target="_blank" rel="noopener noreferrer" download>
+                          <Button variant="ghost" size="sm" className="cp-client140-document-action h-8 w-8 p-0" asChild>
+                            <a href={doc.url} target="_blank" rel="noopener noreferrer" download aria-label={`Baixar ${doc.nome}`}>
                               <Download className="h-4 w-4" />
                             </a>
                           </Button>
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                            className="cp-client140-document-action h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                            aria-label={`Remover ${doc.nome}`}
                             onClick={() => removerDocumento(idx)}
                             disabled={uploadingDoc || documentosNaoInterpretaveis || formularioBloqueado125}
                           >
@@ -887,7 +904,8 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-t border-border">
+        <div className="cp-client140-footer">
+          <div className="cp-client140-actions">
           {aba !== "dados" ? (
             <Button variant="outline" onClick={() => { if (geracaoValida125()) setAba(aba === "documentos" ? "endereco" : "dados"); }}>
               ← Voltar
@@ -895,14 +913,18 @@ export function NovoClienteModal({ open, onClose, onSuccess, clienteEditar, onSa
           ) : (
             <Button variant="outline" onClick={fecharModal125}>{t('common.cancel')}</Button>
           )}
-          <div className="flex gap-2">
+          {aba !== "dados" && (
+            <Button variant="outline" onClick={fecharModal125}>{t('common.cancel')}</Button>
+          )}
+          </div>
+          <div className="cp-client140-actions">
             {aba !== "documentos" && (
               <Button variant="outline" onClick={() => { if (geracaoValida125()) setAba(aba === "dados" ? "endereco" : "documentos"); }}>
-                Próximo →
+                {aba === "dados" ? "Endereço →" : "Documentos →"}
               </Button>
             )}
-            <Button className="bg-green-600 hover:bg-green-700" onClick={handleSalvar} disabled={formularioBloqueado125 || uploadingDoc || uploadingFoto}>
-              {isPending ? t('common.saving') : t('clients.conclude')}
+            <Button className="cp-client140-submit" onClick={handleSalvar} disabled={formularioBloqueado125 || uploadingDoc || uploadingFoto}>
+              {isPending ? t('common.saving') : isEdit ? "Salvar alterações" : "Cadastrar cliente"}
             </Button>
           </div>
         </div>

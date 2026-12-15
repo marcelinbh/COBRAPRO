@@ -23,6 +23,7 @@ import { EmprestimoMultimodalCriar } from "@/components/EmprestimoMultimodalCria
 import { modalidadesMultimodal, tipoTaxaMultimodal, type ModalidadeMultimodal } from "../../../shared/emprestimosMultimodalCalculo";
 import { chaveIntencao } from "@/components/EmprestimoSeguroRpc";
 import { chaveMultimodal } from "@/components/EmprestimoMultimodalRpc";
+import { ModalidadeAntes141, modalidadesDisponiveis141 } from "@/components/ModalidadeAntes141";
 
 export default function NovoContrato() {
   const [, setLocation] = useLocation();
@@ -30,11 +31,18 @@ export default function NovoContrato() {
   // Uma reconferência não desmonta e apaga o formulário. Os filhos continuam
   // recusando ações/storage enquanto a identidade está sendo verificada.
   const user = auth.isError || auth.isLoading ? null : auth.data;
+  const modalidadeEscolhida141 = useRef<{ ownerId: number; modalidade: ModalidadeMultimodal } | null>(null);
+  const contextoAtual141 = useRef<{ ownerId: number | null; pronto: boolean; permitidas: readonly ModalidadeMultimodal[]; pendencia: boolean }>({ ownerId: null, pronto: false, permitidas: [], pendencia: false });
+  // Snapshot novo a cada render: invalida callbacks antigos após refetch e A → B → A.
+  contextoAtual141.current = { ownerId: user?.id ?? null, pronto: false, permitidas: [], pendencia: contextoAtual141.current.ownerId === (user?.id ?? null) && contextoAtual141.current.pendencia };
+  if (modalidadeEscolhida141.current && modalidadeEscolhida141.current.ownerId !== user?.id) modalidadeEscolhida141.current = null;
   const capacidade = trpc.emprestimosMultimodal.disponibilidade.useQuery(undefined, { enabled: !!user && !auth.isFetching, refetchOnMount: false });
+  contextoAtual141.current.permitidas = user ? modalidadesDisponiveis141(auth, capacidade, user.id) : [];
+  contextoAtual141.current.pronto = contextoAtual141.current.permitidas.length > 0;
   const escolha = useRef<{ escopo: string; ciclo: 'mensal' | 'multimodal'; explicita?: boolean } | null>(null);
   const [, atualizarEscolha] = useState(0);
   const params = new URLSearchParams(window.location.search);
-  const solicitada = params.get('modalidade');
+  const solicitada = params.get('modalidade') ?? (modalidadeEscolhida141.current?.ownerId === user?.id ? modalidadeEscolhida141.current?.modalidade ?? null : null);
   const modalidade = (solicitada === 'emprestimo_diario' ? 'diario' : solicitada === 'emprestimo_padrao' ? 'mensal' : solicitada ?? 'mensal') as ModalidadeMultimodal;
   const tipoTaxa = params.get('tipoTaxa');
   const suportado = modalidadesMultimodal.includes(modalidade) && (!tipoTaxa || tipoTaxa === tipoTaxaMultimodal[modalidade]);
@@ -57,13 +65,34 @@ export default function NovoContrato() {
   }
   const ampliado = escolha.current?.escopo === escopo && escolha.current.ciclo === 'multimodal';
   const anterior = escolha.current?.escopo === escopo && escolha.current.ciclo === 'mensal';
+  // Durante auth.fetching os flags locais não são relidos: preserve a intenção já vista.
+  if (user && !auth.isFetching && !falhaStorage) contextoAtual141.current.pendencia = mensalSalva || multimodalSalva;
   if (!user) return <div className="space-y-4"><p role={auth.isError ? 'alert' : 'status'}>Conferindo a sessão da sua empresa antes de abrir o cadastro.</p>{auth.isError && <Button variant="outline" onClick={() => auth.refetch()}>Tentar novamente</Button>}</div>;
   if (falhaStorage) return <div className="space-y-4"><p role="alert">Não foi possível conferir a intenção desta sessão. Preserve o histórico antes de iniciar outra operação.</p><Button variant="outline" onClick={() => atualizarEscolha(v => v + 1)}>Tentar novamente</Button></div>;
   if (suportado && mensalSalva && multimodalSalva && !escolha.current?.explicita) return <div className="space-y-4"><p role="alert">Há intenções em dois ciclos. Confira cada uma sem iniciar outra cobrança.</p>{(['mensal', 'multimodal'] as const).map(ciclo => <Button key={ciclo} variant="outline" onClick={() => { escolha.current = { escopo, ciclo, explicita: true }; atualizarEscolha(v => v + 1); }}>Conferir intenção {ciclo === 'mensal' ? 'mensal anterior' : 'multimodal'}</Button>)}</div>;
-  return <div className="space-y-4 max-w-3xl">
-    <Button variant="outline" onClick={() => setLocation('/contratos')}>Voltar aos contratos</Button>
-    <h1 className="text-2xl font-semibold">Novo empréstimo</h1>
-    <p>Cadastre o empréstimo com o cliente e a conta da sua empresa. O desembolso e as parcelas são registrados juntos após a confirmação.</p>
+  if (params.get('modalidade') === null && !tipoTaxa && !modalidadeEscolhida141.current && !mensalSalva && !multimodalSalva && !contextoAtual141.current.pendencia) {
+    const contextoDoGesto141 = contextoAtual141.current;
+    return <ModalidadeAntes141 permitidas={contextoAtual141.current.permitidas}
+      ocupado={auth.isFetching || capacidade.isLoading || capacidade.isFetching}
+      onVoltar={() => setLocation('/contratos')}
+      onReconsultar={() => { void auth.refetch(); void capacidade.refetch(); }}
+      onEscolher={selecionada => {
+        const atual = contextoAtual141.current;
+        if (atual !== contextoDoGesto141 || atual.ownerId !== user.id || !atual.pronto || !atual.permitidas.includes(selecionada)
+          || !modalidadesDisponiveis141(auth, capacidade, user.id).includes(selecionada)) return;
+        const uriAtual141 = new URLSearchParams(window.location.search);
+        if (uriAtual141.get('modalidade') !== null || uriAtual141.get('tipoTaxa')) return;
+        try {
+          if (sessionStorage.getItem(chaveIntencao(user.id, 'criar')) !== null || sessionStorage.getItem(chaveMultimodal(user.id, 'criar')) !== null) return;
+        } catch { return; }
+        modalidadeEscolhida141.current = { ownerId: user.id, modalidade: selecionada };
+        atualizarEscolha(v => v + 1);
+      }} />;
+  }
+  return <div className="cp-loan140-page">
+    <Button className="cp-loan140-back" variant="outline" onClick={() => setLocation('/contratos')}>Voltar aos contratos</Button>
+    <h1 className="cp-loan140-title">Novo empréstimo</h1>
+    <p className="cp-loan140-intro">Escolha o cliente, preencha os valores e confira antes de concluir.</p>
     {auth.isFetching && <p role="status">Conferindo a sessão sem apagar seu preenchimento...</p>}
     {suportado && ampliado ? <>
       {params.size > 0 && <p role="status">A modalidade foi selecionada. Confira explicitamente cliente, conta, valores e datas; valores financeiros do atalho não foram importados.</p>}

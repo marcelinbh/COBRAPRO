@@ -1,0 +1,29 @@
+.cp-mode141 { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 1120px; margin: 0 auto; color: var(--foreground); }
+.cp-mode141-header { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+.cp-mode141-step { margin: 0; font-size: 14px; font-weight: 650; color: var(--muted-foreground); }
+.cp-mode141-title { margin: 0; font-size: clamp(26px, 4vw, 36px); font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; }
+.cp-mode141-intro { margin: 0; font-size: 16px; line-height: 1.6; color: var(--muted-foreground); }
+.cp-mode141-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cp-mode141-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 176px; padding: 22px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--card-foreground); text-align: left; font: inherit; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.cp-mode141-name { font-size: 21px; font-weight: 750; color: var(--foreground); }
+.cp-mode141-description { flex: 1; color: var(--muted-foreground); }
+.cp-mode141-action { font-size: 14px; font-weight: 650; color: var(--primary); }
+.cp-mode141-card:not(:disabled):hover { border-color: var(--primary); background: var(--muted); }
+.cp-mode141-card:disabled { cursor: not-allowed; border-style: dashed; }
+.cp-mode141-card:disabled .cp-mode141-action { color: var(--muted-foreground); }
+.cp-mode141-back,
+.cp-mode141-retry { align-self: flex-start; min-height: 44px; padding: 10px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; font-size: 16px; line-height: 1.5; white-space: normal; }
+.cp-mode141-back:focus-visible,
+.cp-mode141-retry:focus-visible,
+.cp-mode141-card:focus-visible { outline: 2px solid var(--cp-focus130, var(--ring)); outline-offset: 3px; }
+.cp-mode141-status { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); }
+.cp-mode141-status p,
+.cp-mode141-note { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted-foreground); }
+@media (max-width: 900px) {
+  .cp-mode141-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .cp-mode141 { gap: 20px; }
+  .cp-mode141-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cp-mode141-card { min-height: 44px; padding: 18px; }
+}

@@ -1,0 +1,104 @@
+/* Apresentação local: herda a identidade 2.0 e não redefine tokens financeiros. */
+.cp-loan140-page {
+  width: 100%;
+  max-width: 1280px;
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--foreground);
+}
+.cp-loan140-page > * + * { margin-top: 16px; }
+.cp-loan140-title { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; font-weight: 800; letter-spacing: -.025em; }
+.cp-loan140-intro { color: var(--muted-foreground); line-height: 1.6; }
+.cp-loan140-form { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.cp-loan140-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.cp-loan140-card,
+.cp-loan140-preview,
+.cp-loan140-pending {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.cp-loan140-customer { display: flex; flex-direction: column; gap: 20px; }
+.cp-loan140-fields { display: grid; gap: 18px; min-width: 0; margin: 0; padding: 0; border: 0; width: 100%; }
+.cp-loan140-legend { margin-bottom: 18px; padding: 0; color: var(--foreground); font-size: 18px; font-weight: 750; line-height: 1.4; }
+.cp-loan140-fields > label,
+.cp-loan140-detail-body label { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+.cp-loan140-fields [data-slot="label"],
+.cp-loan140-detail-body [data-slot="label"] { line-height: 1.5; }
+.cp-loan140-fields > label > span,
+.cp-loan140-detail-body p { line-height: 1.6; }
+.cp-loan140-client-fields > .cp-loan140-modality { order: 1; }
+.cp-loan140-full { grid-column: 1 / -1; }
+.cp-loan140-delay-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.cp-loan140-form :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  line-height: 1.5;
+  border-radius: 8px;
+  border-color: var(--input);
+  background: var(--background);
+  color: var(--foreground);
+}
+.cp-loan140-form select { padding: 10px 12px; }
+.cp-loan140-form :is(button, summary),
+.cp-loan140-back {
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.cp-loan140-form button { padding-block: 10px; }
+.cp-loan140-back { font-size: 14px; padding-block: 10px; }
+.cp-loan140-refresh { align-self: flex-end; font-size: 14px; }
+.cp-loan140-form :is(input, select, textarea, button, summary):focus-visible,
+.cp-loan140-back:focus-visible { outline: 2px solid var(--cp-focus130, var(--ring)); outline-offset: 3px; }
+.cp-loan140-details { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--foreground); }
+.cp-loan140-details > summary { cursor: pointer; padding: 12px 16px; font-size: 14px; font-weight: 650; }
+.cp-loan140-details > summary::marker { color: var(--muted-foreground); }
+.cp-loan140-details[open] > summary { border-bottom: 1px solid var(--border); }
+.cp-loan140-detail-body { padding: 16px; min-width: 0; }
+.cp-loan140-preview { display: flex; flex-direction: column; gap: 16px; }
+.cp-loan140-preview .cp-loan140-legend { margin-bottom: 0; }
+.cp-loan140-totals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.cp-loan140-totals > div { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); }
+.cp-loan140-totals dt { font-size: 14px; line-height: 1.5; }
+.cp-loan140-totals dd { margin-top: 8px; font-size: clamp(20px, 2vw, 26px); line-height: 1.3; font-weight: 800; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cp-loan140-installments { font-size: 16px; line-height: 1.6; font-weight: 600; }
+.cp-loan140-preview table { font-variant-numeric: tabular-nums; }
+.cp-loan140-preview :is(th, td) { padding-inline: 8px; }
+.cp-loan140-pending { overflow-wrap: anywhere; line-height: 1.6; }
+.cp-loan140-form > [role="alert"] { padding: 14px 16px; border: 1px solid var(--border); border-left: 4px solid var(--destructive); border-radius: 8px; background: var(--card); line-height: 1.6; overflow-wrap: anywhere; }
+.cp-loan140-submit { display: flex; flex-direction: column; align-items: stretch; gap: 18px; padding-top: 20px; border-top: 1px solid var(--border); }
+.cp-loan140-primary { width: 100%; font-size: 16px; font-weight: 750; min-height: 48px; }
+@media (min-width: 600px) {
+  .cp-loan140-value-fields,
+  .cp-loan140-delay-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cp-loan140-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cp-loan140-card,
+  .cp-loan140-preview,
+  .cp-loan140-pending { padding: 24px; }
+}
+@media (max-width: 767px) {
+  .cp-loan140-form :is(button, summary),
+  .cp-loan140-back { font-size: 16px; }
+}
+@media (min-width: 960px) {
+  .cp-loan140-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 24px; }
+  .cp-loan140-submit { flex-direction: row; align-items: center; justify-content: space-between; }
+  .cp-loan140-submit > div { flex: 1; min-width: 0; }
+  .cp-loan140-primary { width: auto; flex: 0 0 auto; max-width: 360px; }
+}
+@media (max-width: 359px) {
+  .cp-loan140-card,
+  .cp-loan140-preview,
+  .cp-loan140-pending { padding: 16px; }
+  .cp-loan140-detail-body { padding: 12px; }
+}

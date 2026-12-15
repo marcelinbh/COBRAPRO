@@ -1,0 +1,265 @@
+/* Etapa 140: somente o DialogContent do cadastro de cliente. */
+.cp-client140 {
+  width: calc(100vw - 24px);
+  max-width: 720px;
+  max-height: min(92vh, 900px);
+  max-height: min(92dvh, 900px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 0;
+  padding: 0;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.cp-client140 .cp-client140-header {
+  flex-shrink: 0;
+  padding: 24px 64px 16px 24px;
+  text-align: left;
+}
+
+.cp-client140 .cp-client140-intro {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cp-client140 .text-muted-foreground {
+  color: color-mix(in srgb, var(--foreground) 78%, var(--background));
+}
+
+.cp-client140 .cp-client140-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin: 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cp-client140 .cp-client140-tab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 8px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.cp-client140 .cp-client140-tab-active {
+  border-bottom-color: var(--foreground);
+  background: var(--muted);
+  border-radius: 8px 8px 0 0;
+  font-weight: 700;
+}
+
+.cp-client140 .cp-client140-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 24px;
+  scroll-padding-block: 16px;
+}
+
+.cp-client140 .cp-client140-body > p {
+  color: var(--foreground);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.cp-client140 .cp-client140-essential {
+  display: grid;
+  gap: 16px;
+}
+
+.cp-client140 .cp-client140-section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.cp-client140 .cp-client140-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cp-client140 .cp-client140-grid > *,
+.cp-client140 .cp-client140-body .grid > * {
+  min-width: 0;
+}
+
+.cp-client140 label {
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.cp-client140 input:not([type="file"]),
+.cp-client140 textarea,
+.cp-client140 [role="combobox"] {
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+.cp-client140 textarea {
+  line-height: 1.5;
+}
+
+.cp-client140 button:not([role="switch"]),
+.cp-client140 a[download] {
+  min-height: 44px;
+}
+
+.cp-client140 > button {
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cp-client140 :is(button, input, textarea, summary, [role="combobox"], a):focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+.cp-client140 .cp-client140-optional {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+}
+
+.cp-client140 .cp-client140-optional > summary {
+  min-height: 48px;
+  padding: 14px 16px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.cp-client140 .cp-client140-optional[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.cp-client140 .cp-client140-optional-body {
+  padding: 16px;
+}
+
+.cp-client140 .cp-client140-photo {
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--muted);
+}
+
+.cp-client140 .cp-client140-photo p {
+  text-align: center;
+  line-height: 1.5;
+}
+
+.cp-client140 .cp-client140-footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+
+.cp-client140 .cp-client140-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cp-client140 .cp-client140-submit {
+  min-width: 168px;
+  min-height: 44px;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  font-weight: 600;
+}
+
+.cp-client140 .cp-client140-submit:hover:not(:disabled) {
+  background: var(--primary);
+  filter: brightness(1.08);
+}
+
+.cp-client140 .cp-client140-document-action {
+  min-width: 44px;
+}
+
+@media (max-width: 540px) {
+  .cp-client140 {
+    width: calc(100vw - 16px);
+    max-height: 94vh;
+    max-height: 94dvh;
+    border-radius: 12px;
+  }
+
+  .cp-client140 .cp-client140-header {
+    padding: 20px 60px 14px 16px;
+  }
+
+  .cp-client140 .cp-client140-tabs {
+    margin-inline: 16px;
+  }
+
+  .cp-client140 .cp-client140-tab {
+    gap: 4px;
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+
+  .cp-client140 .cp-client140-body {
+    padding: 16px;
+  }
+
+  .cp-client140 .cp-client140-grid,
+  .cp-client140 .cp-client140-body .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cp-client140 .cp-client140-body .col-span-2 {
+    grid-column: auto;
+  }
+
+  .cp-client140 .cp-client140-footer {
+    padding: 12px 16px;
+    gap: 8px;
+  }
+
+  .cp-client140 .cp-client140-actions {
+    width: 100%;
+  }
+
+  .cp-client140 .cp-client140-submit {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cp-client140 .cp-client140-footer > .cp-client140-actions:last-child {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
