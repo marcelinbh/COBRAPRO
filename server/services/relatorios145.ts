@@ -6,6 +6,7 @@ import { hash145, lerBase145, lerCaixa145, lerProvas145, lerVendas145, lerFecham
 import type { Snapshot74 } from '../../shared/vendasFinanceiro73';
 import type { Tombstone145 } from '../../shared/emprestimosExcluidos145';
 import type { Fechamento146, Snapshot146 } from '../../shared/fechamento146';
+import { avaliarQuitacoes147, avaliarPontualidade147, efetiva147, compararRanking147, REGRA_RANKING147, type Historico147 } from './relatorios147Avaliacao';
 
 type Leitura<T>={ok:true;dados:T}|{ok:false;motivo:string};
 async function seguro<T>(fn:()=>Promise<T>):Promise<Leitura<T>> {try{return {ok:true,dados:await fn()};}catch{return {ok:false,motivo:'Fonte não confirmada. Atualize a consulta para tentar novamente.'};}}
@@ -14,7 +15,7 @@ async function conferir145<T>(fn:()=>Promise<T>):Promise<T>{const a=await fn(),b
 export type Dependencias145={
   base?:(f:Fonte145,uid:number,hoje:string)=>Promise<Base145>;caixa?:(f:Fonte145,uid:number)=>Promise<Caixa145>;
   vendas?:(f:Fonte145,scope:{owner:number;sessionScope:string})=>Promise<Snapshot74[]>;
-  provas?:(f:Fonte145,uid:number,m:Caixa145['movimentos'])=>ReturnType<typeof lerProvas145>;
+  provas?:typeof lerProvas145;
   marcadores?:(f:Fonte145,uid:number,generation:number)=>Promise<Tombstone145[]>;
   fechamento?:typeof lerFechamento145;
   agora?:()=>Date;
@@ -56,7 +57,7 @@ export async function consultarRelatorios145(fonte:Fonte145|null,uid:number,entr
   const base=b?.ok?b.dados:null,caixa=c?.ok?c.dados:null,vendas=v?.ok?v.dados:null;
   const erroBase=()=>{indisponivel('Carteira e vínculos efetivos51 não confirmados. Nenhum saldo foi calculado.');};
   const erroCaixa=()=>{indisponivel('Livro-caixa completo não confirmado. Nenhuma movimentação foi presumida.');};
-  const detalhesPendentes=(p:string)=>{if(!out.pendencias.includes(p))out.pendencias.push(p);};
+  const detalhesPendentes=(p:string)=>{out.completo=false;if(!out.pendencias.includes(p))out.pendencias.push(p);};
   if(precisaVendas&&!vendas){if(i.origem==='venda'||i.origem==='tudo'||i.visao==='vendas'){indisponivel('Agenda e eventos de vendas73 não confirmados.');return finalizar145(out,i,uid,exportar);}detalhesPendentes('Cobertura desta seleção: empréstimos. Vendas73 não confirmadas; selecione a origem para exigir leitura comercial integral.');}
   const movimentosReais=caixa?.movimentos??[];
   const removido=(m:any)=>excluidos.has(m.contrato_id)||parcelasExcluidas.has(m.parcela_id)||movsExcluidos.has(m.id);
@@ -73,10 +74,11 @@ export async function consultarRelatorios145(fonte:Fonte145|null,uid:number,entr
   const abertas=parcelas.filter(p=>!p.arquivada&&centavos145(p.aberto)>0n);
   const parcLinha=(p:any)=>linha(`${p.origem}:${p.id}`,{cliente:p.clienteNome,contrato:String(p.contratoId),parcela:p.numeroParcela,origem:p.origem==='venda'?'Venda':'Empréstimo',data:p.dataVencimento,dias:Math.max(0,dias145(p.dataVencimento,hoje)),bairro:p.bairro,endereco:p.endereco,saldo:p.aberto,original:p.original,recebido:p.recebidoAlocado,ajustes:p.ajustes,capital:null,juros:null,multa:null,mora:null,status:p.status},{contratoId:p.origem==='emprestimo'?p.contratoId:undefined,clienteId:p.clienteId??undefined});
   const colsParcela=[col('cliente','Cliente'),col('contrato','Contrato / venda'),col('parcela','Parcela','numero'),col('origem','Origem'),col('data','Vencimento','data'),col('dias','Dias vencidos','numero'),col('saldo','Saldo registrado','moeda')];
-  let historico:{provas:ProvaEvento145[];pendencias:string[]}|null=null;
+  let historico:Historico147=null;
   if(caixa&&['recebimentos','ranking-atraso','terminando','contador','carteiras-comissoes'].includes(i.visao)){
-    const h=await seguro(()=>conferir145(()=>(deps.provas??lerProvas145)(fonte,uid,movimentosReais)));
-    if(h.ok)historico=h.dados;else detalhesPendentes('Histórico de alocações não confirmado.');
+    const contexto=base?{generation:i.generation,contratos:base.contratos,parcelas:base.parcelas}:undefined;
+    const h=await seguro(()=>conferir145(()=>(deps.provas??lerProvas145)(fonte,uid,movimentosReais,contexto)));
+    if(h.ok&&(h.dados.ownerId===undefined||h.dados.ownerId===uid)&&(h.dados.generation===undefined||h.dados.generation===i.generation))historico=h.dados;else detalhesPendentes('Histórico de alocações não confirmado.');
     historico?.pendencias.forEach(detalhesPendentes);
   }
   const provas=new Map((historico?.provas??[]).map(p=>[p.transacaoId,p]));
@@ -128,33 +130,51 @@ export async function consultarRelatorios145(fonte:Fonte145|null,uid:number,entr
     if(!base){erroBase();return finalizar145(out,i,uid,exportar);}
     let cs=contratos.filter(c=>c.status!=='cancelado'&&permitido(c)&&filtrarBusca(contratoTexto(c),i));
     if(i.visao==='emprestimos')cs=cs.filter(c=>periodo(c.data_inicio,i));
-    else cs=cs.filter(c=>{const n=parcsEmp.filter(p=>p.contratoId===c.id&&!p.arquivada&&centavos145(p.aberto)>0n).length;return n>0&&n<=(i.restantes??5);});
+    else cs=cs.filter(c=>{const n=parcsEmp.filter(p=>p.contratoId===c.id&&efetiva147(p)&&centavos145(p.aberto)>0n).length;return n>0&&n<=(i.restantes??5);});
+    // Bons pagadores avalia o cliente inteiro, não somente o contrato prestes
+    // a terminar. O campo busca não recorta o universo de risco desse cliente.
+    const universo=(base.parcelas??[]).filter(p=>!excluidos.has(p.contratoId)&&!parcelasExcluidas.has(p.id));
+    const avaliacoes=new Map<number,ReturnType<typeof avaliarPontualidade147>>();
+    if(i.visao==='terminando')for(const cid of new Set(cs.map(c=>c.cliente_id))){
+      const ps=universo.filter(p=>p.clienteId===cid);
+      avaliacoes.set(cid,avaliarPontualidade147(ps.filter(p=>p.dataVencimento<=hoje),ps,historico,caixa?movimentos:null,hoje));
+    }
+    const semHistorico=cs.filter(c=>!avaliacoes.get(c.cliente_id)?.completo).length;
+    if(i.visao==='terminando'&&i.bonsPagadores)cs=cs.filter(c=>['bom','otimo'].includes(avaliacoes.get(c.cliente_id)!.categoria));
+    cs.sort((a,b)=>String(cm.get(a.cliente_id)?.nome??'').localeCompare(String(cm.get(b.cliente_id)?.nome??''),'pt-BR')||a.id-b.id);
     out.baseTemporal=i.visao==='emprestimos'?'Data de início contratual (não data presumida de desembolso).':'Obrigações abertas efetivas atuais; canceladas e transferidas não contam como pagas.';
-    out.colunas=[col('cliente','Cliente'),col('contrato','Contrato'),col('data','Início contratual','data'),col('modalidade','Frequência'),col('capital','Capital contratado','moeda'),col('liberado','Dinheiro novo no ledger','moeda'),col('transferido','Saldo transferido','moeda'),col('saldo','Aberto atual','moeda'),col('restantes','Parcelas restantes','numero'),col('progresso','Progresso por quitação comprovada'),col('termino','Último vencimento','data'),col('status','Estado')];
+    out.colunas=[col('cliente','Cliente'),col('contrato','Contrato'),col('data','Início contratual','data'),col('modalidade','Frequência'),col('capital','Capital contratado','moeda'),col('liberado','Dinheiro novo no ledger','moeda'),col('transferido','Saldo transferido','moeda'),col('saldo','Aberto atual','moeda'),col('restantes','Parcelas restantes','numero'),col('progresso','Progresso por quitação comprovada'),col('termino','Último vencimento efetivo','data'),...(i.visao==='terminando'?[col('classificacao','Classificação do cliente')]:[]),col('status','Estado')];
     out.linhas=cs.map(c=>{
-      const ps=parcsEmp.filter(p=>p.contratoId===c.id),ab=ps.filter(p=>!p.arquivada&&centavos145(p.aberto)>0n),liquidacoes=new Set((historico?.provas??[]).filter(p=>p.contratoId===c.id&&p.quitacao).map(p=>p.parcelaId));
+      const ps=parcsEmp.filter(p=>p.contratoId===c.id).sort((a,b)=>a.numeroParcela-b.numeroParcela||a.id-b.id),efetivas=ps.filter(efetiva147),ab=efetivas.filter(p=>centavos145(p.aberto)>0n);
+      const prova=avaliarQuitacoes147(efetivas,historico,caixa?movimentos:null,hoje);
+      if(i.visao==='terminando'&&!prova.completo)detalhesPendentes('Progresso histórico sem prova terminal integral nesta seleção; ausência de journal não significa zero quitações.');
       const liberacoes=caixa?movimentos.filter(m=>m.contrato_id===c.id&&m.tipo==='saida'&&m.categoria==='emprestimo_liberado'):null;
-      return linha(`contrato:${c.id}`,{cliente:cm.get(c.cliente_id)?.nome??null,contrato:String(c.id),data:c.data_inicio,modalidade:c.modalidade,capital:decimal145(centavos145(c.valor_principal)),liberado:liberacoes?.length?sum(liberacoes,'valor'):null,transferido:null,saldo:sum(ab,'aberto'),restantes:ab.length,progresso:ps.length?`${liquidacoes.size} / ${ps.filter(p=>!['cancelada','renovada'].includes(p.status)).length} com quitação comprovada`:null,termino:ps.map(p=>p.dataVencimento).sort().at(-1)??null,status:c.status},{contratoId:c.id,clienteId:c.cliente_id,detalhes:ps.map(parcLinha)});
+      return linha(`contrato:${c.id}`,{cliente:cm.get(c.cliente_id)?.nome??null,contrato:String(c.id),data:c.data_inicio,modalidade:c.modalidade,capital:decimal145(centavos145(c.valor_principal)),liberado:liberacoes?.length?sum(liberacoes,'valor'):null,transferido:null,saldo:sum(ab,'aberto'),restantes:ab.length,progresso:prova.completo?`${prova.quitacoes.size} / ${prova.universo} com quitação comprovada`:null,termino:efetivas.map(p=>p.dataVencimento).sort().at(-1)??null,...(i.visao==='terminando'?{classificacao:avaliacoes.get(c.cliente_id)?.classificacao??'Sem histórico completo'}:{}),status:c.status},{contratoId:c.id,clienteId:c.cliente_id,detalhes:ps.map(parcLinha)});
     });
     out.totais=[numero('contratos','Contratos da seleção',cs.length),moeda('capital','Capital contratado',sum(cs,'valor_principal')),moeda('liberado','Dinheiro novo liberado',out.linhas.every(l=>l.valores.liberado!==null)?somar145(out.linhas.map(l=>l.valores.liberado)):null,'Somente saídas com vínculo explícito; ausência não prova desembolso zero.'),moeda('transferido','Saldo transferido a sucessores',null,'Exige fonte autoritativa da origem/sucessão, não valor principal atual.')];
     detalhesPendentes('Juros contratados originais, saldo transferido e data de desembolso exigem snapshots de concessão; não inferidos por taxa atual.');
-    if(i.visao==='terminando')detalhesPendentes('Filtro de bons pagadores depende do histórico completo do ranking; não aplicado por score cadastral.');
+    if(i.visao==='terminando'){
+      out.totais.push(numero('semHistorico','Candidatos sem classificação comprovada',semHistorico,'Contagem anterior ao filtro de bons pagadores; não é soma adicional à seleção.'));
+      out.comoLer.push(`Bons pagadores: clientes Bom ou Ótimo pela regra ${REGRA_RANKING147}, com todos os vencimentos até hoje e toda a carteira operacional atual. Sem histórico não aprova o filtro; não altera score ou blacklist.`,`Progresso exige quitação terminal única por contrato e parcela. Último vencimento usa obrigações efetivas; canceladas e transferidas ficam somente nos detalhes.`);
+    }
   }
   else if(i.visao==='ranking-atraso'){
     if(!base){erroBase();return finalizar145(out,i,uid,exportar);}
-    const ps=parcsEmp.filter(p=>p.dataVencimento<=hoje&&periodo(p.dataVencimento,i)&&!p.arquivada&&!['cancelada','renovada'].includes(p.status));
-    out.colunas=[col('cliente','Cliente'),col('amostra','Parcelas avaliadas','numero'),col('pontuais','Quitações pontuais','numero'),col('pagasAtrasadas','Quitações atrasadas','numero'),col('pontualidade','Pontualidade'),col('media','Média de dias pagos em atraso','numero'),col('maximo','Máximo pago em atraso','numero'),col('atual','Maior atraso atual','numero'),col('classificacao','Classificação')];
-    out.linhas=[...new Set(ps.map(p=>p.clienteId))].map(cid=>{
-      const xs=ps.filter(p=>p.clienteId===cid);const pagamentos=xs.map(p=>({p,h:(historico?.provas??[]).find(h=>h.parcelaId===p.id&&h.quitacao)}));
-      const completas=pagamentos.every(x=>centavos145(x.p.aberto)>0n||!!x.h?.quitacao)&&!!historico&&!historico.pendencias.length;
-      const dias=pagamentos.filter(x=>x.h?.quitacao).map(x=>Math.max(0,dias145(x.h!.quitacao!.vencimento,x.h!.quitacao!.data))),pontuais=dias.filter(d=>d===0).length,atrasadas=dias.filter(d=>d>0),atual=Math.max(0,...xs.filter(p=>centavos145(p.aberto)>0n).map(p=>dias145(p.dataVencimento,hoje)));
-      const perc=completas?pontuais/xs.length*100:null,media=completas?(atrasadas.length?atrasadas.reduce((a,b)=>a+b,0)/atrasadas.length:0):null,maximo=completas?Math.max(0,...atrasadas):null;
-      const categoria=!completas?'Sem histórico completo':perc!<50||atual>30||maximo!>30?'Mau':maximo===0&&atual===0?'Ótimo':perc!>=80&&media!<=3&&atual<=3?'Bom':'Atenção';
-      return linha(`cliente:${cid}`,{cliente:cm.get(cid)?.nome??null,amostra:xs.length,pontuais:completas?pontuais:null,pagasAtrasadas:completas?atrasadas.length:null,pontualidade:perc===null?null:`${perc.toFixed(1)}% (${pontuais}/${xs.length})`,media,maximo,atual,classificacao:categoria},{clienteId:cid,detalhes:xs.map(parcLinha)});
-    }).sort((a,b)=>i.ordem==='nome'?String(a.valores.cliente).localeCompare(String(b.valores.cliente)):Number(b.valores.atual)-Number(a.valores.atual));
-    out.totais=[numero('clientes','Clientes avaliados',out.linhas.length),numero('parcelas','Parcelas vencidas da amostra',ps.length)];
-    out.comoLer.push('Regra analítica145: Mau se pontualidade <50% ou atraso atual/máximo pago >30 dias; Ótimo sem atraso passado/atual; Bom se ≥80%, média ≤3 e atual ≤3; Atenção nos demais. Sem prova completa não classificar. Não modifica score ou blacklist.');
-    detalhesPendentes('Multas dispensadas e histórico de todas as famílias não estão integralmente classificados.');
+    const ps=parcsEmp.filter(p=>p.dataVencimento<=hoje&&periodo(p.dataVencimento,i)&&efetiva147(p));
+    const universo=(base.parcelas??[]).filter(p=>!excluidos.has(p.contratoId)&&!parcelasExcluidas.has(p.id));
+    const candidatos=[...new Set(ps.map(p=>p.clienteId))].map(cid=>{
+      const xs=ps.filter(p=>p.clienteId===cid).sort((a,b)=>a.dataVencimento.localeCompare(b.dataVencimento)||a.contratoId-b.contratoId||a.id-b.id),atual=universo.filter(p=>p.clienteId===cid);
+      const a=avaliarPontualidade147(xs,atual,historico,caixa?movimentos:null,hoje);
+      return {categoria:a.categoria,linha:linha(`cliente:${cid}`,{cliente:cm.get(cid)?.nome??null,amostra:a.amostra,pontuais:a.pontuais,pagasAtrasadas:a.pagasAtrasadas,pontualidade:a.percentual===null?null:`${a.percentual.toFixed(1)}% (${a.pontuais}/${a.amostra})`,media:a.media,maximo:a.maximo,atual:a.atual,atrasadasAgora:a.atrasadasAgora,multasPagas:a.multas,multasDispensadas:null,classificacao:a.classificacao,cobertura:a.completo?'Quitações da amostra comprovadas':'Histórico incompleto',regra:a.regra},{clienteId:cid,detalhes:xs.map(parcLinha)})};
+    });
+    const selecionados=candidatos.filter(x=>!i.categoria||i.categoria==='todas'||x.categoria===i.categoria);
+    out.colunas=[col('cliente','Cliente'),col('amostra','Parcelas avaliadas','numero'),col('pontuais','Quitações pontuais','numero'),col('pagasAtrasadas','Quitações atrasadas','numero'),col('pontualidade','Pontualidade'),col('media','Média de dias pagos em atraso','numero'),col('maximo','Máximo pago em atraso','numero'),col('atual','Maior atraso atual — carteira inteira','numero'),col('atrasadasAgora','Parcelas atrasadas agora — carteira inteira','numero'),col('multasPagas','Multas recebidas da amostra','moeda'),col('multasDispensadas','Multas dispensadas','moeda'),col('classificacao','Classificação'),col('cobertura','Cobertura histórica')];
+    out.linhas=selecionados.map(x=>x.linha).sort((a,b)=>compararRanking147(a,b,i.ordem));
+    const n=(key:string)=>out.linhas.every(l=>l.valores[key]!==null)?out.linhas.reduce((s,l)=>s+Number(l.valores[key]),0):null;
+    const amostra=out.linhas.reduce((s,l)=>s+Number(l.valores.amostra),0),pontuais=n('pontuais');
+    out.totais=[numero('clientes','Clientes avaliados',out.linhas.length),numero('parcelas','Parcelas vencidas da amostra',amostra),numero('pontuais','Quitações pontuais',pontuais),{chave:'pontualidade',titulo:'Pontualidade da seleção',valor:pontuais===null||!amostra?null:`${(pontuais/amostra*100).toFixed(1)}% (${pontuais}/${amostra})`},numero('atrasadasAgora','Parcelas atrasadas agora — carteira inteira',n('atrasadasAgora')),moeda('multas','Multas recebidas da amostra',out.linhas.every(l=>l.valores.multasPagas!==null)?somar145(out.linhas.map(l=>l.valores.multasPagas)):null),numero('semHistorico','Candidatos sem classificação comprovada',candidatos.filter(x=>x.categoria==='sem-historico').length,'Anterior ao filtro de categoria; não somar à seleção.')];
+    out.comoLer.push(`Regra ${REGRA_RANKING147}: Mau se pontualidade <50% ou atraso atual/máximo pago >30 dias; Ótimo sem atraso passado/atual; Bom se ≥80%, média ≤3 e atual ≤3; Atenção nos demais. Sem prova completa não classificar. Renegociação isolada não define Mau; não modifica score ou blacklist.`,`Amostra por vencimento até hoje, dentro do período. Atraso atual considera toda a carteira operacional do cliente, mesmo fora do período e da busca por contrato. Categorias e totais são calculados antes da paginação. Multas usam somente eventos comprovados das parcelas da amostra, não cotação de hoje. Valores desconhecidos ficam no fim da ordenação por multa.`);
+    detalhesPendentes('Multas dispensadas e famílias históricas sem adaptador não são presumidas. A leitura operacional pode ser exportada com os desconhecidos e as bases explícitas, mas não é atestado de histórico financeiro completo.');
   }
   else if(i.visao==='recebimentos'){
     if(!caixa){erroCaixa();return finalizar145(out,i,uid,exportar);}

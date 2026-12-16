@@ -97,50 +97,11 @@ export async function lerVendas145(fonte:Fonte145,scope:Scope74):Promise<Snapsho
   return falha145('Limite de leitura comercial atingido; nenhum total parcial foi calculado.');
 }
 
-export type ProvaEvento145={transacaoId:number;contratoId:number;parcelaId:number;capital:string|null;juros:string|null;multa:string|null;mora:string|null;tipo:string;quitacao:{data:string;vencimento:string}|null;fonte:string};
-/** Leitor de journals com UUID: somente SELECTs próprios, ordem estável/count,
- * sem expor snapshots crus. Não reaproveita leitor que exige id numérico. */
-async function journals145(fonte:Fonte145,tabela:string,uid:number){
-  const out:any[]=[];const seen=new Set<string>();let total:number|undefined;
-  for(let page=0;page<200;page++){
-    const r=await fonte.from(tabela).select('id, user_id, payload, resultado, auditoria, concluida_em',{count:'exact'}).eq('user_id',uid).order('id',{ascending:true}).range(page*500,page*500+499);
-    if(!r||r.error!==null||!Array.isArray(r.data)||!Number.isSafeInteger(r.count)||r.count<0||(total!==undefined&&r.count!==total)||r.data.length!==Math.min(500,r.count-out.length))falha145('Histórico financeiro sem leitura integral.');
-    total=r.count;
-    for(const op of r.data){if(op.user_id!==uid||typeof op.id!=='string'||seen.has(op.id))falha145('Vínculo do histórico financeiro divergente.');seen.add(op.id);out.push(op);}
-    if(out.length===total)return out;
-  }
-  return falha145('Histórico financeiro excedeu o limite de leitura.');
-}
-/** Composição somente se provada pela cotação PRESERVADA, antes/depois e perna.
- * Integral na primeira liquidação tem composição autoritativa do snapshot;
- * parciais sem alocação explícita permanecem desconhecidos, nunca rateados. */
-export async function lerProvas145(fonte:Fonte145,uid:number,movimentos:Caixa145['movimentos']):Promise<{provas:ProvaEvento145[];pendencias:string[]}>{
-  const provas:ProvaEvento145[]=[],pendencias:string[]=[];const ledger=new Map(movimentos.map(m=>[m.id,m]));
-  for(const tabela of ['ciclo_operacoes','multimodal_operacoes']){
-    const inicioDaFonte=provas.length;
-    try{
-      const ops=await journals145(fonte,tabela,uid);
-      for(const op of ops){
-        if(op.resultado===null&&op.auditoria===null&&op.concluida_em===null)continue;
-        const r=op.resultado,a=op.auditoria,q=a?.cotacao??a?.extra;
-        if(!r||!a||typeof op.concluida_em!=='string'||canonical51(a.resultado)!==canonical51(r)||canonical51(a.payload)!==canonical51(op.payload))falha145('Journal financeiro sem conclusão íntegra.');
-        const tid=Number(r.transacaoCaixaId),m=ledger.get(tid);if(!m||m.categoria!=='pagamento_parcela')continue;
-        if(m.user_id!==uid||m.tipo!=='entrada'||r.contratoId!==m.contrato_id||r.parcelaId!==m.parcela_id||r.contaCaixaId!==m.conta_caixa_id||r.dataPagamento!==m.data_transacao||centavos145(r.valorRecebido)!==centavos145(m.valor))falha145('Prova e movimento financeiro divergentes.');
-        const before=a.antes?.parcelas?.find((p:any)=>p.id===r.parcelaId),after=a.depois?.parcelas?.find((p:any)=>p.id===r.parcelaId),c=a.antes?.contrato;
-        if(!before||!after||c?.id!==r.contratoId||c?.user_id!==uid||before.user_id!==uid||after.user_id!==uid||before.contrato_id!==r.contratoId||after.contrato_id!==r.contratoId||!q||q.contratoId!==r.contratoId||q.parcelaId!==r.parcelaId||q.dataPagamento!==r.dataPagamento)falha145('Snapshot da liquidação sem vínculo confirmado.');
-        const renovacao=!!r.novaParcelaId;
-        let capital:string|null=null,juros:string|null=null,multa:string|null=null,mora:string|null=null;
-        if(renovacao||((r.status==='paga')&&centavos145(before.valor_pago)===0n&&centavos145(before.saldo_residual)===0n)){
-          juros=decimal145(centavos145(renovacao?q.juros:before.valor_juros));multa=decimal145(centavos145(q.multa));mora=decimal145(centavos145(q.mora));
-          const original=centavos145(before.valor_original??before.valor),j=centavos145(juros);
-          if(original<j)falha145('Composição histórica inválida.');capital=renovacao?'0.00':decimal145(original-j);
-          if(centavos145(capital)+j+centavos145(multa)+centavos145(mora)!==centavos145(m.valor))falha145('Composição histórica não reconcilia com o recebimento.');
-        }
-        const quitacao=r.status==='paga'&&after.status==='paga'&&centavos145(after.saldo_residual)===0n?{data:dataRelatorio(r.dataPagamento),vencimento:dataRelatorio(q.vencimento??before.data_vencimento)}:null;
-        provas.push({transacaoId:tid,contratoId:r.contratoId,parcelaId:r.parcelaId,capital,juros,multa,mora,tipo:renovacao?'Prorrogação com juros':'Parcela',quitacao,fonte:tabela});
-      }
-    }catch{provas.splice(inicioDaFonte);pendencias.push(`Alocações históricas de ${tabela} não confirmadas; composição e pontualidade dependentes não calculadas.`);}
-  }
-  const ids=new Set<number>();for(const p of provas){if(ids.has(p.transacaoId))falha145('Evento atribuído a mais de uma fonte histórica.');ids.add(p.transacaoId);}
-  return {provas,pendencias};
+export type ProvaEvento145={transacaoId:number;contratoId:number;parcelaId:number;capital:string|null;juros:string|null;multa:string|null;mora:string|null;tipo:string;quitacao:{data:string;vencimento:string}|null;fonte:string;operacaoId147?:string;familia147?:string};
+/** A fonte service-only147 valida origem e cadeia antes de retornar evidência.
+ * Sem escopo atual não recorrer a SELECT de journals privados ou writers. */
+export async function lerProvas145(fonte:Fonte145,uid:number,movimentos:Caixa145['movimentos'],contexto?:import('./relatorios147Fonte').ContextoHistorico147):Promise<NonNullable<import('./relatorios147Avaliacao').Historico147>>{
+  if(!contexto)return {provas:[],pendencias:['Origem e cadeia histórica não confirmadas sem escopo contratual atual.']};
+  const {lerHistorico147}=await import('./relatorios147Fonte');
+  return lerHistorico147(fonte,uid,movimentos,contexto);
 }

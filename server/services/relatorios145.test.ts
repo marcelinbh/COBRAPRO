@@ -3,6 +3,7 @@ import { consultarRelatorios145, type Dependencias145 } from './relatorios145';
 import { CATALOGO145, consulta145, comparar145, faixa145, centavos145, decimal145, periodoAnterior145, type Resposta145 } from '../../shared/relatorios145';
 import { lerProvas145, lerCaixa145, lerVendas145, type Fonte145 } from './relatorios145Fontes';
 import { lerMarcadoresExclusoes145 } from './emprestimosExcluidos145';
+import { coberturaComprovadaSintetica147, historicoSintetico147, uuidSintetico147, envelopeSintetico147, fonteRpcSintetica147, operacaoSintetica147, selarOperacaoSintetica147 } from './helperfixture147.testdata';
 
 const f={} as Fonte145;
 const scope={ownerId:41,sessionScope:'a'.repeat(64),generation:3};
@@ -45,7 +46,7 @@ describe('relatorios145: carteira real projetada, filtros e totais',()=>{
     const all=await consultarRelatorios145(f,41,q('cobranca',{origem:'emprestimo'}),false,d);expect(all.totalLinhas).toBe(3);expect(all.linhas.some(l=>l.valores.endereco===null)).toBe(true);
   });
   it('terminando conta obrigações efetivas abertas, não canceladas nem transferidas',async()=>{
-    const r=await consultarRelatorios145(f,41,q('terminando',{restantes:1}),false,deps({base:async()=>base([p(),p(2,{status:'renovada',aberto:'0.00'}),p(3,{status:'cancelada',aberto:'0.00'})])}));expect(r.totalLinhas).toBe(1);expect(r.linhas[0].valores.restantes).toBe(1);expect(r.linhas[0].valores.progresso).toContain('0 / 1');
+    const r=await consultarRelatorios145(f,41,q('terminando',{restantes:1}),false,deps({base:async()=>base([p(),p(2,{status:'renovada',aberto:'0.00'}),p(3,{status:'cancelada',aberto:'0.00'})])}));expect(r.totalLinhas).toBe(1);expect(r.linhas[0].valores.restantes).toBe(1);expect(r.linhas[0].valores.progresso).toBeNull();
   });
   it('previsão 7 dias inclui hoje a +6; antecipada zero não reaparece; atraso separado',async()=>{
     const d=deps({base:async()=>base([p(),p(2,{dataVencimento:'2026-12-21'}),p(3,{dataVencimento:'2026-12-22'}),p(4,{dataVencimento:'2026-12-14'}),p(5,{status:'paga',aberto:'0.00'})])});
@@ -91,13 +92,16 @@ describe('relatorios145: recebimentos, ranking e dependências reais',()=>{
   });
   it('juros alocados e comparação anterior usam eventos por data efetiva',async()=>{
     const ms=[movimento(1),movimento(2,{data_transacao:'2026-11-30',dataTransacao:'2026-11-30'})];
-    const r=await consultarRelatorios145(f,41,q('recebimentos',{origem:'emprestimo'}),false,deps({caixa:async()=>caixa(ms),provas:async()=>({provas:ms.map(m=>({transacaoId:m.id,contratoId:1,parcelaId:1,capital:m.id===1?'8.00':'9.00',juros:m.id===1?'2.00':'1.00',multa:'0.00',mora:'0.00',tipo:'Parcela',quitacao:null,fonte:'ciclo_operacoes'})),pendencias:[]})}));expect(total(r,'juros')).toBe('2.00');expect(total(r,'variacao')).toBe('1.00');
+    const provas=ms.map(m=>({transacaoId:m.id,contratoId:1,parcelaId:1,capital:m.id===1?'8.00':'9.00',juros:m.id===1?'2.00':'1.00',multa:'0.00',mora:'0.00',tipo:'Parcela',quitacao:null,fonte:'ciclo_operacoes',operacaoId147:uuidSintetico147(m.id),familia147:'prospectivo22'}));
+    const historico=historicoSintetico147(provas,[coberturaComprovadaSintetica147(1,[1],[2,1],[uuidSintetico147(2),uuidSintetico147(1)])]);
+    const r=await consultarRelatorios145(f,41,q('recebimentos',{origem:'emprestimo'}),false,deps({caixa:async()=>caixa(ms),provas:async()=>historico}));expect(total(r,'juros')).toBe('2.00');expect(total(r,'variacao')).toBe('1.00');
   });
   it('ranking não classifica quitação por status ou valor_pago acumulado',async()=>{
     const r=await consultarRelatorios145(f,41,q('ranking-atraso'),false,deps({base:async()=>base([p(1,{status:'paga',aberto:'0.00',dataVencimento:'2026-12-10',valor_pago:'10.00'})])}));expect(r.linhas[0].valores.classificacao).toBe('Sem histórico completo');expect(r.linhas[0].valores.pontuais).toBeNull();
   });
   it('ranking com quitação comprovada respeita denominador e regra analítica',async()=>{
-    const r=await consultarRelatorios145(f,41,q('ranking-atraso'),false,deps({base:async()=>base([p(1,{status:'paga',aberto:'0.00',dataVencimento:'2026-12-10'})]),provas:async()=>({provas:[{transacaoId:1,contratoId:1,parcelaId:1,capital:'8.00',juros:'2.00',multa:'0.00',mora:'0.00',tipo:'Parcela',quitacao:{data:'2026-12-10',vencimento:'2026-12-10'},fonte:'ciclo_operacoes'}],pendencias:[]})}));expect(r.linhas[0].valores.classificacao).toBe('Ótimo');expect(r.linhas[0].valores.pontualidade).toBe('100.0% (1/1)');
+    const historico=historicoSintetico147([{transacaoId:1,contratoId:1,parcelaId:1,capital:'8.00',juros:'2.00',multa:'0.00',mora:'0.00',tipo:'Parcela',quitacao:{data:'2026-12-10',vencimento:'2026-12-10'},fonte:'ciclo_operacoes',operacaoId147:uuidSintetico147(1),familia147:'prospectivo22'}],[coberturaComprovadaSintetica147(1,[1],[1],[uuidSintetico147(1)])]);
+    const r=await consultarRelatorios145(f,41,q('ranking-atraso'),false,deps({base:async()=>base([p(1,{status:'paga',aberto:'0.00',dataVencimento:'2026-12-10'})]),caixa:async()=>caixa([movimento(1,{data_transacao:'2026-12-10',dataTransacao:'2026-12-10',registradoEm:'2026-12-10T12:00:00Z'})]),provas:async()=>historico}));expect(r.linhas[0].valores.classificacao).toBe('Ótimo');expect(r.linhas[0].valores.pontualidade).toBe('100.0% (1/1)');
   });
   it('fechamento exige fonte146 real, sem fallback ao Caixa vivo nem contagem presumida',async()=>{
     const lerCaixa=vi.fn(async()=>caixa());
@@ -110,12 +114,23 @@ describe('relatorios145: recebimentos, ranking e dependências reais',()=>{
   });
 });
 
-function journalFonte(ops:Record<string,any[]>):Fonte145{return {rpc:async()=>{throw Error('RPC proibida');},from:(t:string)=>{let start=0,end=499;const b:any={select:()=>b,eq:()=>b,order:()=>b,range:(s:number,e:number)=>{start=s;end=e;return b;},then:(resolve:any,reject:any)=>Promise.resolve({data:(ops[t]??[]).slice(start,end+1),error:null,count:(ops[t]??[]).length}).then(resolve,reject)};return b;}};}
-function op(extra:any={}){const before={id:1,user_id:41,contrato_id:1,valor_pago:'0.00',saldo_residual:'0.00',valor_original:'10.00',valor_juros:'2.00',data_vencimento:'2026-12-15'};const r={transacaoCaixaId:'1',contratoId:1,parcelaId:1,contaCaixaId:1,valorRecebido:'10.00',dataPagamento:'2026-12-15',status:'paga'};const payload={contratoId:1};return {id:'11111111-1111-4111-8111-111111111111',user_id:41,payload,resultado:r,concluida_em:'2026-12-15T12:00:00Z',auditoria:{payload,resultado:r,cotacao:{contratoId:1,parcelaId:1,dataPagamento:'2026-12-15',vencimento:'2026-12-15',multa:'0.00',mora:'0.00'},antes:{contrato:{id:1,user_id:41},parcelas:[before]},depois:{parcelas:[{...before,status:'paga',saldo_residual:'0.00'}]}},...extra};}
-describe('relatorios145: adaptadores históricos de verdade',()=>{
-  it('lê cotação PRESERVADA integral e reconcilia capital + juros com o ledger',async()=>{const r=await lerProvas145(journalFonte({ciclo_operacoes:[op()]}),41,[movimento()]);expect(r.provas[0]).toMatchObject({capital:'8.00',juros:'2.00',multa:'0.00',mora:'0.00',quitacao:{data:'2026-12-15',vencimento:'2026-12-15'}});});
-  it('parcial anterior impede ratear composição pelo contrato atual',async()=>{const x=op();x.auditoria.antes.parcelas[0].valor_pago='1.00';const r=await lerProvas145(journalFonte({ciclo_operacoes:[x]}),41,[movimento()]);expect(r.provas[0].capital).toBeNull();expect(r.provas[0].juros).toBeNull();});
-  it('falha ou divergência em prova não fabrica componentes',async()=>{const x=op();x.resultado.valorRecebido='99.00';const r=await lerProvas145(journalFonte({ciclo_operacoes:[x]}),41,[movimento()]);expect(r.provas).toEqual([]);expect(r.pendencias.length).toBeGreaterThan(0);});
+/** O nome legado journalFonte não representa SELECT: só envelope RPC SINTÉTICO RAM. */
+function journalFonte(ops:Record<string,any[]>,transacaoIds=[1]):Fonte145{
+  const operacoes=Object.entries(ops).flatMap(([fonte,xs])=>xs.map(x=>({...x,fonte})));
+  return fonteRpcSintetica147(envelopeSintetico147([coberturaComprovadaSintetica147(1,[1],transacaoIds,operacoes.map(x=>x.id))],operacoes)).fonte;
+}
+const op=operacaoSintetica147;
+const contextoHistorico={generation:scope.generation,contratos:[contrato()],parcelas:[p(1,{status:'paga',aberto:'0.00'})]};
+describe('relatorios145: adaptador real sobre envelope RPC sintético RAM',()=>{
+  it('lê cotação PRESERVADA integral e reconcilia capital + juros com o ledger',async()=>{const r=await lerProvas145(journalFonte({ciclo_operacoes:[op()]}),41,[movimento()],contextoHistorico);expect(r.provas[0]).toMatchObject({capital:'8.00',juros:'2.00',multa:'0.00',mora:'0.00',quitacao:{data:'2026-12-15',vencimento:'2026-12-15'},operacaoId147:uuidSintetico147(1),familia147:'prospectivo22'});});
+  it('parcial anterior impede ratear composição pelo contrato atual',async()=>{const x=op();x.auditoria.antes.parcelas[0].valor_pago='1.00';const r=await lerProvas145(journalFonte({ciclo_operacoes:[x]}),41,[movimento()],contextoHistorico);expect(r.provas[0].capital).toBeNull();expect(r.provas[0].juros).toBeNull();});
+  it('falha ou divergência em prova não fabrica componentes',async()=>{
+    const x=op();x.resultado.valorRecebido='99.00';selarOperacaoSintetica147(x);
+    const fonte=journalFonte({ciclo_operacoes:[x]});
+    await expect(lerProvas145(fonte,41,[movimento()],contextoHistorico)).rejects.toThrow(/divergentes/);
+    const r=await consultarRelatorios145(fonte,41,q('recebimentos',{origem:'emprestimo'}),false,deps({provas:lerProvas145}));
+    expect(total(r,'total')).toBe('10.00');expect(total(r,'capital')).toBeNull();expect(total(r,'juros')).toBeNull();expect(r.linhas[0].valores.capital).toBeNull();expect(r.pendencias.length).toBeGreaterThan(0);
+  });
 });
 
 import { scenario74, OWNER74, sealSnapshot74 } from './vendasFinanceiro73.fixture74';
@@ -149,8 +164,11 @@ describe('relatorios145: vendas73 integrais e separadas de empréstimos',()=>{
     const s=(await scenario74(2)).conclusion.resultado.snapshot;
     const r=await consultarRelatorios145(f,41,q('carteira',{origem:'venda'}),false,deps({vendas:async()=>[s]}));expect(total(r,'aberto')).toBe('0.19');expect(r.linhas[0].valores.origem).toBe('Venda');
   });
-  it('falha no segundo journal elimina provas antes retornadas por essa fonte',async()=>{
-    const a=op(),b=op({id:'22222222-2222-4222-8222-222222222222'});b.resultado={...b.resultado,valorRecebido:'99.00'};b.auditoria.resultado=b.resultado;
-    const h=await lerProvas145(journalFonte({ciclo_operacoes:[a,b]}),41,[movimento()]);expect(h.provas).toEqual([]);expect(h.pendencias.length).toBeGreaterThan(0);
+  it('falha na segunda operação RPC elimina provas antes processadas por essa fonte',async()=>{
+    const a=op(),b=op({id:uuidSintetico147(2)});b.resultado={...b.resultado,transacaoCaixaId:'2',valorRecebido:'99.00'};selarOperacaoSintetica147(b);
+    const fonte=journalFonte({ciclo_operacoes:[a,b]},[1,2]),ms=[movimento(),movimento(2)];
+    await expect(lerProvas145(fonte,41,ms,contextoHistorico)).rejects.toThrow(/divergentes/);
+    const r=await consultarRelatorios145(fonte,41,q('recebimentos',{origem:'emprestimo'}),false,deps({caixa:async()=>caixa(ms),provas:lerProvas145}));
+    expect(total(r,'total')).toBe('20.00');expect(r.linhas.every(l=>l.valores.capital===null&&l.valores.juros===null)).toBe(true);expect(total(r,'capital')).toBeNull();expect(r.pendencias.length).toBeGreaterThan(0);
   });
 });

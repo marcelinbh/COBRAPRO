@@ -3,10 +3,12 @@ import { adicionarDiasRelatorio, dataRelatorio } from './reporting';
 
 export const VISOES145 = ['cobranca','terminando','ranking-atraso','previsao','recebimentos','emprestimos','vendas','carteira','vencimentos','carteiras-comissoes','contador','fechamento','perdas','inadimplencia'] as const;
 export type Visao145 = typeof VISOES145[number];
+export const CATEGORIAS147 = ['todas','mau','atencao','bom','otimo','sem-historico'] as const;
+export const ORDENS_RANKING147 = ['piores','melhores','mais-multa','maior-atraso','nome'] as const;
 const filtros: Record<Visao145, readonly string[]> = {
   cobranca:['data','busca','bairro','incluirAtrasados','modalidade','origem'],
-  terminando:['busca','restantes','modalidade'],
-  'ranking-atraso':['inicio','fim','busca','ordem'],
+  terminando:['busca','restantes','modalidade','bonsPagadores'],
+  'ranking-atraso':['inicio','fim','busca','ordem','categoria'],
   previsao:['horizonte','agrupamento','modalidade','origem'],
   recebimentos:['inicio','fim','busca','contaId','modalidade','origem'],
   emprestimos:['inicio','fim','busca','modalidade'],
@@ -32,7 +34,8 @@ const consultaBase145=escopo145.extend({
   faixa:z.enum(['todas','1-7','8-30','31-60','61+']).optional(),situacao:z.enum(['todas','vencido','futuro']).optional(),
   horizonte:z.union([z.literal(7),z.literal(15),z.literal(30),z.literal(60),z.literal(90)]).optional(),
   agrupamento:z.enum(['dia','semana']).optional(),contaId:id.optional(),produtoId:id.optional(),
-  ordem:z.enum(['nome','maior-atraso','valor','quantidade']).optional(),
+  ordem:z.enum(['nome','maior-atraso','valor','quantidade','piores','melhores','mais-multa']).optional(),
+  categoria:z.enum(CATEGORIAS147).optional(),bonsPagadores:z.boolean().optional(),
   pagina:z.number().int().min(1).max(100000).default(1),limite:z.number().int().min(1).max(100).default(25),
   snapshotId:z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }).strict();
@@ -41,7 +44,7 @@ export const consulta145=consultaBase145.superRefine((v,c)=>{
   for(const key of Object.keys(v)) if(!globais.includes(key)&&!filtros[v.visao].includes(key)) c.addIssue({code:'custom',path:[key],message:'Filtro não aplicado nesta visão.'});
   if(v.inicio&&v.fim&&v.inicio>v.fim)c.addIssue({code:'custom',path:['fim'],message:'A data final deve ser igual ou posterior à inicial.'});
   if((v.inicio===undefined)!==(v.fim===undefined))c.addIssue({code:'custom',path:['inicio'],message:'Informe as duas datas do período.'});
-  if(v.ordem&&!(v.visao==='vendas'?['valor','quantidade']:['nome','maior-atraso']).includes(v.ordem))c.addIssue({code:'custom',path:['ordem'],message:'Ordenação não aplicada nesta visão.'});
+  if(v.ordem&&!(v.visao==='vendas'?['valor','quantidade']:ORDENS_RANKING147 as readonly string[]).includes(v.ordem))c.addIssue({code:'custom',path:['ordem'],message:'Ordenação não aplicada nesta visão.'});
 });
 export type Consulta145=z.infer<typeof consulta145>;
 export type Celula145=string|number|null;
