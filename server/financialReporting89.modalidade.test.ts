@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import * as ts from "typescript";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { isDeepStrictEqual } from "node:util";
+import { DATA_GENERATION_KEY131 } from "../shared/dataGeneration131";
 
 /** NOVO teste89; não importa routers, DB, SDK, ENV nem inicialização APP.
  * O loader transpila/executa os módulos REAIS de uma allowlist pura. Não reescreve
@@ -16,6 +18,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGINAL_SHA256 = "c17ca022276d1874094d7059e82790d467210a819236ba742bf0f289bf8b8f88";
 const READER = "server/financialReporting.ts";
 const ALLOW = new Set([
+  "server/services/emprestimosExcluidos145.ts", "server/services/dataGeneration131.ts",
+  "shared/emprestimosExcluidos145.ts", "shared/dataGeneration131.ts", "shared/promessas143.ts",
   READER, "server/services/obrigacoes51Leitura.ts", "server/services/emprestimosLeitura.ts",
   "shared/obrigacoes51.ts", "shared/obrigacoes51Projection.ts", "shared/parcelasCalendar.ts",
   "shared/reporting.ts", "shared/dashboardPortfolio.ts", "shared/finance.ts", "shared/caixa.ts",
@@ -35,6 +39,8 @@ function realModules(original = false) {
     const inertRequire = (specifier: string) => {
       if (specifier === "@trpc/server") return { TRPCError };
       if (specifier === "zod") return { z };
+      if (specifier === "node:crypto") return { createHash };
+      if (specifier === "node:util") return { isDeepStrictEqual };
       if (!specifier.startsWith(".")) throw new Error(`Import externo proibido: ${specifier}`);
       const dependency = path.posix.normalize(path.posix.join(path.posix.dirname(relative), `${specifier}.ts`));
       return load(dependency);
@@ -74,7 +80,7 @@ function fixture(): Record<string, Row[]> {
       { id: 2, user_id: UID, conta_caixa_id: 7, tipo: "entrada", categoria: "pagamento_parcela", valor: "30.00", data_transacao: HOJE, contrato_id: A, parcela_id: 250 },
       { id: 3, user_id: UID, conta_caixa_id: 7, tipo: "saida", categoria: "despesa_operacional", valor: "7.00", data_transacao: "2026-10-01", contrato_id: null, parcela_id: null },
     ],
-    configuracoes: [{ id: 1, user_id: UID, chave: "nomeEmpresa", valor: "Empresa sintética89" }],
+    configuracoes: [{ id: 2, user_id: null, chave: DATA_GENERATION_KEY131, valor: JSON.stringify({ generation: 8, maintenance: false }) }, { id: 1, user_id: UID, chave: "nomeEmpresa", valor: "Empresa sintética89" }],
   };
 }
 const residual = { code: "23514", message: "51 residual parcial ambíguo", details: null, hint: null };
@@ -85,6 +91,10 @@ function transporte(tabelas = fixture(), options: Options = {}) {
   const counts = new Map<number, number>();
   const fonte = {
     async rpc(name: string, args: Row) {
+      if (name === "rpc_marcadores_emprestimos_excluidos145") {
+        expect(args).toEqual({ p_user_id: UID, p_generation: 8, p_after: 0, p_limite: 500, p_corte: null, p_contrato_ids: null });
+        return { data: { ownerId: UID, generation: 8, corte: HOJE + "T12:00:00Z", total: 0, itens: [], nextAfter: null }, error: null, status: 200 };
+      }
       expect(name).toBe("rpc_estado_obrigacoes51");
       expect(Object.keys(args).sort()).toEqual(["p_contrato_id", "p_user_id"]);
       expect(args.p_user_id).toBe(UID);
@@ -112,14 +122,17 @@ function transporte(tabelas = fixture(), options: Options = {}) {
       const q: Query = { tabela, colunas: "", inicio: 0, fim: 999, filtros: [] };
       const builder: any = {
         select(colunas: string, config: Row = {}) { q.colunas = colunas; q.count = config.count; return builder; },
+        limit(n: number) { q.fim = n - 1; return builder; },
+        abortSignal() { return builder; },
         order(coluna: string) { expect(coluna).toBe("id"); return builder; },
         range(inicio: number, fim: number) { q.inicio = inicio; q.fim = fim; return builder; },
         then(resolve: any, reject: any) {
-          expect(q.count).toBe("exact"); expect(q.colunas).not.toContain("*"); expect(q.colunas).not.toContain("(");
+          if (!(q.tabela === "configuracoes" && q.colunas === "valor")) expect(q.count).toBe("exact"); expect(q.colunas).not.toContain("*"); expect(q.colunas).not.toContain("(");
           if (options.restError?.(q)) return Promise.resolve({ data: null, error: { code: "42501" }, count: null }).then(resolve, reject);
           const financial = q.tabela === "parcelas" && q.colunas.includes("numero_parcela");
           let rows = tabelas[tabela].filter(row => q.filtros.every(f => {
             if (financial && options.ignoreContractIn && f.metodo === "in" && f.coluna === "contrato_id") return true;
+            if (f.metodo === "is") return row[f.coluna] === f.valor;
             if (f.metodo === "eq") return row[f.coluna] === f.valor;
             if (f.metodo === "in") return f.valor.includes(row[f.coluna]);
             if (f.metodo === "gte") return row[f.coluna] >= f.valor;
@@ -134,7 +147,7 @@ function transporte(tabelas = fixture(), options: Options = {}) {
           return Promise.resolve({ data, error: null, count }).then(resolve, reject);
         },
       };
-      for (const metodo of ["eq", "in", "gte", "lte"]) builder[metodo] = (coluna: string, valor: any) => {
+      for (const metodo of ["eq", "in", "gte", "lte", "is"]) builder[metodo] = (coluna: string, valor: any) => {
         q.filtros.push({ metodo, coluna, valor: structuredClone(valor) }); return builder;
       };
       for (const metodo of ["insert", "update", "delete", "upsert"]) builder[metodo] = () => { throw new Error(`Writer proibido: ${metodo}`); };
@@ -158,13 +171,66 @@ async function report(reader: any, rest: ReturnType<typeof transporte>, input: R
 beforeEach(() => vi.stubGlobal("fetch", vi.fn(() => { throw new Error("Rede real proibida no teste89"); })));
 afterEach(() => vi.unstubAllGlobals());
 
+
+// Oráculo ESTRUTURAL por blocos: nunca é usado como fonte executável.
+// Não alega inversa byte-a-byte da base89 indisponível sem git. O pin87 inteiro
+// permanece abaixo. Só os blocos145 explicitamente revisados podem diferir;
+// cada um tem SHA fixo, e todos os demais continuam literalmente iguais ao87.
+const BLOCOS145_SHA256: Record<string, string> = {
+  "import:../shared/obrigacoes51:value": "a870d5ce760720a7bc811cb36d4e532ba06415bd38ffcb80a77a0de93c42de27",
+  "listarPaginasFinancialReporting": "35c22b17e18facd95b0e575d6628938601141a7be2c0dc1e204d7bedb4ed5b85",
+  "ProjecaoFinancialReporting145": "131e88272db05c6f6ac874e760e720673a27ad2e11bc23d4ed3cad2a0d5472b4",
+  "SEMANTICA_OPERACIONAL145": "5047893d50d3a1bf93068fc51c15b7248044792b1e3d0b2d17944a9d50f1a3aa",
+  "revisaoOperacional145": "01d6cb7f64342a48cb898ebe809fcfbd39fa5a06a21f05856ca7037701335890",
+  "comProjecaoFinancialReporting145": "c38b4890f12bd134c2d651b86eff083d7eea883062b4263cb86f2f1040dfa071",
+  "ledgerProjetado145": "ba7bb10d821d663c8b3389c737d89ab7fca48391c15ca997e9e070086ec09ecf",
+  "lerScoreFinancialReportingOperacional145": "5ff35b9de5b2ac1af2819d681666cf408118fd9dd6cdd222e9d197cdcfd2e6ff",
+  "InputFinancialReporting": "7c919c14c53cd0aa1fabe1687fc59b8bdfe133768b88f317f2396c7d5cd55f1e",
+  "lerRelatorioFinancialReporting": "3103918b807e2e071c723369238a0d0f47d9dfa261374bba6686e17713b689bb",
+  "lerRelatorioFinancialReportingOperacional145": "cf4ad8f9b7ed4bd131c9f3b42ff89752547eb6639f76618bdc75840f36a9c377",
+  "montarRelatorioFinancialReporting": "c7612450b4a76dfe04ef36534024dc3da35a391e917ea930ba6bae5250e51238",
+  "gerarPreviewRelatorioDiario": "2fb8fdf2aa1974dff801370ca1c29cccae801bc1fd89ec8ff3fc900ca16592e5",
+  "gerarPreviewRelatorioDiarioOperacional145": "720dc83d9970c5d742ae56f9baaeeccc9d76c325ef555277397b7ca9b47b5cdc",
+  "gerarPreviewRelatorioDiarioReal": "a923c5082b0da48ab435cd64f88899d5af06caeebb469f48f2ebfbe025983d78",
+  "montarPreviewRelatorioDiario": "bf2de8be29a81e13dcd25f729ce19b9e534b41af927e1fc163f85f956ea25996"
+};
+const statementKey145 = (n: ts.Statement) => ts.isImportDeclaration(n)
+  ? `import:${(n.moduleSpecifier as ts.StringLiteral).text}:${n.importClause?.isTypeOnly ? "type" : "value"}`
+  : (n as any).name?.text ?? (ts.isVariableStatement(n) ? n.declarationList.declarations.map(d => d.name.getText()).join(",") : "?");
+function verificarBlocos145(candidate: string) {
+  const statements = (source: string) => ts.createSourceFile(READER, source, ts.ScriptTarget.Latest, true).statements;
+  const actual = statements(candidate), baseline = statements(ORIGINAL_SOURCE);
+  const changed = new Set(Object.keys(BLOCOS145_SHA256));
+  expect(actual.map(statementKey145).length).toBe(new Set(actual.map(statementKey145)).size);
+  for (const [key, hash] of Object.entries(BLOCOS145_SHA256)) {
+    const node = actual.find(n => statementKey145(n) === key);
+    expect(node, key).toBeDefined();
+    expect(createHash("sha256").update(node!.getText()).digest("hex"), key).toBe(hash);
+  }
+  const outside = (source: string) => statements(source).filter(n => !changed.has(statementKey145(n))).map(n => n.getText());
+  expect(outside(candidate)).toEqual(outside(ORIGINAL_SOURCE));
+}
+
 describe("89 relatório — prova causal com leitor e helper reais", () => {
-  it("pina original87 e limita o delta APP ao corpo de lerRelatorioFinancialReporting", () => {
+  it("pina original87 e protege blocos fora dos deltas89/145 explicitamente fixados", () => {
     expect(createHash("sha256").update(ORIGINAL_SOURCE).digest("hex")).toBe(ORIGINAL_SHA256);
     const candidate = readFileSync(path.join(ROOT, READER), "utf8");
-    const outside = (source: string) => ts.createSourceFile(READER, source, ts.ScriptTarget.Latest, true).statements
-      .filter(node => !ts.isFunctionDeclaration(node) || node.name?.text !== "lerRelatorioFinancialReporting").map(n => n.getText());
-    expect(outside(candidate)).toEqual(outside(ORIGINAL_SOURCE));
+    verificarBlocos145(candidate);
+  });
+
+  it.each([
+    ["ledger protegido", "const contasProprias = new Set(contaIds);", "const contasProprias = new Set<number>();"],
+    ["guard owner protegido", "row.user_id === userId && lote.includes(row.conta_caixa_id)", "true"],
+    ["envelope145 fixado", "resposta.error !== null", "resposta.error"],
+    ["wrapper145 fixado", "return montarRelatorioFinancialReporting(fonte, userId, input, hoje);", "return null;"],
+  ])("oráculo recusa mutação sintética %s sem tocar APP", (_caso, before, after) => {
+    const candidate = readFileSync(path.join(ROOT, READER), "utf8");
+    expect(candidate).toContain(before);
+    expect(() => verificarBlocos145(candidate.replace(before, after))).toThrow();
+  });
+  it("oráculo recusa declaração não autorizada", () => {
+    const candidate = readFileSync(path.join(ROOT, READER), "utf8");
+    expect(() => verificarBlocos145(candidate + "\nconst intruso = true;\n")).toThrow();
   });
 
   it("RED original: recusa de B fora da modalidade impede A; GREEN candidato: A110 com ledger idêntico incluindo B", async () => {
@@ -227,7 +293,10 @@ describe("89 relatório — prova causal com leitor e helper reais", () => {
       expect(r.completo).toBe(false);
       expect(financialQueries(rest).every(q => !q.filtros.some(f => f.coluna === "contrato_id"))).toBe(true);
       await expect(reader.lerScoreFinancialReporting(make().fonte, UID, HOJE)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
-      await expect(reader.gerarPreviewRelatorioDiario(make().fonte, UID, HOJE)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      const dailyRest = make();
+      await expect(reader.gerarPreviewRelatorioDiario(dailyRest.fonte, UID, HOJE)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      // Mesmo code131 não prova recusa financeira: exige alcançar a RPC51 de B.
+      expect(dailyRest.rpcCalls.some(c => c.cid === B)).toBe(true);
       await expect(reader.lerDividasFinancialReporting(make().fonte, UID, HOJE)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     }
   });

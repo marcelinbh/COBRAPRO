@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { parse } from 'cookie';
 import { COOKIE_NAME } from '../../shared/const';
 import { int32_51,quoteInput51,quote51,projection51,intent51,toRequest51,validarClosure51,canonical51,type Intent51 } from '../../shared/obrigacoes51';
-export const facades51={cotar:'rpc_cotar_obrigacoes51',executar:'rpc_executar_obrigacoes51',conferir:'rpc_conferir_obrigacoes51',estado:'rpc_estado_obrigacoes51',capacidade:'rpc_capacidade_obrigacoes51'} as const;
+export const facades51={cotar:'rpc_cotar_obrigacoes51',executar:'rpc_executar_obrigacoes51_emprestimos_excluidos145',conferir:'rpc_conferir_obrigacoes51',estado:'rpc_estado_obrigacoes51',capacidade:'rpc_capacidade_obrigacoes51'} as const;
 export type Client51={rpc(name:typeof facades51[keyof typeof facades51],args:Record<string,unknown>):PromiseLike<{data:unknown;error:{code?:string}|null}>};
 export function sessionScope51(uid:number,cookieHeader:string|undefined){int32_51.parse(uid);const token=parse(cookieHeader??'')[COOKIE_NAME];if(!token)throw new TRPCError({code:'UNAUTHORIZED',message:'Sessão51 indisponível.'});return createHash('sha256').update(`obrigacoes51:${uid}:${token}`).digest('hex');}
 export function checkSession51(uid:number,scope:string,v:{ownerId:number;sessionScope:string}){if(v.ownerId!==uid||v.sessionScope!==scope)throw new TRPCError({code:'CONFLICT',message:'Empresa/sessão mudou; preservar journal anterior, sem enviar nova intenção.'});}

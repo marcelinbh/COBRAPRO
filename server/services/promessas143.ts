@@ -57,7 +57,7 @@ export async function listarPromessas143(client: Client143 | null, uid: number, 
 }
 export async function salvarPromessa143(client: Client143 | null, uid: number, raw: unknown) {
   const i = intencaoInput143.parse(raw); owner143(uid, i);
-  return confirmed143(await call143(client, 'rpc_salvar_promessas143', args143(uid, i)), i);
+  return confirmed143(await call143(client, 'rpc_salvar_promessas143_emprestimos_excluidos145', args143(uid, i)), i);
 }
 export async function consultarIntencao143(client: Client143 | null, uid: number, raw: unknown) {
   const i = intencaoInput143.parse(raw); owner143(uid, i);

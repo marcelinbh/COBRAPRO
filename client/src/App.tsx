@@ -31,6 +31,8 @@ const APP_ROUTES = [
   "/blacklist/nova", "/blacklist/meus", "/reconciliacao-vinculos", "/404",
   "/ajuda",
   "/consultas",
+  "/emprestimos/excluidos", "/emprestimos/excluidos/:exclusaoId",
+  "/caixa/fechamento",
 ];
 
 if (typeof window !== "undefined") {
@@ -110,6 +112,8 @@ import BlacklistMeus from "./pages/BlacklistMeus";
 import ReconciliacaoVinculos115 from "./pages/ReconciliacaoVinculos115";
 import Ajuda121 from "./pages/Ajuda121";
 import Consultas136 from "./pages/Consultas136";
+import EmprestimosExcluidos145 from "./pages/EmprestimosExcluidos145";
+import Fechamento146 from "./pages/Fechamento146";
 
 // ─── Stable wrapper components (avoid inline functions in Route) ──────────────
 const DashboardPage = () => <DashboardLayout><Dashboard /></DashboardLayout>;
@@ -150,6 +154,8 @@ const BlacklistMeusPage = () => <DashboardLayout><BlacklistMeus /></DashboardLay
 const ReconciliacaoVinculosPage = () => <DashboardLayout><ReconciliacaoVinculos115 /></DashboardLayout>;
 const AjudaPage = () => <DashboardLayout><Ajuda121 /></DashboardLayout>;
 const ConsultasPage = () => <DashboardLayout><Consultas136 /></DashboardLayout>;
+const ExcluidosPage = () => <DashboardLayout><EmprestimosExcluidos145 /></DashboardLayout>;
+const FechamentoPage = () => <DashboardLayout><Fechamento146 /></DashboardLayout>;
 
 function Router() {
   return (
@@ -170,6 +176,7 @@ function Router() {
       <Route path="/contratos" component={ContratosPage} />
       <Route path="/contratos/novo" component={NovoContratoPage} />
       <Route path="/parcelas" component={ParcelasPage} />
+      <Route path="/caixa/fechamento" component={FechamentoPage} />
       <Route path="/caixa" component={CaixaPage} />
       <Route path="/calendario" component={CalendarioPage} />
       <Route path="/relatorios" component={RelatoriosPage} />
@@ -183,6 +190,8 @@ function Router() {
       <Route path="/cheques" component={ChequesPage} />
       <Route path="/emprestimos" component={EmprestimosPage} />
       <Route path="/emprestimos/novo" component={NovoContratoPage} />
+      <Route path="/emprestimos/excluidos" component={ExcluidosPage} />
+      <Route path="/emprestimos/excluidos/:exclusaoId" component={ExcluidosPage} />
       <Route path="/emprestimos/:id" component={EmprestimoDetalhesPage} />
       <Route path="/scores" component={ScoresPage} />
       <Route path="/veiculos" component={VeiculosPage} />

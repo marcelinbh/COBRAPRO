@@ -33,6 +33,7 @@ import { Comprovantes35Ro } from '@/components/Comprovantes35Ro';
 import { ObservacaoDisponibilidade109 } from '@/components/ObservacaoDisponibilidade109';
 import { GarantiasEmprestimo139 } from '@/components/GarantiasEmprestimo139';
 import { Promessas143 } from '@/components/Promessas143';
+import { ExcluirEmprestimo145 } from '@/components/ExcluirEmprestimo145';
 import type { EntradaRecebimentoProspectivo, ResultadoRecebimentoProspectivo } from '../../../server/services/cicloEmprestimosRpc';
 import type { EntradaRecebimentoLegado, ResultadoRecebimentoLegado } from '../../../server/services/recebimentosLegadosRpc';
 
@@ -445,9 +446,14 @@ export default function EmprestimoDetalhes() {
   if (leitura78.scope) promessasScopeRef.current = leitura78.scope;
   const promessasScope = promessasScopeRef.current;
   const promessasHost = promessasScope ? (
+    <div className="space-y-4">
     <Promessas143 key={`promessas143:${promessasScope.ownerId}:${promessasScope.sessionScope}:${emprestimoId}`}
       ownerId={promessasScope.ownerId} sessionScope={promessasScope.sessionScope} contratoId={emprestimoId}
       scopeConfirmed={!!leitura78.scope && leitura78.pronta && !leitura78.busy && !leitura78.erro} />
+    <ExcluirEmprestimo145 key={`excluir145:${promessasScope.ownerId}:${promessasScope.sessionScope}:${emprestimoId}`}
+      ownerId={promessasScope.ownerId} sessionScope={promessasScope.sessionScope} contratoId={emprestimoId}
+      scopeConfirmed={!!leitura78.scope && leitura78.pronta && !leitura78.busy && !leitura78.erro} />
+    </div>
   ) : null;
   const cliente79 = idLocal79.safeParse(ficha78.data?.clienteId);
   const clienteId79 = cliente79.success ? cliente79.data : 0;

@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { DATA_GENERATION_KEY131, DATA_GENERATION_HEADER131, DATA_GENERATION_UNAVAILABLE131 } from "../shared/dataGeneration131";
 import type { TrpcContext } from "./_core/context";
 const mocks = vi.hoisted(() => ({ getDb: vi.fn(), getSupabaseClientAsync: vi.fn(), resetDb: vi.fn(), enviar: vi.fn() }));
 vi.mock("./db", () => ({ getDb: mocks.getDb, getSupabaseClientAsync: mocks.getSupabaseClientAsync, resetDb: mocks.resetDb }));
@@ -38,14 +39,26 @@ function estadoFixture51(tabelas: Record<string, any[]>, args: any) {
 }
 
 function fonteRest(tabelas: Record<string, any[]> = {}, opcoes: { falha?: (q: Consulta) => boolean; teto?: number; count?: (q: Consulta, count: number) => number | null; repetir?: boolean; ownerErrado?: boolean } = {}) {
+  // Configuração global explícita no transporte; não mocka reader131/145.
+  // [] em configuracoes é mantido para os negativos de geração ausente.
+  const dados = { ...tabelas };
+  if (!Object.hasOwn(dados, "configuracoes")) dados.configuracoes = [geracaoFixture131()];
   const consultas: Consulta[] = [];
   const rpc = vi.fn(async (name: string, args: any) => {
+    if (name === "rpc_marcadores_emprestimos_excluidos145") {
+      expect(args.p_user_id).toBe(41); expect(args.p_generation).toBe(8);
+      expect(args.p_after).toBe(0); expect(args.p_limite).toBe(500); expect(args.p_corte).toBeNull();
+      // Leitores de lista podem restringir IDs próprios; wrapper diário lê global.
+      if (args.p_contrato_ids !== null) expect(args.p_contrato_ids.every((id: number) => (dados.contratos ?? []).some(c => c.id === id && c.user_id === 41))).toBe(true);
+      return { data: { ownerId: 41, generation: 8, corte: "2026-11-10T12:00:00Z", total: 0, itens: [], nextAfter: null }, error: null, status: 200 };
+    }
     expect(name).toBe("rpc_estado_obrigacoes51"); return estadoFixture51(tabelas, args);
   });
   const fonte = { rpc, from(tabela: string) {
     const q: Consulta = { tabela, colunas: "", filtros: [], inicio: 0, fim: 999 };
     const builder: any = {
       select(colunas: string, options?: any) { q.colunas = colunas; q.count = options?.count; return builder; },
+      abortSignal() { return builder; },
       order() { return builder; }, range(inicio: number, fim: number) { q.inicio = inicio; q.fim = fim; return builder; },
       limit(limite: number) { q.limite = limite; return builder; },
       then(resolve: any, reject: any) {
@@ -54,8 +67,9 @@ function fonteRest(tabelas: Record<string, any[]> = {}, opcoes: { falha?: (q: Co
         // Contrato REST físico: ledger não possui cliente_id; clientes não têm status.
         if (q.tabela === "transacoes_caixa" && q.colunas.split(",").map(s => s.trim()).includes("cliente_id")) throw new Error("Coluna física inexistente: transacoes_caixa.cliente_id");
         if (q.tabela === "clientes" && q.filtros.some(f => f.coluna === "status")) throw new Error("Coluna física inexistente: clientes.status");
-        const rows = (tabelas[tabela] ?? []).filter(r => q.filtros.every(f => {
+        const rows = (dados[tabela] ?? []).filter(r => q.filtros.every(f => {
           const v = r[f.coluna];
+          if (f.metodo === "is") return v === f.valor;
           if (f.metodo === "eq") return v === f.valor;
           if (f.metodo === "in") return f.valor.includes(v);
           if (f.metodo === "gte") return v >= f.valor;
@@ -70,7 +84,7 @@ function fonteRest(tabelas: Record<string, any[]> = {}, opcoes: { falha?: (q: Co
         return Promise.resolve({ data, error: null, count }).then(resolve, reject);
       },
     };
-    for (const metodo of ["eq", "in", "gte", "lte"]) builder[metodo] = (coluna: string, valor: any) => { q.filtros.push({ metodo, coluna, valor }); return builder; };
+    for (const metodo of ["eq", "in", "gte", "lte", "is"]) builder[metodo] = (coluna: string, valor: any) => { q.filtros.push({ metodo, coluna, valor }); return builder; };
     for (const metodo of ["insert", "update", "delete", "upsert", "rpc"]) builder[metodo] = () => { throw new Error(`Mutação proibida: ${metodo}`); };
     return builder;
   } };
@@ -78,14 +92,15 @@ function fonteRest(tabelas: Record<string, any[]> = {}, opcoes: { falha?: (q: Co
 }
 const parcela = (extra: Record<string, any> = {}) => ({ id: 1, user_id: 41, contrato_id: 1, cliente_id: 1, numero_parcela: 1, status: "pendente", valor: "100.00", valor_original: null, saldo_residual: "0.00", valor_multa: "0.00", data_vencimento: "2026-11-10", ...extra });
 const movimento = (extra: Record<string, any> = {}) => ({ id: 1, user_id: 41, conta_caixa_id: extra.user_id && extra.user_id !== 41 ? 99 : 1, tipo: "entrada", categoria: "pagamento_parcela", valor: "60.00", data_transacao: "2026-11-10", parcela_id: 1, contrato_id: 1, ...extra });
+const geracaoFixture131 = () => ({ id: 2, user_id: null, chave: DATA_GENERATION_KEY131, valor: JSON.stringify({ generation: 8, maintenance: false }) });
 const tabelas = (extra: Record<string, any[]> = {}) => ({
   contas_caixa: [{ id: 1, user_id: 41, ativo: true, saldo: "0.00" }],
   parcelas: [parcela()], transacoes_caixa: [movimento()],
   contratos: [{ id: 1, user_id: 41, cliente_id: 1, status: "ativo", modalidade: "mensal", valor_principal: "100.00", data_inicio: "2026-10-01" }],
   clientes: [{ id: 1, user_id: 41, ativo: true, nome: "Cliente sintético" }],
-  configuracoes: [{ id: 1, user_id: 41, chave: "nomeEmpresa", valor: "Empresa sintética" }], ...extra,
+  configuracoes: [geracaoFixture131(), { id: 1, user_id: 41, chave: "nomeEmpresa", valor: "Empresa sintética" }], ...extra,
 });
-const contexto = () => ({ user: { id: 41, role: "user", loginMethod: "email" }, req: { headers: {} }, res: {} } as TrpcContext);
+const contexto = () => ({ user: { id: 41, role: "user", loginMethod: "email" }, req: { headers: { [DATA_GENERATION_HEADER131]: "8" } }, res: {} } as TrpcContext);
 const caller = () => appRouter.createCaller(contexto());
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-11T00:30:00Z"));
@@ -227,11 +242,39 @@ describe("report: ambos diários confiáveis e sem envio", () => {
   });
   it("fonte ausente recusa os dois diários e score; vazio confirmado tem score null", async () => {
     mocks.getSupabaseClientAsync.mockResolvedValue(null);
-    await expect(caller().whatsapp.relatorioDiario({})).rejects.toThrow(/indisponível/);
+    // Mutation é barrada no ingresso131, antes do reader financeiro.
+    await expect(caller().whatsapp.relatorioDiario({})).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: DATA_GENERATION_UNAVAILABLE131 });
     await expect(caller().relatorioDiario.preview()).rejects.toThrow(/indisponível/);
     await expect(caller().dashboard.scoreNegocio()).rejects.toThrow(/indisponível/);
     mocks.getSupabaseClientAsync.mockResolvedValue(fonteRest().fonte);
     expect(await caller().dashboard.scoreNegocio()).toMatchObject({ completo: true, score: null, denominador: 0 });
+  });
+  it("geração ausente não alcança query financeira nem RPC145/51 e não envia", async () => {
+    const rest = fonteRest(tabelas({ configuracoes: [] }));
+    mocks.getSupabaseClientAsync.mockResolvedValue(rest.fonte);
+    await expect(caller().whatsapp.relatorioDiario({})).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: DATA_GENERATION_UNAVAILABLE131 });
+    await expect(gerarPreviewRelatorioDiario(rest.fonte, 41)).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: DATA_GENERATION_UNAVAILABLE131 });
+    expect(rest.consultas.length).toBeGreaterThan(0);
+    expect(rest.consultas.every(q => q.tabela === "configuracoes" && q.colunas === "valor")).toBe(true);
+    expect(rest.rpc).not.toHaveBeenCalled(); expect(mocks.enviar).not.toHaveBeenCalled();
+  });
+  it("geração e marcador válidos preservam erro financeiro exato, não falha de harness", async () => {
+    const rest = fonteRest(tabelas(), { falha: q => q.tabela === "transacoes_caixa" });
+    mocks.getSupabaseClientAsync.mockResolvedValue(rest.fonte);
+    const error = { code: "INTERNAL_SERVER_ERROR", message: "Falha na consulta de relatórios; valores não calculados." };
+    await expect(gerarPreviewRelatorioDiario(rest.fonte, 41)).rejects.toMatchObject(error);
+    await expect(caller().whatsapp.relatorioDiario({})).rejects.toMatchObject(error);
+    expect(rest.rpc.mock.calls.some(c => c[0] === "rpc_marcadores_emprestimos_excluidos145")).toBe(true);
+    expect(rest.consultas.some(q => q.tabela === "transacoes_caixa")).toBe(true);
+    expect(mocks.enviar).not.toHaveBeenCalled();
+  });
+  it("fixtures131/145 passam pelos validadores reais e têm leituras completas antes/depois", async () => {
+    const rest = fonteRest(tabelas());
+    expect(await gerarPreviewRelatorioDiario(rest.fonte, 41)).toMatchObject({ totalRecebidoHoje: 60, valorVencendoHoje: 100 });
+    const generations = rest.consultas.filter(q => q.colunas === "valor");
+    expect(generations).toHaveLength(2);
+    for (const q of generations) expect(q.filtros).toEqual([{ metodo: "eq", coluna: "chave", valor: DATA_GENERATION_KEY131 }, { metodo: "is", coluna: "user_id", valor: null }]);
+    expect(rest.rpc.mock.calls.filter(c => c[0] === "rpc_marcadores_emprestimos_excluidos145")).toHaveLength(2);
   });
   it("lista mantém status atrasada explícito em paridade com KPI mesmo com DATE futuro", async () => {
     const rest = fonteRest(tabelas({ parcelas: [parcela({ status: "atrasada", data_vencimento: "2026-11-11" })] }));

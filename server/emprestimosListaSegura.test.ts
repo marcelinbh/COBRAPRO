@@ -6,19 +6,32 @@ import { listarEmprestimosSeguros } from './services/emprestimosListaSegura';
 import { apresentarEmprestimo } from './services/emprestimosApresentacao';
 import { dataHojeBrasilia } from './services/businessDate';
 import { projection51Test } from './services/projection51TestSource';
+import { DATA_GENERATION_KEY131 } from '../shared/dataGeneration131';
 const caller = (user: any = { id: 41 }) => appRouter.createCaller({ user, req: { headers: {} }, res: {} } as any).contratos;
 const contract = { id: 1, user_id: 41, cliente_id: 2, koletor_id: null, modalidade: 'mensal', status: 'ativo', valor_principal: '100.00' };
 const parcel = { id: 3, user_id: 41, contrato_id: 1, cliente_id: 2, numero_parcela: 1, valor_original: '100.00', valor_juros: '10.00', valor_pago: '0.00', valor_multa: '0.00', multa_manual: '0.00', saldo_residual: '0.00', data_vencimento: '2027-01-10', data_pagamento: null, status: 'pendente' };
 type Call = { table: string; fields: string; filters: [string, any][]; start: number; end: number };
 function source() {
   const tables: Record<string, any[]> = { contratos: [{ ...contract }], clientes: [{ id: 2, user_id: 41, nome: 'Cliente sintético' }], parcelas: [{ ...parcel }], koletores: [], configuracoes: [] };
+  tables.configuracoes.push({ user_id: null, chave: DATA_GENERATION_KEY131, valor: JSON.stringify({ generation: 8, maintenance: false }) });
   const calls: Call[] = [];
   let fault: ((call: Call, data: any[], result: any) => any) | undefined;
+  // Instrumentação de controle separada; calls/rpc originais continuam cobrindo
+  // integralmente o reader financeiro legado, não escondem REST/RPC de negócio.
+  const generationRead = vi.fn(async (filters: [string, any][]) => ({ data: tables.configuracoes
+    .filter(r => filters.every(([k, v]) => r[k] === v)).slice(0, 2).map(r => ({ valor: r.valor })), error: null, status: 200 }));
+  const markersRpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    expect(name).toBe('rpc_marcadores_emprestimos_excluidos145');
+    expect(args).toEqual({ p_user_id: 41, p_generation: 8, p_after: 0, p_limite: 500, p_corte: null, p_contrato_ids: null });
+    return { data: { ownerId: 41, generation: 8, corte: '2026-11-26T12:00:00Z', total: 0, itens: [], nextAfter: null }, error: null, status: 200 };
+  });
   const from = vi.fn((table: string) => {
     let fields = ''; const filters: [string, any][] = [], orders: string[] = [];
     const q: any = {
-      select: (f: string, opts: any) => { expect(opts).toEqual({ count: 'exact' }); fields = f; return q; },
+      select: (f: string, opts: any) => { if (f === 'valor') { expect(table).toBe('configuracoes'); expect(opts).toBeUndefined(); } else { expect(opts).toEqual({ count: 'exact' }); } fields = f; return q; },
       eq: (k: string, v: any) => { filters.push([k, v]); return q; },
+      is: (k: string, v: any) => { expect([k, v]).toEqual(['user_id', null]); filters.push([k, v]); return q; },
+      limit: async (n: number) => { expect(n).toBe(2); expect(fields).toBe('valor'); expect(filters).toEqual([['chave', DATA_GENERATION_KEY131], ['user_id', null]]); return generationRead(filters); },
       in: (k: string, v: any[]) => { expect(v.length).toBeGreaterThan(0); filters.push([k, v]); return q; },
       order: (k: string) => { orders.push(k.replaceAll('"', '')); return q; },
       range: async (start: number, end: number) => {
@@ -34,6 +47,7 @@ function source() {
   });
   const rpc = vi.fn();
   const backend = { from, rpc: async (name: string, args: Record<string, unknown>) => {
+    if (name === 'rpc_marcadores_emprestimos_excluidos145') return markersRpc(name, args);
     if (name === 'rpc_estado_obrigacoes51') {
       const p = projection51Test(); p.contratoId = Number(args.p_contrato_id); p.obrigacaoAdicional = '0.00';
       p.parcelas = tables.parcelas.filter(row => row.contrato_id === p.contratoId).map(row => ({
@@ -47,7 +61,7 @@ function source() {
     }
     return rpc(name, args);
   } };
-  return { from, rpc, backend, tables, calls, setFault: (fn: typeof fault) => { fault = fn; } };
+  return { from, rpc, markersRpc, generationRead, backend, tables, calls, setFault: (fn: typeof fault) => { fault = fn; } };
 }
 const moneyCalls = (f: ReturnType<typeof source>) => f.calls.filter(c => /valor_original|valor_principal/.test(c.fields));
 // Preserva a cobertura do reader REST legado. A procedure usa snapshot60 e tem
@@ -242,5 +256,48 @@ describe('Lista segura legada preservada e gates do caller de leitura60', () => 
     const f = source(); addBadOwn(f); dbMock.getSupabaseClientAsync.mockResolvedValue(f.backend);
     await expect(caller().listComParcelas()).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
     expect((await safe(f)).items.map(i => i.kind)).toEqual(['validated', 'unavailable']);
+  });
+});
+
+describe('Fixture adjacente131/145: reader legado sem exclusões e falha fechada', () => {
+  it('tenant sem exclusões lê configuração global única e página vazia confirmada duas vezes', async () => {
+    const f = source();
+    const result = await safe(f);
+    expect(result.items.map(item => item.id)).toEqual([1]);
+    expect(f.generationRead).toHaveBeenCalledTimes(2);
+    expect(f.markersRpc.mock.calls).toEqual(Array.from({ length: 2 }, () => [
+      'rpc_marcadores_emprestimos_excluidos145',
+      { p_user_id: 41, p_generation: 8, p_after: 0, p_limite: 500, p_corte: null, p_contrato_ids: null },
+    ]));
+    expect(f.rpc).not.toHaveBeenCalled();
+    expect(dbMock.getDb).not.toHaveBeenCalled();
+  });
+
+  it.each(['ausente', 'ownerPrivado', 'duplicada', 'maintenance'])('geração global real %s impede dinheiro e nem consulta marcadores', async mode => {
+    const f = source();
+    if (mode === 'ausente') f.tables.configuracoes = [];
+    if (mode === 'ownerPrivado') f.tables.configuracoes[0].user_id = 41;
+    if (mode === 'duplicada') f.tables.configuracoes.push({ ...f.tables.configuracoes[0] });
+    if (mode === 'maintenance') f.tables.configuracoes[0].valor = JSON.stringify({ generation: 8, maintenance: true });
+    await expect(safe(f)).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+    expect(f.generationRead).toHaveBeenCalledTimes(1);
+    expect(f.markersRpc).not.toHaveBeenCalled();
+    expect(moneyCalls(f)).toEqual([]);
+    expect(f.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(['inicial', 'final'])('página145 indisponível %s não certifica a lista legada nem devolve zeros', async phase => {
+    const f = source();
+    const unavailable = { data: null, error: null, status: 503 };
+    if (phase === 'inicial') f.markersRpc.mockResolvedValueOnce(unavailable as any);
+    else {
+      const healthy = f.markersRpc.getMockImplementation()!;
+      f.markersRpc.mockImplementationOnce(healthy).mockResolvedValueOnce(unavailable as any);
+    }
+    await expect(safe(f)).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
+    expect(f.markersRpc).toHaveBeenCalledTimes(phase === 'inicial' ? 1 : 2);
+    if (phase === 'inicial') expect(moneyCalls(f)).toEqual([]);
+    else expect(moneyCalls(f).length).toBeGreaterThan(0);
+    expect(f.rpc).not.toHaveBeenCalled();
   });
 });

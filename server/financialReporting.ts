@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { canonical51 } from "../shared/obrigacoes51";
 import type { Projection51 } from "../shared/obrigacoes51";
 import { lerEstadoVinculado51 } from "./services/obrigacoes51Leitura";
 import { projetarParcela51 } from "../shared/obrigacoes51Projection";
@@ -37,7 +38,10 @@ async function listarPaginasFinancialReporting(fonte: any, tabela: string, colun
       .range(pagina * REPORTING_PAGE_SIZE, (pagina + 1) * REPORTING_PAGE_SIZE - 1);
     q = configurar(q);
     const resposta = await q;
-    if (resposta.error) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Falha na consulta de relatórios; valores não calculados." });
+    if (!resposta || resposta.error !== null || (resposta.status !== undefined &&
+      (!Number.isInteger(resposta.status) || resposta.status < 200 || resposta.status >= 300))) {
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Falha na consulta de relatórios; valores não calculados." });
+    }
     if (!Array.isArray(resposta.data) || !Number.isSafeInteger(resposta.count) || resposta.count < 0 || resposta.data.length > REPORTING_PAGE_SIZE) {
       throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Completude da leitura não confirmada; relatório indisponível." });
     }
@@ -121,6 +125,69 @@ export async function lerDividasFinancialReporting(fonte: any, userId: number, h
   return { ...resumirDividasRelatorio(parcelas, hoje), parcelas };
 }
 
+type ProjecaoFinancialReporting145 = {
+  movimentos: Awaited<ReturnType<typeof lerLedgerFinancialReporting>>["movimentos"];
+  parcelas: Awaited<ReturnType<typeof lerDividasFinancialReporting>>["parcelas"];
+  contratosRetirados: ReadonlySet<number>;
+};
+const SEMANTICA_OPERACIONAL145 = "Projeção operacional145: contratos/parcelas/movimentos retirados não compõem os totais. O livro REAL permanece preservado; não é conciliação do saldo real.";
+
+function revisaoOperacional145(): never {
+  throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Fonte ou exclusões mudaram ou têm vínculos inválidos; relatório operacional indisponível. Atualize a leitura." });
+}
+
+/** Opt-in explícito. Os leitores canônicos acima continuam REAL para fontes145
+ * e conciliação. Valida livro INTEIRO (inclusive fora do período e retirados),
+ * prova51 e identificadores antes de particionar qualquer valor. Nunca cacheia
+ * marcadores, não filtra sua consulta só por contrato e nunca retorna [] em erro. */
+export async function comProjecaoFinancialReporting145<T>(fonte: any, userId: number, hoje: string,
+  montar: (projecao: ProjecaoFinancialReporting145) => Promise<T>): Promise<T> {
+  exigirFonte(fonte); dataRelatorio(hoje);
+  // O caminho REAL não precisa carregar serviços de exclusão nem geração.
+  const { lerMarcadoresExclusoes145, particionarLedgerExcluidos145 } = await import("./services/emprestimosExcluidos145");
+  const { readDataGeneration131 } = await import("./services/dataGeneration131");
+  const generation = await readDataGeneration131(async () => fonte);
+  if (generation.maintenance) revisaoOperacional145();
+  const marcadores = await lerMarcadoresExclusoes145(fonte, userId, undefined, generation.generation);
+  const [livroReal, dividasReais] = await Promise.all([
+    lerLedgerFinancialReporting(fonte, userId),
+    lerDividasFinancialReporting(fonte, userId, hoje),
+  ]);
+  for (const m of livroReal.movimentos) {
+    if ([m.contrato_id, m.parcela_id].some(v => v !== null && (!Number.isSafeInteger(v) || v <= 0))) revisaoOperacional145();
+  }
+  const contratosRetirados = new Set(marcadores.map(m => m.contratoId));
+  const parcelasRetiradas = new Set(marcadores.flatMap(m => m.parcelaIds));
+  for (const p of dividasReais.parcelas) {
+    if (!Number.isSafeInteger(p.contratoId) || p.contratoId <= 0) revisaoOperacional145();
+    if (parcelasRetiradas.has(p.id)) contratosRetirados.add(p.contratoId);
+  }
+  const projecao = {
+    movimentos: particionarLedgerExcluidos145(livroReal.movimentos, marcadores).operacionais,
+    parcelas: dividasReais.parcelas.filter(p => !contratosRetirados.has(p.contratoId) && !parcelasRetiradas.has(p.id)),
+    contratosRetirados,
+  };
+  const resultado = await montar(projecao);
+  const atual = await readDataGeneration131(async () => fonte);
+  if (atual.maintenance || atual.generation !== generation.generation) revisaoOperacional145();
+  if (canonical51(marcadores) !== canonical51(await lerMarcadoresExclusoes145(fonte, userId, undefined, atual.generation))) revisaoOperacional145();
+  return resultado;
+}
+
+function ledgerProjetado145(projecao: ProjecaoFinancialReporting145, inicio?: string, fim?: string) {
+  const movimentos = projecao.movimentos.filter(m => (!inicio || m.data_transacao >= inicio) && (!fim || m.data_transacao <= fim));
+  return { ...resumirLedgerRelatorio(movimentos), movimentos };
+}
+
+/** Publicação operacional; a API REAL lerScoreFinancialReporting é mantida. */
+export async function lerScoreFinancialReportingOperacional145(fonte: any, userId: number, hoje = hojeRelatorio()) {
+  return comProjecaoFinancialReporting145(fonte, userId, hoje, async projecao => {
+    const ledger = ledgerProjetado145(projecao);
+    const dividas = resumirDividasRelatorio(projecao.parcelas.filter(p => (STATUS_ABERTOS_RELATORIO as readonly string[]).includes(p.status)), hoje);
+    return { ...scoreRelatorio(ledger.recebidoCentavos, dividas.abertoCentavos, dividas.atrasoCentavos), dataReferencia: hoje, semantica145: SEMANTICA_OPERACIONAL145 };
+  });
+}
+
 export async function lerScoreFinancialReporting(fonte: any, userId: number, hoje = hojeRelatorio()) {
   const [ledger, dividas] = await Promise.all([
     lerLedgerFinancialReporting(fonte, userId, undefined, undefined, q => q.eq("tipo", "entrada").eq("categoria", "pagamento_parcela")),
@@ -129,10 +196,27 @@ export async function lerScoreFinancialReporting(fonte: any, userId: number, hoj
   return { ...scoreRelatorio(ledger.recebidoCentavos, dividas.abertoCentavos, dividas.atrasoCentavos), dataReferencia: hoje };
 }
 
-export async function lerRelatorioFinancialReporting(fonte: any, userId: number, input: { inicio: string; fim: string; modalidade?: string; clienteId?: number }, hoje = hojeRelatorio()) {
+type InputFinancialReporting = { inicio: string; fim: string; modalidade?: string; clienteId?: number };
+
+/** Fonte REAL compatível; não consultar este nome esperando retirada145. */
+export async function lerRelatorioFinancialReporting(fonte: any, userId: number, input: InputFinancialReporting, hoje = hojeRelatorio()) {
+  return montarRelatorioFinancialReporting(fonte, userId, input, hoje);
+}
+
+export async function lerRelatorioFinancialReportingOperacional145(fonte: any, userId: number, input: InputFinancialReporting, hoje = hojeRelatorio()) {
+  dataRelatorio(input.inicio); dataRelatorio(input.fim);
+  if (input.inicio > input.fim) throw new TRPCError({ code: "BAD_REQUEST", message: "Data inicial deve ser anterior à data final." });
+  return comProjecaoFinancialReporting145(fonte, userId, hoje, async projecao => ({
+    ...await montarRelatorioFinancialReporting(fonte, userId, input, hoje, projecao), semantica145: SEMANTICA_OPERACIONAL145,
+  }));
+}
+
+async function montarRelatorioFinancialReporting(fonte: any, userId: number, input: InputFinancialReporting, hoje: string, projecao145?: ProjecaoFinancialReporting145) {
   exigirFonte(fonte);
   dataRelatorio(input.inicio); dataRelatorio(input.fim); dataRelatorio(hoje);
   if (input.inicio > input.fim) throw new TRPCError({ code: "BAD_REQUEST", message: "Data inicial deve ser anterior à data final." });
+  const lerLedger = async (inicio: string, fim: string) => projecao145
+    ? ledgerProjetado145(projecao145, inicio, fim) : lerLedgerFinancialReporting(fonte, userId, inicio, fim);
   const contratosLeitura = seguro(async () => {
     const contratos = await listarFinancialReporting(fonte, "contratos", "id, user_id, cliente_id, modalidade, status, valor_principal, data_inicio", userId);
     const clientes = await listarFinancialReporting(fonte, "clientes", "id, user_id, nome, ativo", userId);
@@ -142,9 +226,9 @@ export async function lerRelatorioFinancialReporting(fonte: any, userId: number,
       if (!clientesMap.has(c.cliente_id) || typeof c.modalidade !== "string" || !c.modalidade || !["ativo", "quitado", "inadimplente", "cancelado"].includes(c.status)) throw new Error("Contrato sem vínculo validado; revisão necessária.");
       centavosRelatorio(c.valor_principal); dataRelatorio(c.data_inicio);
     }
-    return { contratos, clientes };
+    return { contratos: projecao145 ? contratos.filter(c => !projecao145.contratosRetirados.has(c.id)) : contratos, clientes };
   });
-  const enriquecer = async (configurar: (q: any) => any) => {
+  const enriquecer = async (configurar: (q: any) => any, filtrar: (p: ProjecaoFinancialReporting145["parcelas"][number]) => boolean) => {
     const vinculos = await contratosLeitura;
     if (!leituraValidada(vinculos)) throw new Error("Vínculos da carteira indisponíveis; revisão necessária.");
     const selecionados = input.modalidade
@@ -153,7 +237,10 @@ export async function lerRelatorioFinancialReporting(fonte: any, userId: number,
     // Vazio confirmado após validar os vínculos globais; nunca abrir a carteira com in([]).
     const dados = selecionados?.size === 0
       ? { ...resumirDividasRelatorio([], hoje), parcelas: [] }
-      : await lerDividasFinancialReporting(fonte, userId, hoje, q => {
+      : projecao145 ? (() => {
+        const parcelas = projecao145.parcelas.filter(p => filtrar(p) && (!selecionados || selecionados.has(p.contratoId)));
+        return { ...resumirDividasRelatorio(parcelas, hoje), parcelas };
+      })() : await lerDividasFinancialReporting(fonte, userId, hoje, q => {
         q = configurar(q);
         return selecionados ? q.in("contrato_id", [...selecionados]) : q;
       });
@@ -169,14 +256,15 @@ export async function lerRelatorioFinancialReporting(fonte: any, userId: number,
     return { ...resumirDividasRelatorio(parcelas, hoje), parcelas };
   };
   const [ledger, fluxo, dividas, projecao, extrato, vinculos] = await Promise.all([
-    seguro(() => lerLedgerFinancialReporting(fonte, userId, input.inicio, input.fim)),
-    seguro(() => lerLedgerFinancialReporting(fonte, userId, adicionarDiasRelatorio(hoje, -6), hoje)),
-    seguro(() => enriquecer(q => q.gte("data_vencimento", input.inicio).lte("data_vencimento", input.fim))),
-    seguro(() => enriquecer(q => q.in("status", [...STATUS_ABERTOS_RELATORIO]).gte("data_vencimento", hoje).lte("data_vencimento", adicionarDiasRelatorio(hoje, 30)))),
+    seguro(() => lerLedger(input.inicio, input.fim)),
+    seguro(() => lerLedger(adicionarDiasRelatorio(hoje, -6), hoje)),
+    seguro(() => enriquecer(q => q.gte("data_vencimento", input.inicio).lte("data_vencimento", input.fim), p => p.dataVencimento >= input.inicio && p.dataVencimento <= input.fim)),
+    seguro(() => enriquecer(q => q.in("status", [...STATUS_ABERTOS_RELATORIO]).gte("data_vencimento", hoje).lte("data_vencimento", adicionarDiasRelatorio(hoje, 30)),
+      p => (STATUS_ABERTOS_RELATORIO as readonly string[]).includes(p.status) && p.dataVencimento >= hoje && p.dataVencimento <= adicionarDiasRelatorio(hoje, 30))),
     input.clienteId ? seguro(async () => {
       const [divida, caixa] = await Promise.all([
-        enriquecer(q => q.eq("cliente_id", input.clienteId)),
-        lerLedgerFinancialReporting(fonte, userId, input.inicio, input.fim),
+        enriquecer(q => q.eq("cliente_id", input.clienteId), p => p.clienteId === input.clienteId),
+        lerLedger(input.inicio, input.fim),
       ]);
       const vinculos = await contratosLeitura;
       if (!leituraValidada(vinculos)) throw new Error("Vínculos do extrato indisponíveis; revisão necessária.");
@@ -195,16 +283,38 @@ export async function lerRelatorioFinancialReporting(fonte: any, userId: number,
     base: "Entradas e saídas exclusivamente do livro-caixa, sem somar contas pagas novamente. Dívida aberta por vencimento, no estado atual; não reconstrói saldo histórico nem pagamentos por status. Modalidade filtra somente dívida/projeção." };
 }
 
-/** Preview confiável e compartilhado; esta camada não envia nem configura WhatsApp. */
+/** Preview público OPERACIONAL: cobre também o router diário compartilhado sem
+ * alterar seu envio/configuração. Não muda os leitores canônicos REAL. */
 export async function gerarPreviewRelatorioDiario(fonte: any, userId: number, hoje = hojeRelatorio()) {
+  return gerarPreviewRelatorioDiarioOperacional145(fonte, userId, hoje);
+}
+
+export async function gerarPreviewRelatorioDiarioOperacional145(fonte: any, userId: number, hoje = hojeRelatorio()) {
+  return comProjecaoFinancialReporting145(fonte, userId, hoje, async projecao => ({
+    ...await montarPreviewRelatorioDiario(fonte, userId, hoje, projecao), semantica145: SEMANTICA_OPERACIONAL145,
+  }));
+}
+
+/** Leitura REAL explícita para diagnóstico; não é a publicação operacional. */
+export async function gerarPreviewRelatorioDiarioReal(fonte: any, userId: number, hoje = hojeRelatorio()) {
+  return montarPreviewRelatorioDiario(fonte, userId, hoje);
+}
+
+async function montarPreviewRelatorioDiario(fonte: any, userId: number, hoje: string, projecao145?: ProjecaoFinancialReporting145) {
   exigirFonte(fonte);
-  const [ledger, dividas, contratos, clientes, config] = await Promise.all([
-    lerLedgerFinancialReporting(fonte, userId, hoje, hoje),
-    lerDividasFinancialReporting(fonte, userId, hoje, q => q.in("status", [...STATUS_ABERTOS_RELATORIO])),
+  const [ledger, dividas, contratosReais, clientes, config] = await Promise.all([
+    projecao145 ? ledgerProjetado145(projecao145, hoje, hoje) : lerLedgerFinancialReporting(fonte, userId, hoje, hoje),
+    projecao145 ? { ...resumirDividasRelatorio(projecao145.parcelas, hoje), parcelas: projecao145.parcelas }
+      : lerDividasFinancialReporting(fonte, userId, hoje, q => q.in("status", [...STATUS_ABERTOS_RELATORIO])),
     listarFinancialReporting(fonte, "contratos", "id, user_id, cliente_id, valor_principal, status", userId, q => q.eq("status", "ativo")),
     listarFinancialReporting(fonte, "clientes", "id, user_id, ativo", userId, q => q.eq("ativo", true)),
     listarFinancialReporting(fonte, "configuracoes", "id, user_id, chave, valor", userId, q => q.in("chave", ["nomeEmpresa", "assinaturaWhatsapp", "telefoneEmpresa"])),
   ]);
+  for (const c of contratosReais) {
+    centavosRelatorio(c.valor_principal);
+    if (!Number.isSafeInteger(c.cliente_id) || c.cliente_id <= 0 || c.status !== "ativo") revisaoOperacional145();
+  }
+  const contratos = projecao145 ? contratosReais.filter(c => !projecao145.contratosRetirados.has(c.id)) : contratosReais;
   for (const c of clientes) if (c.ativo !== true) throw new Error("Atividade do cliente inválida; revisão necessária.");
   const capitalCentavos = somarCentavosRelatorio(contratos.map(c => centavosRelatorio(c.valor_principal)));
   const venceHoje = dividas.parcelas.filter(p => p.dataVencimento === hoje && abertoCentavosRelatorio(p) > 0);
@@ -222,6 +332,7 @@ export async function gerarPreviewRelatorioDiario(fonte: any, userId: number, ho
     `A cobrar hoje: *${fmt(totalVencendoHoje)}* (${venceHoje.length} parcela(s))\n` +
     `Total em atraso (dívida aberta validada): *${fmt(dividas.emAtraso)}* (${dividas.quantidadeAtrasadas} parcela(s))\n\n` +
     `*CARTEIRA*\nClientes ativos: ${clientes.length}\nEmpréstimos ativos: ${contratos.length}\nCapital contratual ativo (não saldo de Caixa): ${fmt(reaisRelatorio(capitalCentavos))}\n` +
+    (projecao145 ? `${SEMANTICA_OPERACIONAL145}\n` : "") +
     `Leituras completas e validadas. Não infere pagamentos por status nem reconstrói legado.\n_${cfg.assinaturaWhatsapp || nomeEmpresa}_`;
   return { mensagem, completo: true as const, totalRecebidoHoje: ledger.recebido,
     totalVencendoHoje: venceHoje.length, valorVencendoHoje: totalVencendoHoje,

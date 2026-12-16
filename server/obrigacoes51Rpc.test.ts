@@ -24,7 +24,7 @@ test('Canonical request includes account, excludes only session/owner/chave',()=
  const r=toRequest51(intent);assert.equal(r.proposta.contaCaixaId,1);assert.equal('ownerId' in r,false);assert.equal('idempotencyKey' in r,false);assert.equal(canonical51({b:1,a:{z:3,y:2}}),canonical51({a:{y:2,z:3},b:1}));assert.notEqual(canonical51(r),canonical51({...r,proposta:{...r.proposta,contaCaixaId:2}}));
 });
 test('Service51 exactly one RPC per execute; recovery exact UUID/request no APP loop',async()=>{
- const c=client(proof.r);assert.deepEqual(await executar51(c.adapter,1,intent),proof.r);assert.equal(c.calls.length,1);assert.equal(c.calls[0].name,'rpc_executar_obrigacoes51');assert.deepEqual(c.calls[0].args,{p_user_id:1,p_chave:intent.idempotencyKey,p_request:toRequest51(intent)});
+ const c=client(proof.r);assert.deepEqual(await executar51(c.adapter,1,intent),proof.r);assert.equal(c.calls.length,1);assert.equal(c.calls[0].name,'rpc_executar_obrigacoes51_emprestimos_excluidos145');assert.deepEqual(c.calls[0].args,{p_user_id:1,p_chave:intent.idempotencyKey,p_request:toRequest51(intent)});
  await executar51(c.adapter,1,intent,true);assert.equal(c.calls.length,2);assert.equal(c.calls[1].name,'rpc_conferir_obrigacoes51');assert.deepEqual(c.calls[1].args,c.calls[0].args);
  await assert.rejects(executar51(c.adapter,2,intent));assert.equal(c.calls.length,2);
 });

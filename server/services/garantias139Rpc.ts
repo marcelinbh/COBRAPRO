@@ -34,7 +34,7 @@ export async function lerGarantias139(client: ClienteEmprestimosRpc, ownerId: nu
 export async function salvarGarantias139(client: ClienteEmprestimosRpc, ownerId: number, input: unknown) {
   const i = salvarGarantias139Schema.parse(input);
   if (i.ownerId !== ownerId) throw new TRPCError({ code: 'CONFLICT', message: 'Empresa mudou; preserve o pedido.' });
-  const value = await chamarMultimodal(client, 'rpc_salvar_garantias139', { p_user_id: ownerId, p_contrato_id: i.contratoId, p_chave: i.chave, p_versao_esperada: i.versaoEsperada, p_garantias: i.garantias });
+  const value = await chamarMultimodal(client, 'rpc_salvar_garantias139_emprestimos_excluidos145', { p_user_id: ownerId, p_contrato_id: i.contratoId, p_chave: i.chave, p_versao_esperada: i.versaoEsperada, p_garantias: i.garantias });
   const result = estado139(value, ownerId, i.contratoId);
   if (result.versao !== i.versaoEsperada + 1 || canonicalIntent(result.garantias) !== canonicalIntent(i.garantias)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Alteração de garantias não confirmada. Preserve o mesmo pedido.' });
   return result;

@@ -1,5 +1,7 @@
 import { getSupabaseClientAsync } from "../db";
 import { lerCobrancaExigivel51 } from "./obrigacoes51Leitura";
+import { lerMarcadoresExclusoes145 } from './emprestimosExcluidos145';
+import { listarRegistrosEmprestimos } from './emprestimosLeitura';
 import {
   enviarMensagemEvolution,
   normalizarTelefoneWhatsApp,
@@ -101,6 +103,23 @@ type ItemOutbox = {
   parcelaId?: number | null;
   clienteId?: number | null;
 };
+
+/** Só elegibilidade operacional. Não quita dívida, não desfaz comprovante,
+ * não apaga enviado. Marcadores sempre fresh; fonte indisponível é fatal. */
+export async function parcelaRetiradaOperacional145(sb: BancoWhatsApp, uid: number, parcelaId: number, contratoId?: number): Promise<boolean> {
+  if (!Number.isSafeInteger(parcelaId) || parcelaId <= 0) throw new Error('COBRANCA_SEM_VINCULO');
+  let cid = contratoId;
+  if (cid === undefined) {
+    const rows = await listarRegistrosEmprestimos(() => sb.from('parcelas')
+      .select('id, user_id, contrato_id, cliente_id', { count: 'exact' }).eq('user_id', uid).eq('id', parcelaId).order('id'), uid);
+    if (rows.length !== 1 || rows[0].id !== parcelaId) throw new Error('COBRANCA_SEM_VINCULO');
+    cid = rows[0].contrato_id;
+  }
+  if (!Number.isSafeInteger(cid) || cid! <= 0) throw new Error('COBRANCA_SEM_VINCULO');
+  const markers = await lerMarcadoresExclusoes145(sb, uid);
+  return markers.some(t => t.contratoId === cid || t.parcelaIds.includes(parcelaId));
+}
+
 export async function enfileirarMensagemWhatsApp(
   item: ItemOutbox,
   dryRun = false
@@ -108,6 +127,8 @@ export async function enfileirarMensagemWhatsApp(
   const telefone = normalizarTelefoneWhatsApp(item.telefone);
   const sb = await getSupabaseClientAsync();
   if (!sb) throw new Error("Banco de dados indisponível");
+  if (item.parcelaId && await parcelaRetiradaOperacional145(sb, item.userId, item.parcelaId))
+    return { criada: false, chave: item.chaveDeduplicacao };
   if (item.tipo === "confirmacao_pagamento") {
     const chave = lerChavePagamento(item.chaveDeduplicacao, item.userId);
     const prova =
@@ -131,6 +152,8 @@ export async function enfileirarMensagemWhatsApp(
     const atual = await lerCobrancaExigivel51(sb, item.userId, item.parcelaId, item.clienteId);
     if (!atual.exigivel) return { criada: false, chave: item.chaveDeduplicacao };
   }
+  if (item.parcelaId && await parcelaRetiradaOperacional145(sb, item.userId, item.parcelaId))
+    return { criada: false, chave: item.chaveDeduplicacao };
   if (dryRun) return { criada: false, chave: item.chaveDeduplicacao };
   const { data, error } = await sb
     .from("whatsapp_outbox")
@@ -369,6 +392,7 @@ export async function enfileirarLembretesAutomaticos(
             parcela.contratos.cliente_id !== cliente.id
           )
             throw new Error("PROPRIEDADE_DIVERGENTE");
+          if (await parcelaRetiradaOperacional145(sb, tenantId, parcela.id, parcela.contrato_id)) continue;
           // Defesa original continua necessária: prova51 aberta não autoriza
           // cobrar contrato encerrado/transferido ou status desconhecido.
           if (!["ativo", "inadimplente"].includes(parcela.contratos.status)) continue;
@@ -507,7 +531,7 @@ export async function sincronizarMarcadoresDeRelatorioDiario(
 
 /** Releitura de dívida/tenant/regra/ativação e validade logo antes do envio.
  * Teste manual não depende do toggle; relatório tem sua política própria. */
-async function motivoItemObsoleto(
+export async function motivoItemObsoleto(
   sb: BancoWhatsApp,
   item: any,
   now = new Date()
@@ -581,6 +605,8 @@ async function motivoItemObsoleto(
     parcela.cliente_id !== item.cliente_id
   )
     return "PROPRIEDADE_DIVERGENTE";
+  if (await parcelaRetiradaOperacional145(sb, item.user_id, parcela.id, parcela.contrato_id))
+    return 'EMPRESTIMO_RETIRADO_OPERACIONAL145';
   if (item.tipo === "confirmacao_pagamento") {
     const chave = lerChavePagamento(item.chave_deduplicacao, item.user_id);
     const prova =
@@ -649,6 +675,8 @@ async function motivoItemObsoleto(
   } catch {
     return "DESTINATARIO_INVALIDO";
   }
+  if (await parcelaRetiradaOperacional145(sb, item.user_id, parcela.id, parcela.contrato_id))
+    return 'EMPRESTIMO_RETIRADO_OPERACIONAL145';
   return null;
 }
 
@@ -774,6 +802,10 @@ export async function processarFilaWhatsApp(
               const pertence =
                 owned?.id === item.id && ownerValido(owned, item.user_id);
               if (!pertence) motivo = "LEASE_NAO_PERTENCE_AO_WORKER";
+              if (pertence && item.parcela_id && await parcelaRetiradaOperacional145(sb, item.user_id, item.parcela_id)) {
+                motivo = 'EMPRESTIMO_RETIRADO_OPERACIONAL145';
+                return false;
+              }
               return pertence;
             }
           );

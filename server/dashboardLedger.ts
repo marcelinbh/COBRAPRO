@@ -1,12 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { contasCaixa, contratos, transacoesCaixa } from "../drizzle/schema";
+import { contasCaixa, contratos, parcelas, transacoesCaixa } from "../drizzle/schema";
 import { calcularSaldoAtual, calcularSaldoAtualDecimal, type MovimentoCaixa } from "../shared/caixa";
 import { dataRelatorio } from "../shared/reporting";
 import { exigirFonteDashboard } from "./dashboardQueries";
+import { lerMarcadoresExclusoes145, particionarLedgerExcluidos145 } from './services/emprestimosExcluidos145';
+import { canonical51 } from '../shared/obrigacoes51';
 import {
-  listarFinancialReporting, REPORTING_MAX_PAGES, REPORTING_PAGE_SIZE,
-  validarIntegridadeLedgerFinancialReporting,
+  REPORTING_MAX_PAGES, REPORTING_PAGE_SIZE,
 } from "./financialReporting";
 
 function revisao(): never {
@@ -64,9 +65,32 @@ async function listarDrizzle(db: any, tabela: any, colunas: Record<string, any>,
   throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Limite de leitura excedido; total incompleto não apresentado." });
 }
 
+/** Mesmo catálogo físico e paginação integral. Não adota filtros financeiros de
+ * relatórios; fonte503/error:null ou página curta nunca confirma saldo/vazio. */
+async function listarRest145(fonte: any, tabela: string, colunas: string, configurar: (q: any) => any, validar: (r: any) => boolean): Promise<any[]> {
+  const rows: any[] = [], seen = new Set<number>(); let total: number | undefined;
+  for (let page = 0; page < REPORTING_MAX_PAGES; page++) {
+    let response: any;
+    try { response = await configurar(fonte.from(tabela).select(colunas, { count: 'exact' }).order('id'))
+      .range(page * REPORTING_PAGE_SIZE, (page + 1) * REPORTING_PAGE_SIZE - 1); }
+    catch { throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar o livro-caixa integral.' }); }
+    if (!response || response.error !== null || !Array.isArray(response.data) || !Number.isSafeInteger(response.count) || response.count < 0 ||
+      (response.status !== undefined && (!Number.isInteger(response.status) || response.status < 200 || response.status >= 300)) ||
+      (total !== undefined && total !== response.count) || response.data.length !== Math.min(REPORTING_PAGE_SIZE, response.count - rows.length))
+      throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Completude do livro-caixa não confirmada; valores indisponíveis.' });
+    total = response.count;
+    for (const row of response.data) {
+      if (!row || !Number.isSafeInteger(row.id) || row.id <= 0 || seen.has(row.id) || !validar(row)) revisao();
+      seen.add(row.id); rows.push(row);
+    }
+    if (rows.length === total) return rows;
+  }
+  throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Limite de leitura excedido; total incompleto não apresentado.' });
+}
+
 async function lerFonteDrizzle(db: any, userId: number) {
   const contas = await listarDrizzle(db, contasCaixa,
-    { id: contasCaixa.id, user_id: contasCaixa.userId, saldo: contasCaixa.saldo, ativo: contasCaixa.ativo },
+    { id: contasCaixa.id, user_id: contasCaixa.userId, nome: contasCaixa.nome, tipo: contasCaixa.tipo, saldo: contasCaixa.saldo, ativo: contasCaixa.ativo },
     eq(contasCaixa.userId, userId), row => row.user_id === userId);
   const contaIds = contas.map(c => c.id);
   for (let inicio = 0; inicio < contaIds.length; inicio += 100) {
@@ -78,32 +102,77 @@ async function lerFonteDrizzle(db: any, userId: number) {
   const transacoes = await listarDrizzle(db, transacoesCaixa, {
     id: transacoesCaixa.id, user_id: transacoesCaixa.userId, conta_caixa_id: transacoesCaixa.contaCaixaId,
     tipo: transacoesCaixa.tipo, categoria: transacoesCaixa.categoria, valor: transacoesCaixa.valor,
+    descricao: transacoesCaixa.descricao, contrato_id: transacoesCaixa.contratoId, parcela_id: transacoesCaixa.parcelaId,
+    createdAt: transacoesCaixa.createdAt,
     data_transacao: sql<string>`DATE(${transacoesCaixa.dataTransacao})::text`,
   }, eq(transacoesCaixa.userId, userId), row => row.user_id === userId);
-  const contratosData = await listarDrizzle(db, contratos,
-    { id: contratos.id, user_id: contratos.userId, valor_principal: contratos.valorPrincipal },
-    and(eq(contratos.status, "ativo"), eq(contratos.userId, userId)), row => row.user_id === userId);
-  return { contas, contratosData, transacoes };
+  return { contas, transacoes };
 }
 
-/** Somente leitura; divergência no livro inteiro bloqueia saldo/recebimento,
- * sem ignorar outro tenant nem expor seus valores. Não reconstrói o legado. */
-export async function lerResumoCaixaDashboard(db: any, fonte: any, userId: number, hoje: string) {
-  dataRelatorio(hoje);
-  let dados: { contas: any[]; contratosData: any[]; transacoes: any[] };
+/** Livro INTEIRO, inclusive inativas e retirados145: valida antes de recortar.
+ * Drizzle exige também fonte RPC145; não há fallback que retire o filtro.
+ * A conferência manual permanece separada, sobre o livro REAL imutado. */
+export async function lerLivroCaixaOperacional145(db: any, fonte: any, userId: number) {
+  const supabase = exigirFonteDashboard(fonte);
+  let dados: { contas: any[]; transacoes: any[] };
   if (db) {
     dados = await lerFonteDrizzle(db, userId);
   } else {
-    const supabase = exigirFonteDashboard(fonte);
-    const contas = await listarFinancialReporting(supabase, "contas_caixa", "id, user_id, saldo, ativo", userId);
-    await validarIntegridadeLedgerFinancialReporting(supabase, userId, contas.map(c => c.id));
-    const [contratosData, transacoes] = await Promise.all([
-      listarFinancialReporting(supabase, "contratos", "id, user_id, valor_principal", userId, q => q.eq("status", "ativo")),
-      listarFinancialReporting(supabase, "transacoes_caixa", "id, user_id, conta_caixa_id, valor, tipo, categoria, data_transacao", userId),
-    ]);
-    dados = { contas, contratosData, transacoes };
+    const contas = await listarRest145(supabase, 'contas_caixa', 'id, user_id, nome, tipo, saldo, ativo', q => q.eq('user_id', userId), r => r.user_id === userId);
+    const accountIds = contas.map(c => c.id);
+    for (let start = 0; start < accountIds.length; start += 100) {
+      const batch = accountIds.slice(start, start + 100);
+      // SEM filtro owner: detecta vínculo cruzado no livro inteiro antes de valores.
+      await listarRest145(supabase, 'transacoes_caixa', 'id, user_id, conta_caixa_id', q => q.in('conta_caixa_id', batch),
+        r => r.user_id === userId && batch.includes(r.conta_caixa_id));
+    }
+    const transacoes = await listarRest145(supabase, 'transacoes_caixa',
+      'id, conta_caixa_id, tipo, categoria, descricao, valor, data_transacao, contrato_id, parcela_id, createdAt, user_id', q => q.eq('user_id', userId), r => r.user_id === userId);
+    dados = { contas, transacoes };
   }
-  const { contas, contratosData, transacoes } = dados;
+  const { contas, transacoes } = dados;
+  const contasProprias = new Set<number>(contas.map(c => c.id));
+  for (const conta of contas) {
+    if (typeof conta.ativo !== 'boolean' || typeof conta.nome !== 'string' || typeof conta.tipo !== 'string') revisao();
+    decimal(conta.saldo, true);
+  }
+  for (const t of transacoes) {
+    validarMovimento(t, userId, contasProprias);
+    if ([t.contrato_id, t.parcela_id].some(v => v !== null && (!Number.isSafeInteger(v) || v <= 0)) ||
+      (t.descricao !== null && typeof t.descricao !== 'string') ||
+      !Number.isFinite(t.createdAt instanceof Date ? t.createdAt.getTime() : typeof t.createdAt === 'string' ? Date.parse(t.createdAt) : NaN)) revisao();
+  }
+  const marcadores = await lerMarcadoresExclusoes145(supabase, userId);
+  const operacionais = particionarLedgerExcluidos145(transacoes, marcadores).operacionais;
+  const conferir145 = async () => {
+    if (canonical51(marcadores) !== canonical51(await lerMarcadoresExclusoes145(supabase, userId))) revisao();
+  };
+  return { contas, transacoes: operacionais, marcadores, conferir145 };
+}
+
+/** Somente a projeção operacional muda; saldo-base e livro real não são escritos. */
+export async function lerResumoCaixaDashboard(db: any, fonte: any, userId: number, hoje: string) {
+  dataRelatorio(hoje);
+  const { contas, transacoes, marcadores, conferir145 } = await lerLivroCaixaOperacional145(db, fonte, userId);
+  const contratosData = db ? await listarDrizzle(db, contratos,
+    { id: contratos.id, user_id: contratos.userId, valor_principal: contratos.valorPrincipal },
+    and(eq(contratos.status, 'ativo'), eq(contratos.userId, userId)), row => row.user_id === userId)
+    : await listarRest145(fonte, 'contratos', 'id, user_id, valor_principal', q => q.eq('user_id', userId).eq('status', 'ativo'), r => r.user_id === userId);
+  for (const c of contratosData) decimal(c.valor_principal);
+  const removed = new Set(marcadores.map(t => t.contratoId));
+  const removedParcels = [...new Set(marcadores.flatMap(t => t.parcelaIds))];
+  for (let start = 0; start < removedParcels.length; start += 100) {
+    const batch = removedParcels.slice(start, start + 100);
+    const contextual = db ? await listarDrizzle(db, parcelas,
+      { id: parcelas.id, user_id: parcelas.userId, contrato_id: parcelas.contratoId },
+      and(eq(parcelas.userId, userId), inArray(parcelas.id, batch)), r => r.user_id === userId && batch.includes(r.id))
+      : await listarRest145(fonte, 'parcelas', 'id, user_id, contrato_id', q => q.eq('user_id', userId).in('id', batch), r => r.user_id === userId && batch.includes(r.id));
+    for (const p of contextual) {
+      if (!Number.isSafeInteger(p.contrato_id) || p.contrato_id <= 0) revisao();
+      removed.add(p.contrato_id);
+    }
+  }
+  const contratosOperacionais = contratosData.filter(c => !removed.has(c.id));
   const contasProprias = new Set<number>(contas.map(c => c.id));
   const movimentos = new Map<number, MovimentoCaixa[]>();
   const recebidos: string[] = [];
@@ -119,9 +188,11 @@ export async function lerResumoCaixaDashboard(db: any, fonte: any, userId: numbe
     if (typeof conta.ativo !== "boolean") revisao();
     if (conta.ativo) saldos.push(calcularSaldoAtualDecimal(decimal(conta.saldo, true), movimentos.get(conta.id) ?? []));
   }
-  return {
+  const result = {
     saldoTotal: totalDecimal(saldos),
-    capitalCirculacao: totalDecimal(contratosData.map(c => decimal(c.valor_principal))),
-    recebidoHoje: totalDecimal(recebidos), contratosAtivos: contratosData.length,
+    capitalCirculacao: totalDecimal(contratosOperacionais.map(c => decimal(c.valor_principal))),
+    recebidoHoje: totalDecimal(recebidos), contratosAtivos: contratosOperacionais.length,
   };
+  await conferir145();
+  return result;
 }

@@ -55,6 +55,7 @@ import {
   ShieldAlert,
   CircleHelp,
   Search,
+  History,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -92,6 +93,7 @@ export default function DashboardLayout({
     { icon: Users, label: t("menu.clients"), path: "/clientes" },
     { icon: Search, label: textosConsultas136(i18n.language).menu, path: "/consultas" },
     { icon: DollarSign, label: t("menu.loans"), path: "/emprestimos" },
+    { icon: History, label: i18n.language.startsWith('es') ? 'Préstamos eliminados' : 'Empréstimos excluídos', path: "/emprestimos/excluidos" },
     { icon: Star, label: t("menu.client_score"), path: "/scores" },
     { icon: Car, label: t("menu.vehicles"), path: "/veiculos" },
     { icon: Smartphone, label: t("menu.phone_sales"), path: "/vendas-telefone" },
@@ -105,6 +107,7 @@ export default function DashboardLayout({
     { icon: ShoppingBag, label: t("menu.sales"), path: "/vendas" },
     { icon: FileCheck, label: t("menu.checks"), path: "/cheques" },
     { icon: Wallet, label: t("menu.cash"), path: "/caixa" },
+    { icon: ClipboardList, label: i18n.language.startsWith('es') ? 'Cierre diario' : 'Fechamento diário', path: "/caixa/fechamento" },
     { icon: CalendarDays, label: t("menu.calendar"), path: "/calendario" },
     { icon: BarChart3, label: t("menu.reports"), path: "/relatorios" },
     { icon: UserCog, label: t("menu.collectors"), path: "/cobradores" },

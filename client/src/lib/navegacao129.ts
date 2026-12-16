@@ -1,9 +1,9 @@
 export const GRUPOS129 = [
   { id: 'visao', pt: 'Visão geral', es: 'Visión general', paths: ['/dashboard', '/perfil'] },
   { id: 'clientes', pt: 'Clientes', es: 'Clientes', paths: ['/clientes', '/scores', '/analise-risco', '/blacklist', '/consultas'] },
-  { id: 'emprestimos', pt: 'Empréstimos', es: 'Préstamos', paths: ['/emprestimos', '/contratos', '/simulador', '/reparcelamento'] },
+  { id: 'emprestimos', pt: 'Empréstimos', es: 'Préstamos', paths: ['/emprestimos', '/emprestimos/excluidos', '/contratos', '/simulador', '/reparcelamento'] },
   { id: 'cobrancas', pt: 'Cobranças', es: 'Cobros', paths: ['/parcelas', '/calendario', '/whatsapp', '/notificacoes-automaticas', '/inadimplencia'] },
-  { id: 'financeiro', pt: 'Financeiro', es: 'Finanzas', paths: ['/caixa', '/contas-pagar', '/vendas', '/cheques', '/veiculos', '/vendas-telefone'] },
+  { id: 'financeiro', pt: 'Financeiro', es: 'Finanzas', paths: ['/caixa', '/caixa/fechamento', '/contas-pagar', '/vendas', '/cheques', '/veiculos', '/vendas-telefone'] },
   { id: 'relatorios', pt: 'Relatórios', es: 'Informes', paths: ['/relatorios', '/relatorio-diario'] },
   { id: 'administracao', pt: 'Administração', es: 'Administración', paths: ['/cobradores', '/configuracoes', '/assinaturas', '/backup', '/admin/login-logs'] },
   { id: 'ajuda', pt: 'Ajuda e aplicativo', es: 'Ayuda y aplicación', paths: ['/ajuda', '/install'] },

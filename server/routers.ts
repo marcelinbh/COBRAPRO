@@ -8,6 +8,11 @@ import { reconciliacao115Router } from './routers/reconciliacao115';
 import { autocadastro122Router } from './routers/autocadastro122';
 import { garantias139Router } from './routers/garantias139';
 import { promessas143Router } from './routers/promessas143';
+import { emprestimosExcluidos145Router } from './routers/emprestimosExcluidos145';
+import { relatorios145Router } from './routers/relatorios145';
+import { fechamento146Router } from './routers/fechamento146';
+import { lerRecebimentosLegados145, lerResumoGeralLegado145, lerInadimplentesLegados145, prepararWhatsappManual145 } from './services/leiturasLegadas145';
+import { listarFinancialReporting } from './financialReporting';
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -71,7 +76,8 @@ import { dataCivilValida as dataCivilValidaRecebimento, registrarPagamentoParcel
 import { numeroDashboard, resumirCarteiraDashboard, saldoContaDashboard, STATUS_ABERTOS_DASHBOARD, valorAbertoDashboard, valorBaseDashboard } from "../shared/dashboardPortfolio";
 import { calendarioDashboard } from "./dashboardDates";
 import { dadosDashboard, exigirFonteDashboard, listarDashboard, vincularClientesDashboard } from "./dashboardQueries";
-import { lerResumoCaixaDashboard } from "./dashboardLedger";
+import { lerResumoCaixaDashboard, lerLivroCaixaOperacional145 } from "./dashboardLedger";
+import { listarEmprestimosOperacionais145, lerSnapshotOperacional145, prepararContratosOperacionais145 } from './services/emprestimosListaSegura';
 import { statusCalendarioParcela } from "../shared/parcelasCalendar";
 import { onboardingCompleteSchema, criarOnboardingCompleteHandler } from "./services/onboardingRpc";
 import { listarRegistrosEmprestimos, falhaLeituraEmprestimos, falhaVinculoEmprestimos } from "./services/emprestimosLeitura";
@@ -124,29 +130,6 @@ async function marcarContaPagaComCompatibilidade(supabase: any, id: number, user
       .select('id, status').maybeSingle();
   }
   return resultado;
-}
-
-async function listarTransacoesCaixaDoUsuario(supabase: any, userId: number, contaIds: number[]): Promise<any[]> {
-  if (contaIds.length === 0) return [];
-  const todas: any[] = [];
-  const tamanhoPagina = 1000;
-  for (let pagina = 0; pagina < 100; pagina++) {
-    const inicio = pagina * tamanhoPagina;
-    const { data, error } = await supabase.from('transacoes_caixa')
-      .select('id,conta_caixa_id,tipo,valor,user_id')
-      .in('conta_caixa_id', contaIds)
-      .order('id', { ascending: true })
-      .range(inicio, inicio + tamanhoPagina - 1);
-    if (error || !Array.isArray(data)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar o livro-caixa completo.' });
-    if (data.some((row: any) => row.user_id !== userId || !contaIds.includes(row.conta_caixa_id)
-      || !Number.isSafeInteger(row.id) || row.id <= 0 || row.valor === null || row.valor === undefined
-      || (row.tipo !== 'entrada' && row.tipo !== 'saida'))) {
-      throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'O livro-caixa desta conta possui vínculo ou valor que exige revisão.' });
-    }
-    todas.push(...data);
-    if (data.length < tamanhoPagina) return todas;
-  }
-  throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'O livro-caixa excede o limite de leitura segura; saldo não calculado parcialmente.' });
 }
 
 /** Limite intencional da conferência manual, para não sobrecarregar a API. */
@@ -233,27 +216,27 @@ const dashboardRouter = router({
   }),
 
   carteiraSegura108: protectedProcedure.input(z.void()).query(async ({ ctx }) => {
-    const { lerCarteiraDashboard108 } = await import('./services/dashboardCarteira108');
-    return lerCarteiraDashboard108(await getSupabaseClientAsync(), ctx.user.id);
+    const { mapearCarteiraDashboard108 } = await import('./services/dashboardCarteira108');
+    return mapearCarteiraDashboard108(await lerSnapshotOperacional145(await getSupabaseClientAsync(), ctx.user.id), ctx.user.id);
   }),
 
   relatorioFinanceiro: protectedProcedure
     .input(z.object({ inicio: z.string(), fim: z.string(), modalidade: z.string().optional(), clienteId: z.number().int().positive().optional() }))
     .query(async ({ ctx, input }) => {
-      const { lerRelatorioFinancialReporting } = await import('./financialReporting');
-      return lerRelatorioFinancialReporting(await getSupabaseClientAsync(), ctx.user.id, input);
+      const { lerRelatorioFinancialReportingOperacional145 } = await import('./financialReporting');
+      return lerRelatorioFinancialReportingOperacional145(await getSupabaseClientAsync(), ctx.user.id, input);
     }),
 
   resumoCaixa: protectedProcedure.query(async ({ ctx }) => {
     const db = await getDb();
-    const fonte = db ? null : await getSupabaseClientAsync();
+    const fonte = await getSupabaseClientAsync();
     return lerResumoCaixaDashboard(db, fonte, ctx.user.id, dataHojeBrasilia());
   }),
 
   kpis: protectedProcedure.query(async ({ ctx }) => {
     const db = await getDb();
     const hojeStr = dataHojeBrasilia();
-    const fonte = db ? null : exigirFonteDashboard(await getSupabaseClientAsync());
+    const fonte = exigirFonteDashboard(await getSupabaseClientAsync());
     // A mesma conferência do Caixa é obrigatória, inclusive quando a carteira
     // está íntegra: não esconder lançamentos divergentes com filtro de owner.
     const caixa = await lerResumoCaixaDashboard(db, fonte, ctx.user.id, hojeStr);
@@ -276,8 +259,8 @@ const dashboardRouter = router({
       .slice(0, 20).map(p => ({ ...p, valorAtualizado: Number(p.obrigacaoAtual), diasAtraso: Math.max(0, diferencaDiasData(p.dataVencimento, hoje)) }));
   }),
   scoreNegocio: protectedProcedure.query(async ({ ctx }) => {
-    const { lerScoreFinancialReporting } = await import('./financialReporting');
-    return lerScoreFinancialReporting(await getSupabaseClientAsync(), ctx.user.id);
+    const { lerScoreFinancialReportingOperacional145 } = await import('./financialReporting');
+    return lerScoreFinancialReportingOperacional145(await getSupabaseClientAsync(), ctx.user.id);
   }),
 
   precisaAtencao: protectedProcedure.query(async ({ ctx }) => {
@@ -293,39 +276,24 @@ const dashboardRouter = router({
   tendenciaJuros: protectedProcedure.query(async ({ ctx }) => {
     const supabase = exigirFonteDashboard(await getSupabaseClientAsync());
     const userId = ctx.user.id;
-    await lerResumoCaixaDashboard(null, supabase, userId, dataHojeBrasilia());
+    const livro = await lerLivroCaixaOperacional145(null, supabase, userId);
     const meses: { mes: string; valor: number }[] = [];
     for (const { inicio, fim, mes } of calendarioDashboard().meses) {
-      const data = await listarDashboard(supabase, 'transacoes_caixa', 'valor', userId, q => q
-        .eq('tipo', 'entrada').eq('categoria', 'pagamento_parcela').gte('data_transacao', inicio).lte('data_transacao', fim));
-      const total = data.reduce((s: number, r: any) => s + Math.round(numeroDashboard(r.valor, 'recebimento') * 100), 0) / 100;
+      const data = livro.transacoes.filter(t => t.tipo === 'entrada' && t.categoria === 'pagamento_parcela' && t.data_transacao >= inicio && t.data_transacao <= fim);
+      const total = calcularSaldoAtual('0.00', data);
       meses.push({ mes, valor: total });
     }
+    await livro.conferir145();
     return meses;
   }),
 
   fluxoMensal: protectedProcedure.query(async ({ ctx }) => {
     const db = await getDb();
-    const fonte = db ? null : exigirFonteDashboard(await getSupabaseClientAsync());
-    await lerResumoCaixaDashboard(db, fonte, ctx.user.id, dataHojeBrasilia());
-    if (db) {
-      try {
-        const dias: { dia: string; valor: number }[] = [];
-        for (const { data, dia } of calendarioDashboard().dias) {
-          const result = await db.select({ total: sql<string>`COALESCE(SUM(valor), 0)` }).from(transacoesCaixa)
-            .where(and(eq(transacoesCaixa.tipo, 'entrada'), eq(sql`DATE(${transacoesCaixa.dataTransacao})`, data), eq(transacoesCaixa.userId, ctx.user.id)));
-          dias.push({ dia, valor: numeroDashboard(result[0]?.total, 'recebimento') });
-        }
-        return dias;
-      } catch (err) { throw err; }
-    }
-    const supabase = fonte;
-    const dias: { dia: string; valor: number }[] = [];
-    for (const { data, dia } of calendarioDashboard().dias) {
-      const registros = await listarDashboard(supabase, 'transacoes_caixa', 'valor', ctx.user.id, q => q.eq('tipo', 'entrada').eq('data_transacao', data));
-      const total = registros.reduce((s: number, r: any) => s + Math.round(numeroDashboard(r.valor, 'recebimento') * 100), 0) / 100;
-      dias.push({ dia, valor: total });
-    }
+    const fonte = exigirFonteDashboard(await getSupabaseClientAsync());
+    const livro = await lerLivroCaixaOperacional145(db, fonte, ctx.user.id);
+    const dias = calendarioDashboard().dias.map(({ data, dia }) => ({ dia,
+      valor: calcularSaldoAtual('0.00', livro.transacoes.filter(t => t.tipo === 'entrada' && t.data_transacao === data)) }));
+    await livro.conferir145();
     return dias;
   }),
 });
@@ -579,15 +547,23 @@ const clientesRouter = router({
     }),
 
   contratosByCliente: protectedProcedure.input(z.object({ clienteId: z.number() })).query(async ({ ctx, input }) => {
+    const fonte145 = await getSupabaseClientAsync();
+    if (!fonte145) throw falhaLeituraEmprestimos();
+    const parents145 = await listarRegistrosEmprestimos(() => fonte145.from('contratos')
+      .select('id, user_id', { count: 'exact' }).eq('user_id', ctx.user.id).eq('cliente_id', input.clienteId).order('id'), ctx.user.id);
+    const gate145 = await prepararContratosOperacionais145(fonte145, ctx.user.id, parents145);
+    if (!gate145.ids.length) { await gate145.conferir145(); return []; }
     const db = await getDb();
     if (db) {
-      try { return db.select().from(contratos).where(and(eq(contratos.clienteId, input.clienteId), eq(contratos.userId, ctx.user.id))).orderBy(desc(contratos.createdAt)); }
-      catch (err) { console.warn('[clientes.contratosByCliente] Drizzle failed:', (err as Error).message); resetDb(); }
+      try {
+        const result = await db.select().from(contratos).where(and(eq(contratos.clienteId, input.clienteId), eq(contratos.userId, ctx.user.id), inArray(contratos.id, gate145.ids))).orderBy(desc(contratos.createdAt));
+        await gate145.conferir145(); return result;
+      }
+      catch (err) { if (err instanceof TRPCError) throw err; console.warn('[clientes.contratosByCliente] Drizzle failed:', (err as Error).message); resetDb(); }
     }
-    const supabase = await getSupabaseClientAsync();
-    if (!supabase) return [];
-    const { data } = await supabase.from('contratos').select('*').eq('cliente_id', input.clienteId).eq('user_id', ctx.user.id).order('createdAt', { ascending: false });
-    return (data ?? []).map((c: any) => ({
+    const data = await listarRegistrosEmprestimos(() => fonte145.from('contratos').select('*', { count: 'exact' }).eq('cliente_id', input.clienteId).eq('user_id', ctx.user.id).in('id', gate145.ids).order('createdAt', { ascending: false }).order('id'), ctx.user.id);
+    await gate145.conferir145();
+    return data.map((c: any) => ({
       ...c,
       clienteId: c.cliente_id,
       valorPrincipal: c.valor_principal,
@@ -895,9 +871,14 @@ const clientesRouter = router({
 import { clienteCreateInput, clienteUpdateInput, clienteCorrespondeBusca } from '../shared/clientesInput';
 // ─── CONTRATOS ────────────────────────────────────────────────────────────────
 import { apresentarEmprestimo } from './services/emprestimosApresentacao';
-import { listaSeguraEmprestimosProcedure } from './routers/emprestimosListaSegura';
 const contratosRouter = router({
-  listLeituraSegura: listaSeguraEmprestimosProcedure,
+  listLeituraSegura: protectedProcedure.input(z.void()).query(async ({ ctx }) => {
+    if (!Number.isInteger(ctx.user.id) || ctx.user.id <= 0 || ctx.user.id > 2147483647)
+      throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sessão inválida.' });
+    let fonte;
+    try { fonte = await getSupabaseClientAsync(); } catch { throw falhaLeituraEmprestimos(); }
+    return listarEmprestimosOperacionais145(fonte, ctx.user.id);
+  }),
   // Lista contratos com dados agregados das parcelas para os cards de Empréstimos
   listComParcelas: protectedProcedure
     .input(z.object({
@@ -921,16 +902,27 @@ const contratosRouter = router({
       if (koletorRows.length > 1) throw falhaVinculo();
       const myKoletorIdForList = koletorRows[0]?.perfil === 'koletor' ? koletorRows[0].id : null;
 
-      const contratosList = await lerLista(() => {
+      const contratosBrutos145 = await lerLista(() => {
         let query = supabase.from('contratos')
-          .select('id, user_id, cliente_id, modalidade, status, valor_principal, valor_parcela, numero_parcelas, taxa_juros, tipo_taxa, data_inicio, data_vencimento_primeira, "createdAt", etiquetas', { count: 'exact' })
+          .select('id, user_id, cliente_id', { count: 'exact' })
           .eq('user_id', ctx.user.id).order('createdAt', { ascending: false }).order('id', { ascending: false });
         if (myKoletorIdForList !== null) query = query.eq('koletor_id', myKoletorIdForList);
         // status efetivo51 é filtrado somente depois da prova, nunca por base REST.
         if (input?.modalidade) query = query.eq('modalidade', input.modalidade);
         return query;
       });
-      if (contratosList.length === 0) return [];
+      const gate145 = await prepararContratosOperacionais145(supabase, ctx.user.id, contratosBrutos145);
+      if (gate145.ids.length === 0) { await gate145.conferir145(); return []; }
+      const permitidos145 = new Set(gate145.ids), parents145 = new Map(contratosBrutos145.map(c => [c.id, c]));
+      const contratosList = await lerLista(() => {
+        let query = supabase.from('contratos')
+          .select('id, user_id, cliente_id, modalidade, status, valor_principal, valor_parcela, numero_parcelas, taxa_juros, tipo_taxa, data_inicio, data_vencimento_primeira, "createdAt", etiquetas', { count: 'exact' })
+          .eq('user_id', ctx.user.id).in('id', gate145.ids).order('createdAt', { ascending: false }).order('id', { ascending: false });
+        if (myKoletorIdForList !== null) query = query.eq('koletor_id', myKoletorIdForList);
+        if (input?.modalidade) query = query.eq('modalidade', input.modalidade);
+        return query;
+      });
+      if (contratosList.length !== gate145.ids.length || contratosList.some(c => !permitidos145.has(c.id) || c.cliente_id !== parents145.get(c.id)?.cliente_id)) throw falhaVinculo();
 
       if (contratosList.some((c: any) => !Number.isSafeInteger(c.cliente_id) || c.cliente_id <= 0)) throw falhaVinculo();
       const clienteIds = Array.from(new Set<number>(contratosList.map((c: any) => c.cliente_id)));
@@ -950,7 +942,7 @@ const contratosRouter = router({
             return nome.toLowerCase().includes(input.busca!.toLowerCase());
           })
         : contratosList;
-      if (filtrados.length === 0) return [];
+      if (filtrados.length === 0) { await gate145.conferir145(); return []; }
 
       const contratoIds = filtrados.map((c: any) => c.id);
       // Sem filtro de owner neste passo: só metadados dos contratos já próprios.
@@ -1038,6 +1030,7 @@ const contratosRouter = router({
         });
       }
       const arquivo = input?.arquivo ?? 'operacional';
+      await gate145.conferir145();
       return apresentados.filter(c => (!input?.status || input.status === 'todos' || c.status === input.status) &&
         (arquivo === 'todos' || (arquivo === 'historico' ? c.arquivado : !c.arquivado)));
     }),
@@ -1049,6 +1042,10 @@ const contratosRouter = router({
       if (!supabase) throw falhaLeituraEmprestimos();
       const lerLista = (criarQuery: () => any) => listarRegistrosEmprestimos(criarQuery, ctx.user.id);
 
+      const parent145 = await lerLista(() => supabase.from('contratos').select('id, user_id', { count: 'exact' })
+        .eq('id', input.id).eq('user_id', ctx.user.id).order('id'));
+      const gate145 = await prepararContratosOperacionais145(supabase, ctx.user.id, parent145);
+      if (!gate145.ids.length) { await gate145.conferir145(); return null; }
       // Não fazer embed com service_role: o cliente também precisa ser próprio.
       const contratosFicha = await lerLista(() => supabase
         .from('contratos')
@@ -1056,7 +1053,7 @@ const contratosRouter = router({
         .eq('id', input.id)
         .eq('user_id', ctx.user.id)
         .order('id'));
-      if (contratosFicha.length === 0) return null;
+      if (contratosFicha.length === 0) { await gate145.conferir145(); return null; }
       if (contratosFicha.length !== 1) throw falhaVinculoEmprestimos();
       const contratoData = contratosFicha[0];
       if (!Number.isSafeInteger(contratoData.cliente_id) || contratoData.cliente_id <= 0) throw falhaVinculoEmprestimos();
@@ -1109,6 +1106,7 @@ const contratosRouter = router({
       });
       const apresentacao = apresentarEmprestimo(contratoData, parcelasData, hoje, multaDiaria, multaPercentual, cotacoes36, estado51);
 
+      await gate145.conferir145();
       return {
         id: contratoData.id,
         clienteId: cliente?.id ?? contratoData.cliente_id,
@@ -1137,6 +1135,12 @@ const contratosRouter = router({
       clienteId: z.number().optional(),
     }).optional())
     .query(async ({ ctx, input }) => {
+      const fonte145 = await getSupabaseClientAsync();
+      if (!fonte145) throw falhaLeituraEmprestimos();
+      const parents145 = await listarRegistrosEmprestimos(() => fonte145.from('contratos')
+        .select('id, user_id', { count: 'exact' }).eq('user_id', ctx.user.id).order('id'), ctx.user.id);
+      const gate145 = await prepararContratosOperacionais145(fonte145, ctx.user.id, parents145);
+      if (!gate145.ids.length) { await gate145.conferir145(); return []; }
       const db = await getDb();
       if (db) {
         try {
@@ -1156,7 +1160,7 @@ const contratosRouter = router({
             koletorId: contratos.koletorId,
           }).from(contratos)
             .innerJoin(clientes, eq(contratos.clienteId, clientes.id))
-            .where(and(eq(contratos.userId, ctx.user.id), eq(clientes.userId, ctx.user.id)))
+            .where(and(eq(contratos.userId, ctx.user.id), eq(clientes.userId, ctx.user.id), inArray(contratos.id, gate145.ids)))
             .orderBy(desc(contratos.createdAt));
           // Buscar perfil do cobrador (se for cobrador, filtrar apenas seus contratos)
           let myKoletorId: number | null = null;
@@ -1167,6 +1171,7 @@ const contratosRouter = router({
               if (koletorData?.perfil === 'koletor') myKoletorId = koletorData.id;
             }
           } catch (_) { /* não é cobrador */ }
+          await gate145.conferir145();
           return rows.filter(r => {
             if (myKoletorId !== null && r.koletorId !== myKoletorId) return false;
             if (input?.status && r.status !== input.status) return false;
@@ -1175,13 +1180,13 @@ const contratosRouter = router({
             return true;
           });
         } catch (err) {
+          if (err instanceof TRPCError) throw err;
           console.warn('[contratos.list] Drizzle failed, trying REST:', (err as Error).message);
         }
       }
 
       // Fallback: Supabase REST
-      const supabase = await getSupabaseClientAsync();
-      if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta de contratos indisponível. Não representa uma lista vazia.' });
+      const supabase = fonte145;
       // Buscar perfil do cobrador
       let myKoletorId: number | null = null;
       try {
@@ -1193,13 +1198,14 @@ const contratosRouter = router({
         .select('id, cliente_id, modalidade, status, valor_principal, valor_parcela, numero_parcelas, taxa_juros, tipo_taxa, data_inicio, koletor_id, "createdAt", clientes!inner(nome)')
         .order('createdAt', { ascending: false })
         .eq('user_id', ctx.user.id)
-        .eq('clientes.user_id', ctx.user.id);
+        .eq('clientes.user_id', ctx.user.id).in('id', gate145.ids);
       if (input?.status) query = query.eq('status', input.status);
       if (input?.modalidade) query = query.eq('modalidade', input.modalidade);
       if (input?.clienteId) query = query.eq('cliente_id', input.clienteId);
       if (myKoletorId !== null) query = query.eq('koletor_id', myKoletorId);
       const { data, error } = await query;
       if (error || !Array.isArray(data)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Consulta de contratos indisponível. Não representa uma lista vazia.' });
+      await gate145.conferir145();
       return data.map((r: any) => ({
         id: r.id,
         clienteId: r.cliente_id,
@@ -1217,6 +1223,12 @@ const contratosRouter = router({
     }),
 
   byId: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
+    const fonte145 = await getSupabaseClientAsync();
+    if (!fonte145) throw falhaLeituraEmprestimos();
+    const parents145 = await listarRegistrosEmprestimos(() => fonte145.from('contratos')
+      .select('id, user_id', { count: 'exact' }).eq('user_id', ctx.user.id).eq('id', input.id).order('id'), ctx.user.id);
+    const gate145 = await prepararContratosOperacionais145(fonte145, ctx.user.id, parents145);
+    if (!gate145.ids.length) { await gate145.conferir145(); return null; }
     const db = await getDb();
     if (db) {
       try {
@@ -1229,12 +1241,14 @@ const contratosRouter = router({
             eq(contratos.userId, ctx.user.id),
             eq(clientes.userId, ctx.user.id),
           )).limit(1);
+        await gate145.conferir145();
         return rows[0] ?? null;
-      } catch (err) { console.warn('[contratos.byId] Drizzle failed:', (err as Error).message); resetDb(); }
+      } catch (err) { if (err instanceof TRPCError) throw err; console.warn('[contratos.byId] Drizzle failed:', (err as Error).message); resetDb(); }
     }
-    const supabase = await getSupabaseClientAsync();
-    if (!supabase) return null;
-    const { data } = await supabase.from('contratos').select('*, clientes!inner(nome, whatsapp, chave_pix)').eq('id', input.id).eq('user_id', ctx.user.id).eq('clientes.user_id', ctx.user.id).single();
+    const supabase = fonte145;
+    const { data, error } = await supabase.from('contratos').select('*, clientes!inner(nome, whatsapp, chave_pix)').eq('id', input.id).eq('user_id', ctx.user.id).eq('clientes.user_id', ctx.user.id).single();
+    if (error) throw falhaLeituraEmprestimos();
+    await gate145.conferir145();
     if (!data) return null;
     return {
       contrato: { ...data, clienteId: data.cliente_id, valorPrincipal: data.valor_principal, taxaJuros: data.taxa_juros, tipoTaxa: data.tipo_taxa, numeroParcelas: data.numero_parcelas, dataInicio: data.data_inicio, dataVencimentoPrimeira: data.data_vencimento_primeira, diaVencimento: data.dia_vencimento, multaAtraso: data.multa_atraso, jurosMoraDiario: data.juros_mora_diario, contaCaixaId: data.conta_caixa_id, koletorId: data.koletor_id },
@@ -1867,7 +1881,20 @@ const parcelasRouter = router({
       }
       Object.freeze(filtro);
       const fonte = await getSupabaseClientAsync();
-      return listarParcelasCobertura90(fonte, ownerId, filtro);
+      if (!fonte) throw falhaLeituraEmprestimos();
+      const parents145 = await listarRegistrosEmprestimos(() => fonte.from('contratos')
+        .select('id, user_id', { count: 'exact' }).eq('user_id', ownerId).order('id'), ownerId);
+      const gate145 = await prepararContratosOperacionais145(fonte, ownerId, parents145);
+      // Fonte90 e provas completas preservadas; só delimita o universo operacional
+      // antes de nomes/dinheiro/coverage. Filtros da tela permanecem no reader90.
+      const operacional145 = { rpc: fonte.rpc.bind(fonte), from: (table: string) => {
+        const q = fonte.from(table);
+        if (table !== 'contratos') return q;
+        return { select: (...args: any[]) => (q.select as any)(...args).in('id', gate145.ids) };
+      } };
+      const result = await listarParcelasCobertura90(operacional145, ownerId, filtro);
+      await gate145.conferir145();
+      return result;
     }),
 
   registrarPagamento: protectedProcedure
@@ -2247,134 +2274,29 @@ const caixaRouter = router({
   // leituraId só segmenta cache da tela; ownership permanece exclusivamente ctx.user.id.
   contas: protectedProcedure.input(z.object({ leituraId: z.string().uuid() }).strict().optional()).query(async ({ ctx }) => {
     const db = await getDb();
-    if (db) {
-      try {
-        const contas = await db.select().from(contasCaixa).where(and(eq(contasCaixa.ativo, true), eq(contasCaixa.userId, ctx.user.id)));
-        const result = [];
-        for (const conta of contas) {
-          const entradas = await db.select({ total: sql<string>`COALESCE(SUM(valor), 0)` })
-            .from(transacoesCaixa)
-            .where(and(eq(transacoesCaixa.contaCaixaId, conta.id), eq(transacoesCaixa.tipo, 'entrada'), eq(transacoesCaixa.userId, ctx.user.id)));
-          const saidas = await db.select({ total: sql<string>`COALESCE(SUM(valor), 0)` })
-            .from(transacoesCaixa)
-            .where(and(eq(transacoesCaixa.contaCaixaId, conta.id), eq(transacoesCaixa.tipo, 'saida'), eq(transacoesCaixa.userId, ctx.user.id)));
-          const saldo = calcularSaldoAtual(conta.saldo, [
-            { tipo: 'entrada', valor: entradas[0]?.total },
-            { tipo: 'saida', valor: saidas[0]?.total },
-          ]);
-          result.push({
-            id: conta.id,
-            nome: conta.nome,
-            tipo: conta.tipo,
-            banco: conta.banco ?? null,
-            saldoInicial: parseFloat(conta.saldo ?? '0'),
-            saldoAtual: saldo,
-            ativa: conta.ativo ?? true,
-          });
-        }
-        return result;
-      } catch (err) {
-        console.warn('[caixa.contas] Drizzle failed:', (err as Error).message);
-        resetDb();
-      }
-    }
-    // Fallback REST
-    const supabase = await getSupabaseClientAsync();
-    if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar as contas de Caixa. Tente novamente.' });
-    // Catálogo real usa 'ativo'/'saldo' e não possui 'banco'; a saída mantém banco:null.
-    const { data: contasData, error: contasErr } = await supabase.from('contas_caixa').select('id,nome,tipo,saldo,ativo,user_id').eq('ativo', true).eq('user_id', ctx.user.id).limit(1000);
-    if (contasErr || !Array.isArray(contasData) || contasData.length >= 1000) {
-      throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar todas as contas de Caixa. Tente novamente.' });
-    }
-    if (contasData.some((conta: any) => !Number.isSafeInteger(conta.id) || conta.id <= 0 || conta.user_id !== ctx.user.id || conta.ativo !== true)) {
-      throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Não foi possível confirmar a titularidade das contas de Caixa.' });
-    }
-    const transData = await listarTransacoesCaixaDoUsuario(supabase, ctx.user.id, contasData.map((conta: any) => conta.id));
-    const result2 = [];
-    for (const conta of (contasData || [])) {
-      const transacoesConta = transData.filter((t: any) => t.conta_caixa_id === conta.id);
-      // Preservar o decimal recebido: parseFloat antes da soma perderia centavos.
-      const saldoBase = conta.saldo;
-      if (conta.user_id !== ctx.user.id || conta.ativo !== true || saldoBase === null || saldoBase === undefined) {
-        throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Conta de Caixa exige revisão antes de exibir seu saldo.' });
-      }
-      let saldoAtual: number;
-      try { saldoAtual = calcularSaldoAtual(saldoBase, transacoesConta); }
-      catch { throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'O saldo de Caixa não pôde ser representado com precisão. Revise os lançamentos.' }); }
-      result2.push({
-        id: conta.id,
-        nome: conta.nome,
-        tipo: conta.tipo,
-        banco: null,
-        saldoInicial: Number(saldoBase),
-        saldoAtual,
-        ativa: conta.ativo,
-      });
-    }
-    return result2;
+    const livro = await lerLivroCaixaOperacional145(db, await getSupabaseClientAsync(), ctx.user.id);
+    const result = livro.contas.filter(c => c.ativo).map(c => ({
+      id: c.id, nome: c.nome, tipo: c.tipo, banco: null, saldoInicial: Number(c.saldo),
+      saldoAtual: calcularSaldoAtual(c.saldo, livro.transacoes.filter(t => t.conta_caixa_id === c.id)), ativa: c.ativo,
+    }));
+    await livro.conferir145();
+    return result;
   }),
 
   transacoes: protectedProcedure
-    .input(z.object({ contaCaixaId: z.number().optional(), limit: z.number().default(50), leituraId: z.string().uuid().optional() }).optional())
+    .input(z.object({ contaCaixaId: z.number().int().positive().optional(), limit: z.number().int().min(1).max(1000).default(50), leituraId: z.string().uuid().optional() }).optional())
     .query(async ({ ctx, input }) => {
       const db = await getDb();
-      if (db) {
-        try {
-          const rows = await db.select({
-            id: transacoesCaixa.id,
-            contaCaixaId: transacoesCaixa.contaCaixaId,
-            contaNome: contasCaixa.nome,
-            tipo: transacoesCaixa.tipo,
-            categoria: transacoesCaixa.categoria,
-            valor: transacoesCaixa.valor,
-            descricao: transacoesCaixa.descricao,
-            clienteNome: clientes.nome,
-            dataTransacao: transacoesCaixa.dataTransacao,
-          }).from(transacoesCaixa)
-            .innerJoin(contasCaixa, eq(transacoesCaixa.contaCaixaId, contasCaixa.id))
-            .leftJoin(clientes, eq(transacoesCaixa.clienteId, clientes.id))
-            .where(and(eq(transacoesCaixa.userId, ctx.user.id), input?.contaCaixaId ? eq(transacoesCaixa.contaCaixaId, input.contaCaixaId) : undefined))
-            .orderBy(desc(transacoesCaixa.dataTransacao))
-            .limit(input?.limit ?? 50);
-          return rows;
-        } catch (err) {
-          console.warn('[caixa.transacoes] Drizzle failed:', (err as Error).message);
-          resetDb();
-        }
-      }
-      // Fallback REST
-      const supabase = await getSupabaseClientAsync();
-      if (!supabase) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar os lançamentos de Caixa.' });
-      let txQuery = supabase
-        .from('transacoes_caixa')
-        .select('id, conta_caixa_id, tipo, categoria, valor, descricao, data_transacao')
-        .order('data_transacao', { ascending: false })
-        .limit(input?.limit ?? 50)
-        .eq('user_id', ctx.user.id);
-      if (input?.contaCaixaId) txQuery = txQuery.eq('conta_caixa_id', input.contaCaixaId);
-      const { data: txData, error: txQueryErr } = await txQuery;
-      if (txQueryErr || !Array.isArray(txData)) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Não foi possível consultar os lançamentos de Caixa. Tente novamente.' });
-      // Buscar nomes das contas separadamente
-      const contaIdsSet = new Set<number>((txData ?? []).map((t: any) => t.conta_caixa_id).filter(Boolean));
-      const contaIds = Array.from(contaIdsSet);
-      const { data: contasData, error: contasNamesErr } = contaIds.length > 0
-        ? await supabase.from('contas_caixa').select('id, nome').in('id', contaIds).eq('user_id', ctx.user.id).limit(1000)
-        : { data: [], error: null };
-      if (contasNamesErr || !Array.isArray(contasData) || contasData.length !== contaIds.length) {
-        throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Não foi possível confirmar a conta dos lançamentos de Caixa.' });
-      }
-      const contasMap = Object.fromEntries((contasData ?? []).map((c: any) => [c.id, c.nome]));
-      return (txData ?? []).map((t: any) => ({
-        id: t.id,
-        contaCaixaId: t.conta_caixa_id,
-        contaNome: contasMap[t.conta_caixa_id] ?? '',
-        tipo: t.tipo,
-        categoria: t.categoria,
-        valor: t.valor,
-        descricao: t.descricao,
-        clienteNome: null,
-        dataTransacao: t.data_transacao,
-      }));
+      const livro = await lerLivroCaixaOperacional145(db, await getSupabaseClientAsync(), ctx.user.id);
+      const contas = new Map(livro.contas.map(c => [c.id, c.nome]));
+      // Leitura integral auditada: retirada e conta precedem ordenação/limit50.
+      const result = livro.transacoes.filter(t => !input?.contaCaixaId || t.conta_caixa_id === input.contaCaixaId)
+        .sort((a, b) => b.data_transacao.localeCompare(a.data_transacao) || b.id - a.id).slice(0, input?.limit ?? 50)
+        .map(t => ({ id: t.id, contaCaixaId: t.conta_caixa_id, contaNome: contas.get(t.conta_caixa_id)!,
+          tipo: t.tipo, categoria: t.categoria, valor: t.valor, descricao: t.descricao,
+          clienteNome: null, dataTransacao: t.data_transacao }));
+      await livro.conferir145();
+      return result;
     }),
 
   conferencia: protectedProcedure.input(z.object({ leituraId: z.string().uuid() }).strict().optional()).query(async ({ ctx }) => {
@@ -2417,6 +2339,7 @@ const caixaRouter = router({
     });
     return {
       ...resultado,
+      semantica145: 'Diagnóstico do livro REAL, incluindo movimentos preservados de empréstimos retirados. Não é o saldo operacional145.',
       truncado: transacoes.truncado || parcelasPagas.truncado || despesasPagas.truncado,
       limitePorOrigem: 20_000,
     };
@@ -2638,13 +2561,15 @@ const whatsappRouter = router({
   // Gerar mensagem a partir de contrato (para botão Cobrar no card de empréstimo)
   gerarMensagemContrato: protectedProcedure
     .input(z.object({
-      contratoId: z.number(),
+      contratoId: z.number().int().positive(),
       tipo: z.enum(['atraso', 'preventivo', 'vence_hoje']).default('atraso'),
     }))
     .query(async ({ ctx, input }) => {
       const supabase = await getSupabaseClientAsync();
       if (!supabase) throw new Error('DB unavailable');
-      const { data: configRows } = await supabase.from('configuracoes').select('chave, valor').eq('user_id', ctx.user.id);
+      const gate145 = await prepararWhatsappManual145(supabase, ctx.user.id, { contratoIds: [input.contratoId] });
+      const clientes145 = await gate145.lerClientes();
+      const configRows = await listarFinancialReporting(supabase, 'configuracoes', 'id, user_id, chave, valor', ctx.user.id);
       const cfg: Record<string, string> = {};
       for (const r of (configRows ?? [])) cfg[r.chave] = r.valor ?? '';
       const pixEmpresa = cfg['pixKey'] ?? cfg['pix_key'] ?? cfg['chave_pix'] ?? '';
@@ -2652,20 +2577,15 @@ const whatsappRouter = router({
       const fechamento = cfg['fechamentoWhatsapp'] ?? cfg['fechamento_whatsapp'] ?? '';
       const linkPagamento = cfg['linkPagamento'] ?? cfg['link_pagamento'] ?? '';
       const tipoTemplate = input.tipo === 'atraso' ? 'cobranca' : 'lembrete';
-      const { data: templates } = await supabase.from('templates_whatsapp').select('*').eq('ativo', true).eq('tipo', tipoTemplate).eq('user_id', ctx.user.id).limit(1);
-      const { data: contrato } = await supabase
-        .from('contratos')
-        .select('*, clientes(nome, whatsapp, telefone, chave_pix)')
-        .eq('id', input.contratoId)
-        .eq('user_id', ctx.user.id)
-        .single();
-      if (!contrato) throw new Error('Contrato não encontrado');
-      const { data: parcelasArr } = await supabase
-        .from('parcelas')
-        .select('*')
-        .eq('contrato_id', input.contratoId)
-        .eq('user_id', ctx.user.id)
-        .order('numero_parcela', { ascending: true });
+      const templates = await listarFinancialReporting(supabase, 'templates_whatsapp', '*', ctx.user.id, q => q.eq('ativo', true).eq('tipo', tipoTemplate));
+      const contratos145 = await listarFinancialReporting(supabase, 'contratos', '*', ctx.user.id, q => q.eq('id', input.contratoId));
+      if (contratos145.length !== 1) throw falhaVinculoEmprestimos();
+      const contrato = contratos145[0];
+      if (!contrato || contrato.id !== input.contratoId || contrato.user_id !== ctx.user.id || contrato.cliente_id !== gate145.contratos.get(input.contratoId)?.cliente_id) throw falhaVinculoEmprestimos();
+      contrato.clientes = clientes145.get(contrato.cliente_id);
+      const parcelasArr = await listarFinancialReporting(supabase, 'parcelas', '*', ctx.user.id, q => q.eq('contrato_id', input.contratoId));
+      if (parcelasArr.some(p => p.contrato_id !== input.contratoId || p.cliente_id !== contrato.cliente_id)) throw falhaVinculoEmprestimos();
+      parcelasArr.sort((a, b) => a.numero_parcela - b.numero_parcela || a.id - b.id);
       const hoje = new Date();
       const parcelasAtraso = (parcelasArr ?? []).filter((p: any) => {
         const venc = new Date(p.data_vencimento + 'T00:00:00');
@@ -2726,22 +2646,30 @@ const whatsappRouter = router({
       const whatsappUrl = clienteWhatsapp
         ? `https://wa.me/55${clienteWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(mensagem)}`
         : null;
+      await gate145.conferir145();
       return { mensagem, whatsappUrl, whatsapp: clienteWhatsapp, clienteNome };
     }),
 
   // Gerar mensagem por parcela (legado)
   gerarMensagem: protectedProcedure
     .input(z.object({
-      templateId: z.number(),
-      parcelaId: z.number(),
+      templateId: z.number().int().positive(),
+      parcelaId: z.number().int().positive(),
     }))
     .query(async ({ ctx, input }) => {
       const supabase = await getSupabaseClientAsync();
       if (!supabase) throw new Error('DB unavailable');
-      const { data: templateData } = await supabase.from('templates_whatsapp').select('*').eq('id', input.templateId).eq('user_id', ctx.user.id).single();
-      if (!templateData) throw new Error('Template não encontrado');
-      const { data: parcelaData } = await supabase.from('parcelas').select('*, clientes(nome, whatsapp, chave_pix), contratos(numero_parcelas)').eq('id', input.parcelaId).eq('user_id', ctx.user.id).single();
-      if (!parcelaData) throw new Error('Parcela não encontrada');
+      const gate145 = await prepararWhatsappManual145(supabase, ctx.user.id, { parcelaId: input.parcelaId });
+      const clientes145 = await gate145.lerClientes();
+      const templates145 = await listarFinancialReporting(supabase, 'templates_whatsapp', '*', ctx.user.id, q => q.eq('id', input.templateId));
+      if (templates145.length !== 1) throw falhaVinculoEmprestimos();
+      const templateData = templates145[0];
+      if (!templateData || templateData.id !== input.templateId) throw new Error('Template não encontrado');
+      const parcelas145 = await listarFinancialReporting(supabase, 'parcelas', '*', ctx.user.id, q => q.eq('id', input.parcelaId));
+      if (parcelas145.length !== 1) throw falhaVinculoEmprestimos();
+      const parcelaData = parcelas145[0];
+      if (!parcelaData || parcelaData.id !== input.parcelaId || parcelaData.user_id !== ctx.user.id || parcelaData.cliente_id !== gate145.contratos.get(parcelaData.contrato_id)?.cliente_id) throw falhaVinculoEmprestimos();
+      parcelaData.clientes = clientes145.get(parcelaData.cliente_id);
       const { total, juros, multa } = calcularJurosMora(
         parseFloat(parcelaData.valor_original),
         new Date(parcelaData.data_vencimento + 'T00:00:00'),
@@ -2768,19 +2696,22 @@ const whatsappRouter = router({
       const whatsappUrl = clienteWhatsapp
         ? `https://wa.me/55${clienteWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(mensagem)}`
         : null;
+      await gate145.conferir145();
       return { mensagem, whatsappUrl, whatsapp: clienteWhatsapp };
     }),
 
   // Cobrança em lote
   cobrarLote: protectedProcedure
     .input(z.object({
-      contratoIds: z.array(z.number()),
+      contratoIds: z.array(z.number().int().positive()),
       tipo: z.enum(['atraso', 'preventivo']).default('atraso'),
     }))
     .mutation(async ({ ctx, input }) => {
       const supabase = await getSupabaseClientAsync();
       if (!supabase) throw new Error('DB unavailable');
-      const { data: configRows } = await supabase.from('configuracoes').select('chave, valor').eq('user_id', ctx.user.id);
+      const gate145 = await prepararWhatsappManual145(supabase, ctx.user.id, { contratoIds: input.contratoIds });
+      const clientes145 = await gate145.lerClientes();
+      const configRows = await listarFinancialReporting(supabase, 'configuracoes', 'id, user_id, chave, valor', ctx.user.id);
       const cfg: Record<string, string> = {};
       for (const r of (configRows ?? [])) cfg[r.chave] = r.valor ?? '';
       const pixEmpresa = cfg['pixKey'] ?? cfg['pix_key'] ?? '';
@@ -2788,13 +2719,11 @@ const whatsappRouter = router({
       const resultados: Array<{ contratoId: number; clienteNome: string; whatsappUrl: string | null; sucesso: boolean }> = [];
       for (const contratoId of input.contratoIds) {
         try {
-          const { data: contrato } = await supabase
-            .from('contratos')
-            .select('*, clientes(nome, whatsapp, telefone, chave_pix)')
-            .eq('id', contratoId)
-            .eq('user_id', ctx.user.id)
-            .single();
-          if (!contrato) { resultados.push({ contratoId, clienteNome: '', whatsappUrl: null, sucesso: false }); continue; }
+          const contratos145 = await listarFinancialReporting(supabase, 'contratos', '*', ctx.user.id, q => q.eq('id', contratoId));
+          if (contratos145.length !== 1) throw falhaVinculoEmprestimos();
+          const contrato = contratos145[0];
+          if (!contrato || contrato.id !== contratoId || contrato.user_id !== ctx.user.id || contrato.cliente_id !== gate145.contratos.get(contratoId)?.cliente_id) throw falhaVinculoEmprestimos();
+          contrato.clientes = clientes145.get(contrato.cliente_id);
           const clienteNome = contrato.clientes?.nome ?? '';
           const clienteWhatsapp = contrato.clientes?.whatsapp ?? contrato.clientes?.telefone ?? null;
           const clienteChavePix = contrato.clientes?.chave_pix ?? pixEmpresa;
@@ -2807,8 +2736,9 @@ const whatsappRouter = router({
             ? `https://wa.me/55${clienteWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`
             : null;
           resultados.push({ contratoId, clienteNome, whatsappUrl, sucesso: true });
-        } catch { resultados.push({ contratoId, clienteNome: '', whatsappUrl: null, sucesso: false }); }
+        } catch { throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Lote manual indisponível; nenhuma URL parcial publicada.' }); }
       }
+      await gate145.conferir145();
       return { resultados, total: resultados.length, sucesso: resultados.filter(r => r.sucesso).length };
     }),
 
@@ -2818,46 +2748,14 @@ const whatsappRouter = router({
       periodo: z.enum(['hoje', 'semana', 'mes', 'todos']).default('mes'),
     }))
     .query(async ({ ctx, input }) => {
-      const supabase = await getSupabaseClientAsync();
-      if (!supabase) return { recebimentos: [], total: 0, totalValor: 0 };
-      const hoje = new Date();
-      let dataInicio: string | null = null;
-      if (input.periodo === 'hoje') {
-        dataInicio = hoje.toISOString().split('T')[0];
-      } else if (input.periodo === 'semana') {
-        const d = new Date(hoje); d.setDate(d.getDate() - 7);
-        dataInicio = d.toISOString().split('T')[0];
-      } else if (input.periodo === 'mes') {
-        const d = new Date(hoje); d.setDate(1);
-        dataInicio = d.toISOString().split('T')[0];
-      }
-      let query = supabase
-        .from('transacoes_caixa')
-        .select('*, contas_caixa(nome)')
-        .eq('tipo', 'entrada')
-        .in('categoria', ['pagamento_parcela', 'pagamento_juros', 'pagamento_total'])
-        .eq('user_id', ctx.user.id)
-        .order('data_transacao', { ascending: false })
-        .limit(100);
-      if (dataInicio) query = (query as any).gte('data_transacao', dataInicio);
-      const { data } = await query;
-      const recebimentos = (data ?? []).map((r: any) => ({
-        id: r.id,
-        descricao: r.descricao ?? 'Pagamento',
-        valor: parseFloat(r.valor ?? '0'),
-        dataTransacao: r.data_transacao,
-        categoria: r.categoria,
-        contaNome: r.contas_caixa?.nome ?? 'Caixa',
-      }));
-      const totalValor = recebimentos.reduce((s, r) => s + r.valor, 0);
-      return { recebimentos, total: recebimentos.length, totalValor };
+      return lerRecebimentosLegados145(await getSupabaseClientAsync(), ctx.user.id, input.periodo);
     }),
 
   relatorioDiario: protectedProcedure
     .input(z.object({ telefone: z.string().optional() }).optional())
     .mutation(async ({ ctx, input }) => {
-      const { gerarPreviewRelatorioDiario } = await import('./financialReporting');
-      const preview = await gerarPreviewRelatorioDiario(await getSupabaseClientAsync(), ctx.user.id);
+      const { gerarPreviewRelatorioDiarioOperacional145 } = await import('./financialReporting');
+      const preview = await gerarPreviewRelatorioDiarioOperacional145(await getSupabaseClientAsync(), ctx.user.id);
       const telefoneNumeros = (input?.telefone || preview.telefoneEmpresa).replace(/\D/g, '');
       const telefone = telefoneNumeros.startsWith('55') ? telefoneNumeros : `55${telefoneNumeros}`;
       const whatsappUrl = telefoneNumeros
@@ -2868,94 +2766,15 @@ const whatsappRouter = router({
 });
 // ─── RELATÓRIOS ────────────────────────────────────────────────────────────────
 const relatoriosRouter = router({
-  resumoGeral: protectedProcedure.query(async ({ ctx }) => {
-    const supabase = await getSupabaseClientAsync();
-    if (!supabase) return null;
-
-    const [{ count: totalContratos }, { count: contratosAtivos }, { count: totalClientes }] = await Promise.all([
-      supabase.from('contratos').select('*', { count: 'exact', head: true }).eq('user_id', ctx.user.id),
-      supabase.from('contratos').select('*', { count: 'exact', head: true }).eq('status', 'ativo').eq('user_id', ctx.user.id),
-      supabase.from('clientes').select('*', { count: 'exact', head: true }).eq('user_id', ctx.user.id),
-    ]);
-
-    const { data: entradas } = await supabase.from('transacoes_caixa').select('valor').eq('tipo', 'entrada').eq('user_id', ctx.user.id);
-    const totalRecebido = (entradas ?? []).reduce((s: number, r: any) => s + parseFloat(r.valor ?? '0'), 0);
-
-    const { data: liberados } = await supabase.from('transacoes_caixa').select('valor').eq('tipo', 'saida').eq('categoria', 'emprestimo_liberado').eq('user_id', ctx.user.id);
-    const totalLiberado = (liberados ?? []).reduce((s: number, r: any) => s + parseFloat(r.valor ?? '0'), 0);
-
-    const { data: inadimplentesData } = await supabase.from('parcelas').select('valor_original').eq('status', 'atrasada').eq('user_id', ctx.user.id);
-    const totalInadimplente = (inadimplentesData ?? []).reduce((s: number, r: any) => s + parseFloat(r.valor_original ?? '0'), 0);
-
-    return {
-      totalContratos: totalContratos ?? 0,
-      contratosAtivos: contratosAtivos ?? 0,
-      totalClientes: totalClientes ?? 0,
-      totalRecebido,
-      totalLiberado,
-      totalInadimplente,
-      qtdInadimplentes: (inadimplentesData ?? []).length,
-    };
-  }),
+  resumoGeral: protectedProcedure.query(async ({ ctx }) =>
+    lerResumoGeralLegado145(await getSupabaseClientAsync(), ctx.user.id)),
   inadimplentes: protectedProcedure
     .input(z.object({
-      diasMinimos: z.number().optional().default(1),
+      diasMinimos: z.number().finite().nonnegative().optional().default(1),
       ordenarPor: z.enum(['valor', 'dias', 'nome']).optional().default('dias'),
     }).optional())
-    .query(async ({ ctx, input }) => {
-      const supabase = await getSupabaseClientAsync();
-      if (!supabase) return [];
-      const userId = ctx.user.id;
-      const hoje = dataHojeBrasilia();
-      // Buscar parcelas com status atrasada OU pendente com vencimento anterior a hoje
-      const { data: parcelasAtrasadas } = await supabase
-        .from('parcelas')
-        .select('id, contrato_id, cliente_id, numero_parcela, valor_original, valor_multa, data_vencimento, status, clientes(nome, whatsapp, telefone)')
-        .in('status', ['atrasada', 'pendente', 'vencendo_hoje'])
-        .eq('user_id', userId)
-        .lt('data_vencimento', hoje)
-        .order('data_vencimento', { ascending: true });
-      if (!parcelasAtrasadas || parcelasAtrasadas.length === 0) return [];
-      // Agrupar por cliente
-      const clienteMap = new Map<number, any>();
-      for (const p of parcelasAtrasadas) {
-        const cliente = p.clientes as any;
-        const diasAtraso = Math.max(0, diferencaDiasData(String(p.data_vencimento).slice(0, 10), hoje));
-        const valorOriginal = parseFloat(p.valor_original ?? '0');
-        const valorMulta = parseFloat(p.valor_multa ?? '0');
-        const totalParcela = valorOriginal + valorMulta;
-        if (!clienteMap.has(p.cliente_id)) {
-          clienteMap.set(p.cliente_id, {
-            clienteId: p.cliente_id,
-            clienteNome: cliente?.nome ?? 'Desconhecido',
-            clienteWhatsapp: cliente?.whatsapp ?? null,
-            clienteTelefone: cliente?.telefone ?? null,
-            parcelas: [],
-            totalDevido: 0,
-            maiorDiasAtraso: 0,
-          });
-        }
-        const entry = clienteMap.get(p.cliente_id)!;
-        entry.parcelas.push({
-          id: p.id,
-          contratoId: p.contrato_id,
-          numeroParcela: p.numero_parcela,
-          valorOriginal,
-          valorMulta,
-          totalParcela,
-          dataVencimento: p.data_vencimento,
-          diasAtraso,
-        });
-        entry.totalDevido += totalParcela;
-        entry.maiorDiasAtraso = Math.max(entry.maiorDiasAtraso, diasAtraso);
-      }
-      let result = Array.from(clienteMap.values());
-      const ord = input?.ordenarPor ?? 'dias';
-      if (ord === 'valor') result.sort((a, b) => b.totalDevido - a.totalDevido);
-      else if (ord === 'dias') result.sort((a, b) => b.maiorDiasAtraso - a.maiorDiasAtraso);
-      else result.sort((a, b) => a.clienteNome.localeCompare(b.clienteNome));
-      return result;
-    }),
+    .query(async ({ ctx, input }) =>
+      lerInadimplentesLegados145(await getSupabaseClientAsync(), ctx.user.id, input)),
 });
 // ─── CONFIGURAÇÕES ─────────────────────────────────────────────────────────────
 const configuracoesRouter = router({
@@ -3884,6 +3703,9 @@ export const appRouter = router({
   emprestimosMultimodal: emprestimosMultimodalRouter,
   garantias139: garantias139Router,
   promessas143: promessas143Router,
+  emprestimosExcluidos145: emprestimosExcluidos145Router,
+  relatorios145: relatorios145Router,
+  fechamento146: fechamento146Router,
   renovacaoProspectiva: renovacaoProspectivaRouter,
   recebimentosLegados: recebimentosLegadosRouter,
   multaManual: multaManualRouter,
