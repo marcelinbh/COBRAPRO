@@ -102,6 +102,6 @@ export type ProvaEvento145={transacaoId:number;contratoId:number;parcelaId:numbe
  * Sem escopo atual não recorrer a SELECT de journals privados ou writers. */
 export async function lerProvas145(fonte:Fonte145,uid:number,movimentos:Caixa145['movimentos'],contexto?:import('./relatorios147Fonte').ContextoHistorico147):Promise<NonNullable<import('./relatorios147Avaliacao').Historico147>>{
   if(!contexto)return {provas:[],pendencias:['Origem e cadeia histórica não confirmadas sem escopo contratual atual.']};
-  const {lerHistorico147}=await import('./relatorios147Fonte');
-  return lerHistorico147(fonte,uid,movimentos,contexto);
+  const {lerHistorico148}=await import('./relatorios148Fonte');
+  return lerHistorico148(fonte,uid,movimentos,contexto);
 }

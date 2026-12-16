@@ -3,7 +3,8 @@ import { consultarRelatorios145, type Dependencias145 } from './relatorios145';
 import { CATALOGO145, consulta145, comparar145, faixa145, centavos145, decimal145, periodoAnterior145, type Resposta145 } from '../../shared/relatorios145';
 import { lerProvas145, lerCaixa145, lerVendas145, type Fonte145 } from './relatorios145Fontes';
 import { lerMarcadoresExclusoes145 } from './emprestimosExcluidos145';
-import { coberturaComprovadaSintetica147, historicoSintetico147, uuidSintetico147, envelopeSintetico147, fonteRpcSintetica147, operacaoSintetica147, selarOperacaoSintetica147 } from './helperfixture147.testdata';
+import { coberturaComprovadaSintetica147, historicoSintetico147, uuidSintetico147, envelopeSintetico147, operacaoSintetica147, selarOperacaoSintetica147 } from './helperfixture147.testdata';
+import { fonteRpcSintetica148 as fonteRpcSintetica147 } from './helperfixture148.testdata';
 
 const f={} as Fonte145;
 const scope={ownerId:41,sessionScope:'a'.repeat(64),generation:3};

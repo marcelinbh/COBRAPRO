@@ -11,7 +11,8 @@ import {
   type ProvaEvento145,
 } from './services/relatorios145Fontes';
 import type { Resposta145 } from '../shared/relatorios145';
-import { coberturaComprovadaSintetica147, coberturaDesconhecidaSintetica147, envelopeSintetico147, fonteRpcSintetica147, historicoSintetico147, uuidSintetico147 } from './services/helperfixture147.testdata';
+import { coberturaComprovadaSintetica147, coberturaDesconhecidaSintetica147, envelopeSintetico147, historicoSintetico147, uuidSintetico147 } from './services/helperfixture147.testdata';
+import { fonteRpcSintetica148 as fonteRpcSintetica147 } from './services/helperfixture148.testdata';
 
 /**
  * Testes comportamentais147 do serviço real com fontes SINTÉTICAS em RAM.
@@ -130,7 +131,7 @@ describe('relatorios147: cobertura histórica não se deduz de envelope unknown 
     expect(lerHistorico).toHaveBeenCalledTimes(2); // Reconferência real do serviço.
     expect(rpc).toHaveBeenCalledTimes(2); // Uma ÚNICA RPC por leitura/reconferência, seleção <100.
     for(const chamada of rpc.mock.calls) expect(chamada).toEqual([
-      'rpc_relatorios_historico147', { p_user_id: OWNER, p_generation: ESCOPO.generation, p_contrato_ids: [1] }, { get: true },
+      'rpc_relatorios_historico148', { p_user_id: OWNER, p_generation: ESCOPO.generation, p_contrato_ids: [1] }, { get: true },
     ]);
     expect(from).not.toHaveBeenCalled(); // Nenhum journal privado, fallback ou writer.
     expect(r.linhas[0].valores.atual).toBe(5);

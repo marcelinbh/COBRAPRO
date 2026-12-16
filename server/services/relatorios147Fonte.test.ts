@@ -261,7 +261,7 @@ describe('relatorios147Fonte: transporte 50 IDs e reconferência integral do ser
       const data = u.pagina(args.p_contrato_ids as number[]);
       // Alteração válida de conteúdo somente na sexta RPC, na reconferência.
       if(++chamadas === 6) { data.operacoes[0].auditoria.antes.parcelas[0].valor_pago = '1.00'; }
-      return { data, error: null };
+      return { data: { ...data, versao: 'historico148_v1' }, error: null };
     });
     const d: Dependencias145 = { agora: () => new Date('2026-12-15T18:00:00Z'),
       base: async () => ({ contratos: u.contratos, parcelas: u.parcelas, clientes: [{ id: 1, user_id: 41, nome: 'Pessoa sintética' }] }),
@@ -269,7 +269,7 @@ describe('relatorios147Fonte: transporte 50 IDs e reconferência integral do ser
     const r = await consultarRelatorios145({ from, rpc } as Fonte145, 41, { ...S, visao: 'ranking-atraso', inicio: '2026-12-01', fim: '2026-12-15' }, false, d);
     expect(rpc).toHaveBeenCalledTimes(6);expect(from).not.toHaveBeenCalled();
     expect(rpc.mock.calls.map(c => c[1].p_contrato_ids)).toEqual([u.contratos.slice(0,50).map(c => c.id),u.contratos.slice(50,100).map(c => c.id),[101],u.contratos.slice(0,50).map(c => c.id),u.contratos.slice(50,100).map(c => c.id),[101]]);
-    for(const [name,,options] of rpc.mock.calls) { expect(name).toBe('rpc_relatorios_historico147');expect(options).toEqual({ get: true }); }
+    for(const [name,,options] of rpc.mock.calls) { expect(name).toBe('rpc_relatorios_historico148');expect(options).toEqual({ get: true }); }
     expect(r.linhas[0].valores).toMatchObject({ amostra: 101, classificacao: 'Sem histórico completo', pontuais: null, multasPagas: null });
     expect(r.totais.find(t => t.chave === 'parcelas')?.valor).toBe(101);expect(r.completo).toBe(false);
     expect(r.pendencias.some(p => /Histórico de alocações não confirmado/.test(p))).toBe(true);
