@@ -11,6 +11,7 @@ import { promessas143Router } from './routers/promessas143';
 import { emprestimosExcluidos145Router } from './routers/emprestimosExcluidos145';
 import { relatorios145Router } from './routers/relatorios145';
 import { fechamento146Router } from './routers/fechamento146';
+import { leads151Router } from './routers/leads151';
 import { lerRecebimentosLegados145, lerResumoGeralLegado145, lerInadimplentesLegados145, prepararWhatsappManual145 } from './services/leiturasLegadas145';
 import { listarFinancialReporting } from './financialReporting';
 import { COOKIE_NAME } from "@shared/const";
@@ -3706,6 +3707,7 @@ export const appRouter = router({
   emprestimosExcluidos145: emprestimosExcluidos145Router,
   relatorios145: relatorios145Router,
   fechamento146: fechamento146Router,
+  leads151: leads151Router,
   renovacaoProspectiva: renovacaoProspectivaRouter,
   recebimentosLegados: recebimentosLegadosRouter,
   multaManual: multaManualRouter,

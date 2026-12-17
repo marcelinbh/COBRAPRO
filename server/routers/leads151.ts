@@ -1,0 +1,75 @@
+// Etapa151: integração no router pai pertence ao integrador, não a este arquivo.
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { protectedProcedure, router } from '../_core/trpc';
+import { getSupabaseClientAsync } from '../db';
+import { assertDataGeneration131 } from '../services/dataGeneration131';
+import { DATA_GENERATION_HEADER131, parseGenerationHeader131 } from '../../shared/dataGeneration131';
+import { checkSession51, sessionScope51 } from '../services/obrigacoes51Rpc';
+import { scope151, listarInput151, detalheInput151, candidatosInput151, intencao151, resultadoInput151,
+  lista151, detalhe151, candidatos151, respostaComando151, recuperacao151, type Scope151 } from '../../shared/leads151';
+import { autorizarGestao151, listarLeads151, detalharLead151, buscarCandidatos151, executarLead151, consultarResultado151, type Client151, type PerfilClient151 } from '../services/leads151';
+
+type Context151 = { user: { id: number }; req: { headers: Record<string, unknown> & { cookie?: string } } };
+// Fronteira estrutural estreita: evita expandir os genéricos recursivos do Supabase.
+// O mesmo objeto é preservado; respostas continuam validadas estritamente no serviço.
+async function client151(): Promise<(Client151 & PerfilClient151) | null> {
+  try { return await getSupabaseClientAsync() as unknown as (Client151 & PerfilClient151) | null; }
+  catch { return null; }
+}
+/** O header é comparado com a geração fresh pelo ingresso131 antes de chegar aqui. */
+export function inputContext151(ctx: Context151, input?: Scope151): Scope151 {
+  const generation = parseGenerationHeader131(ctx.req.headers[DATA_GENERATION_HEADER131]);
+  if (generation === null || (input !== undefined && generation !== input.generation)) throw new TRPCError({
+    code: 'PRECONDITION_FAILED', message: 'A base mudou. Recarregue a página e preserve UUID e pedido.',
+  });
+  const safe = scope151.safeParse({ ownerId: ctx.user.id, sessionScope: sessionScope51(ctx.user.id, ctx.req.headers.cookie), generation });
+  if (!safe.success) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sessão de leads não confirmada.' });
+  if (input !== undefined) checkSession51(ctx.user.id, safe.data.sessionScope, input);
+  return safe.data;
+}
+// Queries não dependem da allowlist global131. Mutação usa ingresso131 de protectedProcedure.
+const query151 = protectedProcedure.use(async ({ ctx, next }) => {
+  await assertDataGeneration131(ctx.req.headers);
+  return next();
+});
+export const leads151Router = router({
+  sessao: query151.input(z.void()).output(scope151).query(async ({ ctx }) => {
+    const safe = inputContext151(ctx);
+    const client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return safe;
+  }),
+  listar: query151.input(listarInput151).output(lista151).query(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input);
+    const client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return listarLeads151(client, safe, input);
+  }),
+  detalhe: query151.input(detalheInput151).output(detalhe151).query(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input);
+    const client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return detalharLead151(client, safe, input);
+  }),
+  candidatos: query151.input(candidatosInput151).output(candidatos151).query(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input);
+    const client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return buscarCandidatos151(client, safe, input);
+  }),
+  executar: protectedProcedure.input(intencao151).output(respostaComando151).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input);
+    const client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return executarLead151(client, safe, input);
+  }),
+  // POST transporta a intenção no corpo, não na URL. A RPC chamada continua STABLE,
+  // sem executar/repetir o comando; protectedProcedure mantém o ingresso131 fresh.
+  resultado: protectedProcedure.input(resultadoInput151).output(recuperacao151).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input);
+    const client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return consultarResultado151(client, safe, input);
+  }),
+});

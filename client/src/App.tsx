@@ -33,6 +33,7 @@ const APP_ROUTES = [
   "/consultas",
   "/emprestimos/excluidos", "/emprestimos/excluidos/:exclusaoId",
   "/caixa/fechamento",
+  "/leads", "/leads/autocadastro", "/leads/:id",
 ];
 
 if (typeof window !== "undefined") {
@@ -114,6 +115,8 @@ import Ajuda121 from "./pages/Ajuda121";
 import Consultas136 from "./pages/Consultas136";
 import EmprestimosExcluidos145 from "./pages/EmprestimosExcluidos145";
 import Fechamento146 from "./pages/Fechamento146";
+import Leads151Retention from "./components/leads151/Leads151Retention";
+import AutocadastroLeads151 from "./pages/AutocadastroLeads151";
 
 // ─── Stable wrapper components (avoid inline functions in Route) ──────────────
 const DashboardPage = () => <DashboardLayout><Dashboard /></DashboardLayout>;
@@ -156,6 +159,8 @@ const AjudaPage = () => <DashboardLayout><Ajuda121 /></DashboardLayout>;
 const ConsultasPage = () => <DashboardLayout><Consultas136 /></DashboardLayout>;
 const ExcluidosPage = () => <DashboardLayout><EmprestimosExcluidos145 /></DashboardLayout>;
 const FechamentoPage = () => <DashboardLayout><Fechamento146 /></DashboardLayout>;
+const LeadsPage = () => <Leads151Retention />;
+const AutocadastroLeadsPage = () => <DashboardLayout><AutocadastroLeads151 /></DashboardLayout>;
 
 function Router() {
   return (
@@ -173,6 +178,9 @@ function Router() {
       <Route path="/dashboard" component={DashboardPage} />
       <Route path="/clientes" component={ClientesPage} />
       <Route path="/clientes/:id" component={ClienteDetalhePage} />
+      <Route path="/leads/autocadastro" component={AutocadastroLeadsPage} />
+      <Route path="/leads/:id" component={LeadsPage} />
+      <Route path="/leads" component={LeadsPage} />
       <Route path="/contratos" component={ContratosPage} />
       <Route path="/contratos/novo" component={NovoContratoPage} />
       <Route path="/parcelas" component={ParcelasPage} />

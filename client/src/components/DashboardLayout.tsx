@@ -91,6 +91,7 @@ export default function DashboardLayout({
     { icon: LayoutDashboard, label: t("menu.dashboard"), path: "/dashboard" },
     { icon: User, label: t("menu.my_profile"), path: "/perfil" },
     { icon: Users, label: t("menu.clients"), path: "/clientes" },
+    { icon: ClipboardList, label: "Leads", path: "/leads" },
     { icon: Search, label: textosConsultas136(i18n.language).menu, path: "/consultas" },
     { icon: DollarSign, label: t("menu.loans"), path: "/emprestimos" },
     { icon: History, label: i18n.language.startsWith('es') ? 'Préstamos eliminados' : 'Empréstimos excluídos', path: "/emprestimos/excluidos" },
