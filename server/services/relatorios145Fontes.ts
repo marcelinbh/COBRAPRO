@@ -100,8 +100,8 @@ export async function lerVendas145(fonte:Fonte145,scope:Scope74):Promise<Snapsho
 export type ProvaEvento145={transacaoId:number;contratoId:number;parcelaId:number;capital:string|null;juros:string|null;multa:string|null;mora:string|null;tipo:string;quitacao:{data:string;vencimento:string}|null;fonte:string;operacaoId147?:string;familia147?:string};
 /** A fonte service-only147 valida origem e cadeia antes de retornar evidência.
  * Sem escopo atual não recorrer a SELECT de journals privados ou writers. */
-export async function lerProvas145(fonte:Fonte145,uid:number,movimentos:Caixa145['movimentos'],contexto?:import('./relatorios147Fonte').ContextoHistorico147):Promise<NonNullable<import('./relatorios147Avaliacao').Historico147>>{
+export async function lerProvas145(fonte:Fonte145,uid:number,movimentos:Caixa145['movimentos'],contexto?:import('./relatorios147Fonte').ContextoHistorico147):Promise<import('../../shared/relatorios149').Historico149>{
   if(!contexto)return {provas:[],pendencias:['Origem e cadeia histórica não confirmadas sem escopo contratual atual.']};
-  const {lerHistorico148}=await import('./relatorios148Fonte');
-  return lerHistorico148(fonte,uid,movimentos,contexto);
+  const {lerHistorico149}=await import('./relatorios149Fonte');
+  return lerHistorico149(fonte,uid,movimentos,contexto);
 }

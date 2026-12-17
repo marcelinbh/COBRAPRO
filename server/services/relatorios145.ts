@@ -6,7 +6,8 @@ import { hash145, lerBase145, lerCaixa145, lerProvas145, lerVendas145, lerFecham
 import type { Snapshot74 } from '../../shared/vendasFinanceiro73';
 import type { Tombstone145 } from '../../shared/emprestimosExcluidos145';
 import type { Fechamento146, Snapshot146 } from '../../shared/fechamento146';
-import { avaliarQuitacoes147, avaliarPontualidade147, efetiva147, compararRanking147, REGRA_RANKING147, type Historico147 } from './relatorios147Avaliacao';
+import { avaliarQuitacoes147, avaliarPontualidade147, efetiva147, compararRanking147, REGRA_RANKING147 } from './relatorios147Avaliacao';
+import type { Historico149 } from '../../shared/relatorios149';
 
 type Leitura<T>={ok:true;dados:T}|{ok:false;motivo:string};
 async function seguro<T>(fn:()=>Promise<T>):Promise<Leitura<T>> {try{return {ok:true,dados:await fn()};}catch{return {ok:false,motivo:'Fonte não confirmada. Atualize a consulta para tentar novamente.'};}}
@@ -74,7 +75,7 @@ export async function consultarRelatorios145(fonte:Fonte145|null,uid:number,entr
   const abertas=parcelas.filter(p=>!p.arquivada&&centavos145(p.aberto)>0n);
   const parcLinha=(p:any)=>linha(`${p.origem}:${p.id}`,{cliente:p.clienteNome,contrato:String(p.contratoId),parcela:p.numeroParcela,origem:p.origem==='venda'?'Venda':'Empréstimo',data:p.dataVencimento,dias:Math.max(0,dias145(p.dataVencimento,hoje)),bairro:p.bairro,endereco:p.endereco,saldo:p.aberto,original:p.original,recebido:p.recebidoAlocado,ajustes:p.ajustes,capital:null,juros:null,multa:null,mora:null,status:p.status},{contratoId:p.origem==='emprestimo'?p.contratoId:undefined,clienteId:p.clienteId??undefined});
   const colsParcela=[col('cliente','Cliente'),col('contrato','Contrato / venda'),col('parcela','Parcela','numero'),col('origem','Origem'),col('data','Vencimento','data'),col('dias','Dias vencidos','numero'),col('saldo','Saldo registrado','moeda')];
-  let historico:Historico147=null;
+  let historico:Historico149|null=null;
   if(caixa&&['recebimentos','ranking-atraso','terminando','contador','carteiras-comissoes'].includes(i.visao)){
     const contexto=base?{generation:i.generation,contratos:base.contratos,parcelas:base.parcelas}:undefined;
     const h=await seguro(()=>conferir145(()=>(deps.provas??lerProvas145)(fonte,uid,movimentosReais,contexto)));
@@ -82,6 +83,7 @@ export async function consultarRelatorios145(fonte:Fonte145|null,uid:number,entr
     historico?.pendencias.forEach(detalhesPendentes);
   }
   const provas=new Map((historico?.provas??[]).map(p=>[p.transacaoId,p]));
+  if(historico?.coberturaEventos149?.length)out.comoLer.push('Baixa integral legada auditada comprova o recebimento desde a âncora documental até o estado atual, não a origem da concessão. Capital e juros permanecem desconhecidos mesmo com valor_juros zero; multa e mora zero referem-se apenas ao evento exato. Quitação documental não aprova ranking nem histórico global.');
   const recebimentosSelecionados=(intervalo:Pick<Consulta145,'inicio'|'fim'>=i)=>movimentos.filter(m=>m.tipo==='entrada'&&(m.categoria==='pagamento_parcela'||m.categoria==='renovacao_juros')&&periodo(m.data_transacao,{...i,...intervalo})&&(!i.contaId||m.conta_caixa_id===i.contaId)&&(!i.modalidade||ct.get(m.contrato_id)?.modalidade===i.modalidade)&&(!i.busca||filtrarBusca(ct.has(m.contrato_id)?contratoTexto(ct.get(m.contrato_id)):`${m.contrato_id??''}`,i)));
   const totalComponente=(ms:typeof movimentos,key:'capital'|'juros'|'multa'|'mora'):string|null=>ms.length===0?historico&&!historico.pendencias.length?'0.00':null:ms.every(m=>provas.get(m.id)?.[key]!==null&&provas.get(m.id)?.[key]!==undefined)?somar145(ms.map(m=>provas.get(m.id)![key])):null;
 
@@ -249,7 +251,7 @@ export async function consultarRelatorios145(fonte:Fonte145|null,uid:number,entr
   const [tFinal,fFinal]=await Promise.all([seguro(()=>marcador(fonte,uid,i.generation)),fechamentoIdentidade===undefined?null:seguro(lerFechamento)]);
   if(!tFinal.ok||hash145(tFinal.dados)!==hash145(tombstones)){out.linhas=[];out.totais=[];out.grupos=[];indisponivel('Exclusões operacionais mudaram durante a leitura. Atualize o relatório.');}
   if(fechamentoIdentidade!==undefined&&(!fFinal?.ok||identidadeFechamento145(fFinal.dados)!==fechamentoIdentidade))indisponivel('Estado ou histórico do fechamento mudou durante a leitura. Atualize o relatório.');
-  return finalizar145(out,i,uid,exportar,fechamentoIdentidade);
+  return finalizar145(out,i,uid,exportar,fechamentoIdentidade,historico?.coberturaEventos149);
 }
 
 /** A seleção vigente vem do ÚLTIMO EVENTO, nunca da ordem de fechamentos.
@@ -284,11 +286,11 @@ function preencherFechamento145(out:Resposta145,i:Consulta145,{consulta:c,previa
   if(!vigente)out.pendencias.push(c.situacao==='reaberto'?'Última versão foi reaberta. Contagens anteriores são somente históricas; não há fechamento vigente.':'Dia aberto sem histórico: não há fechamento concluído. Contagem/conferência e diferença não declaradas.');
 }
 
-function finalizar145(out:Resposta145,i:Consulta145,uid:number,exportar:boolean,fechamentoIdentidade?:string):Resposta145{
+function finalizar145(out:Resposta145,i:Consulta145,uid:number,exportar:boolean,fechamentoIdentidade?:string,coberturaEventos149?:Historico149['coberturaEventos149']):Resposta145{
   out.totalLinhas=out.linhas.length;
   if(out.status==='indisponivel'){out.exportavel=false;out.completo=false;out.linhas=[];out.totais=[];out.grupos=[];out.totalLinhas=0;}
   const {geradoEm:_,snapshotId:__,pagina:___,limite:____,proximaPagina:_____,...conteudo}=out;
-  out.snapshotId=hash145({uid,generation:i.generation,sessionScope:i.sessionScope,conteudo,...(fechamentoIdentidade===undefined?{}:{fechamentoIdentidade})});
+  out.snapshotId=hash145({uid,generation:i.generation,sessionScope:i.sessionScope,conteudo,...(fechamentoIdentidade===undefined?{}:{fechamentoIdentidade}),...(coberturaEventos149?.length?{coberturaEventos149}:{})});
   if(i.snapshotId&&i.snapshotId!==out.snapshotId)throw new TRPCError({code:'CONFLICT',message:'A leitura mudou. Atualize o relatório antes de paginar ou exportar.'});
   if(exportar&&(!i.snapshotId||!out.exportavel))throw new TRPCError({code:'PRECONDITION_FAILED',message:'Exportação exige leitura integral validada e o snapshot da tela.'});
   out.proximaPagina=!exportar&&i.pagina*i.limite<out.totalLinhas?i.pagina+1:null;

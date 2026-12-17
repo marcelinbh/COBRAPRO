@@ -4,6 +4,7 @@ import { consultarRelatorios145, type Dependencias145 } from './relatorios145';
 import { lerProvas145, type Caixa145, type Fonte145 } from './relatorios145Fontes';
 import type { ContextoHistorico148 } from './relatorios148Fonte';
 import { coberturaComprovadaSintetica147, coberturaDesconhecidaSintetica147, operacaoSintetica147, uuidSintetico147 } from './helperfixture147.testdata';
+import { delegacaoSintetica149 } from './helperfixture149Gateway.testdata';
 
 // RAM SINTÉTICA: exerce o módulo real e o formato0031, não atesta SQL/produção.
 const uid=41,generation=3,regra='renovacao_juros_mensal_brt_v1';
@@ -16,7 +17,11 @@ function selar(op:any){
 }
 function fonte148(data:unknown|(()=>unknown)){
   const from=vi.fn(()=>{throw Error('SELECT proibido');});
-  const rpc=vi.fn(async(_name:string,_args:Record<string,unknown>,_options?:{get?:boolean})=>({data:typeof data==='function'?data():structuredClone(data),error:null}));
+  const rpc=vi.fn(async(name:string,args:Record<string,unknown>,_options?:{get?:boolean})=>{
+    if(name==='rpc_relatorios_receipts149')return {data:delegacaoSintetica149(args),error:null};
+    if(name!=='rpc_relatorios_historico148')throw Error('RPC inesperada');
+    return {data:typeof data==='function'?data():structuredClone(data),error:null};
+  });
   return {from,rpc,fonte:{from,rpc} as Fonte145};
 }
 function fixture(posterior=false){
@@ -72,8 +77,9 @@ describe('APP148 serviço145: entradas de empréstimos e prova real148',()=>{
     expect(r.comoLer.join(' ')).toContain('sem devolver principal');expect(JSON.stringify(r)).not.toContain('perna_snapshot');
     const emprestimos=await consultarRelatorios145(f.fonte,uid,{...S,visao:'emprestimos',inicio:'2026-12-15',fim:'2027-01-15'},false,f.deps);
     expect(emprestimos.totalLinhas).toBe(0);expect(total(emprestimos,'capital')).toBe('0.00');
-    expect(f.rpc).toHaveBeenCalledTimes(2);expect(f.from).not.toHaveBeenCalled();
-    for(const [name,,options] of f.rpc.mock.calls){expect(name).toBe('rpc_relatorios_historico148');expect(options).toEqual({get:true});}
+    expect(f.rpc).toHaveBeenCalledTimes(4);expect(f.from).not.toHaveBeenCalled();
+    expect(f.rpc.mock.calls.map(c=>c[0])).toEqual(['rpc_relatorios_receipts149','rpc_relatorios_historico148','rpc_relatorios_receipts149','rpc_relatorios_historico148']);
+    for(const [name,,options] of f.rpc.mock.calls){expect(['rpc_relatorios_receipts149','rpc_relatorios_historico148']).toContain(name);expect(options).toEqual({get:true});}
   });
   it('31 +22 posterior conserva duas pernas e não duplica principal; ranking147 continua conservador',async()=>{
     const f=servico(true),r=await f.consultar();expect(r.linhas.map(l=>l.id)).toEqual(['caixa:11','caixa:12']);
@@ -106,7 +112,7 @@ describe('APP148 serviço145: entradas de empréstimos e prova real148',()=>{
   });
   it('tombstones retiram as pernas após a prova integral sem reescrever o ledger',async()=>{
     const f=servico(true);f.deps.marcadores=async()=>[{contratoId:1,parcelaIds:[1,2],transacaoIds:[10,11,12]} as any];
-    const r=await f.consultar();expect(r.totalLinhas).toBe(0);expect(total(r,'total')).toBe('0.00');expect(total(r,'bruto')).toBe('0.00');expect(r.comoLer.join(' ')).toContain('Livro real preservado, sem estorno');expect(f.rpc).toHaveBeenCalledTimes(2);expect(f.movimentos).toHaveLength(3);
+    const r=await f.consultar();expect(r.totalLinhas).toBe(0);expect(total(r,'total')).toBe('0.00');expect(total(r,'bruto')).toBe('0.00');expect(r.comoLer.join(' ')).toContain('Livro real preservado, sem estorno');expect(f.rpc).toHaveBeenCalledTimes(4);expect(f.movimentos).toHaveLength(3);
   });
   it('exportação integral usa snapshot da tela; componentes alterados mudam a identidade',async()=>{
     const f=servico(true),tela=await f.consultar({limite:1});expect(tela.totalLinhas).toBe(2);expect(tela.linhas).toHaveLength(1);
@@ -116,7 +122,7 @@ describe('APP148 serviço145: entradas de empréstimos e prova real148',()=>{
     f.raw.contratos=[coberturaDesconhecidaSintetica147(1)];f.raw.operacoes=[];await expect(f.consultar({snapshotId:tela.snapshotId},true)).rejects.toThrow(/leitura mudou/i);
   });
   it('falha só na reconferência do histórico elimina composição parcial mas preserva bruto',async()=>{
-    const f=servico();let n=0;f.rpc.mockImplementation(async()=>{const data=structuredClone(f.raw);if(++n===2)data.operacoes[0].auditoria.prova.mora_paga='0.03';return {data,error:null};});
+    const f=servico();let n=0;f.rpc.mockImplementation(async(name,args)=>{if(name==='rpc_relatorios_receipts149')return {data:delegacaoSintetica149(args),error:null};if(name!=='rpc_relatorios_historico148')throw Error('RPC inesperada');const data=structuredClone(f.raw);if(++n===2)data.operacoes[0].auditoria.prova.mora_paga='0.03';return {data,error:null};});
     const r=await f.consultar();expect(r.totalLinhas).toBe(1);expect(total(r,'total')).toBe('10.04');expect(total(r,'capital')).toBeNull();expect(total(r,'juros')).toBeNull();expect(r.pendencias.join(' ')).toContain('Histórico de alocações não confirmado');expect(f.from).not.toHaveBeenCalled();
   });
 });

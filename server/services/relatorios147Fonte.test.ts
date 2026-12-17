@@ -9,6 +9,7 @@ import {
   fonteRpcSintetica147, operacaoSintetica147, selarOperacaoSintetica147, uuidSintetico147,
   type EnvelopeSintetico147,
 } from './helperfixture147.testdata';
+import { delegacaoSintetica149 } from './helperfixture149Gateway.testdata';
 
 /** Validador real, contrato RPC SINTÉTICO explícito em RAM. Nenhum SQL,
  * journal acessível, cliente externo, credencial ou writer é usado. */
@@ -257,9 +258,11 @@ describe('relatorios147Fonte: transporte 50 IDs e reconferência integral do ser
   it('serviço reconfirma todas as páginas e mudança só na última bloqueia classificação histórica, não o total operacional', async () => {
     const u = universo101(),from = vi.fn(() => { throw Error('SELECT proibido'); });
     let chamadas = 0;
-    const rpc = vi.fn(async (_name: string, args: Record<string, unknown>, _options?: { get?: boolean }) => {
+    const rpc = vi.fn(async (name: string, args: Record<string, unknown>, _options?: { get?: boolean }) => {
+      if(name === 'rpc_relatorios_receipts149')return { data: delegacaoSintetica149(args), error: null };
+      if(name !== 'rpc_relatorios_historico148')throw Error('RPC inesperada');
       const data = u.pagina(args.p_contrato_ids as number[]);
-      // Alteração válida de conteúdo somente na sexta RPC, na reconferência.
+      // Alteração somente na sexta RPC148; gateway149 não muda a fixture147.
       if(++chamadas === 6) { data.operacoes[0].auditoria.antes.parcelas[0].valor_pago = '1.00'; }
       return { data: { ...data, versao: 'historico148_v1' }, error: null };
     });
@@ -267,9 +270,9 @@ describe('relatorios147Fonte: transporte 50 IDs e reconferência integral do ser
       base: async () => ({ contratos: u.contratos, parcelas: u.parcelas, clientes: [{ id: 1, user_id: 41, nome: 'Pessoa sintética' }] }),
       caixa: async () => ({ contas: [], movimentos: u.movimentos }),marcadores: async () => [],vendas: async () => [],provas: lerProvas145 };
     const r = await consultarRelatorios145({ from, rpc } as Fonte145, 41, { ...S, visao: 'ranking-atraso', inicio: '2026-12-01', fim: '2026-12-15' }, false, d);
-    expect(rpc).toHaveBeenCalledTimes(6);expect(from).not.toHaveBeenCalled();
-    expect(rpc.mock.calls.map(c => c[1].p_contrato_ids)).toEqual([u.contratos.slice(0,50).map(c => c.id),u.contratos.slice(50,100).map(c => c.id),[101],u.contratos.slice(0,50).map(c => c.id),u.contratos.slice(50,100).map(c => c.id),[101]]);
-    for(const [name,,options] of rpc.mock.calls) { expect(name).toBe('rpc_relatorios_historico148');expect(options).toEqual({ get: true }); }
+    expect(rpc).toHaveBeenCalledTimes(12);expect(from).not.toHaveBeenCalled();
+    for(const transport of ['rpc_relatorios_receipts149','rpc_relatorios_historico148'])expect(rpc.mock.calls.filter(c=>c[0]===transport).map(c => c[1].p_contrato_ids)).toEqual([u.contratos.slice(0,50).map(c => c.id),u.contratos.slice(50,100).map(c => c.id),[101],u.contratos.slice(0,50).map(c => c.id),u.contratos.slice(50,100).map(c => c.id),[101]]);
+    for(const [name,,options] of rpc.mock.calls) { expect(['rpc_relatorios_receipts149','rpc_relatorios_historico148']).toContain(name);expect(options).toEqual({ get: true }); }
     expect(r.linhas[0].valores).toMatchObject({ amostra: 101, classificacao: 'Sem histórico completo', pontuais: null, multasPagas: null });
     expect(r.totais.find(t => t.chave === 'parcelas')?.valor).toBe(101);expect(r.completo).toBe(false);
     expect(r.pendencias.some(p => /Histórico de alocações não confirmado/.test(p))).toBe(true);

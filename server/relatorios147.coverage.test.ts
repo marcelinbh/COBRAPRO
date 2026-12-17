@@ -12,7 +12,7 @@ import {
 } from './services/relatorios145Fontes';
 import type { Resposta145 } from '../shared/relatorios145';
 import { coberturaComprovadaSintetica147, coberturaDesconhecidaSintetica147, envelopeSintetico147, historicoSintetico147, uuidSintetico147 } from './services/helperfixture147.testdata';
-import { fonteRpcSintetica148 as fonteRpcSintetica147 } from './services/helperfixture148.testdata';
+import { fonteRpcSintetica149 as fonteRpcSintetica147 } from './services/helperfixture149Gateway.testdata';
 
 /**
  * Testes comportamentais147 do serviço real com fontes SINTÉTICAS em RAM.
@@ -129,9 +129,10 @@ describe('relatorios147: cobertura histórica não se deduz de envelope unknown 
     const r = await ranking(deps, {}, fonte);
 
     expect(lerHistorico).toHaveBeenCalledTimes(2); // Reconferência real do serviço.
-    expect(rpc).toHaveBeenCalledTimes(2); // Uma ÚNICA RPC por leitura/reconferência, seleção <100.
+    expect(rpc).toHaveBeenCalledTimes(4); // Gateway149 + reader148 por leitura/reconferência.
+    expect(rpc.mock.calls.map(c=>c[0])).toEqual(['rpc_relatorios_receipts149','rpc_relatorios_historico148','rpc_relatorios_receipts149','rpc_relatorios_historico148']);
     for(const chamada of rpc.mock.calls) expect(chamada).toEqual([
-      'rpc_relatorios_historico148', { p_user_id: OWNER, p_generation: ESCOPO.generation, p_contrato_ids: [1] }, { get: true },
+      chamada[0], { p_user_id: OWNER, p_generation: ESCOPO.generation, p_contrato_ids: [1] }, { get: true },
     ]);
     expect(from).not.toHaveBeenCalled(); // Nenhum journal privado, fallback ou writer.
     expect(r.linhas[0].valores.atual).toBe(5);
@@ -253,7 +254,7 @@ describe('relatorios147: terminando não converte falha histórica em quitação
     expect(r.linhas[0].valores.restantes).toBe(1);
     expect.soft(r.completo).toBe(false);
     expect(r.linhas[0].valores.progresso).toBeNull();
-    expect(rpc).toHaveBeenCalledTimes(2);expect(from).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(4);expect(from).not.toHaveBeenCalled();
   });
 });
 

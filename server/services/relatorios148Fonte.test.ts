@@ -4,6 +4,7 @@ import { lerHistorico148, type ContextoHistorico148 } from './relatorios148Fonte
 import { lerProvas145, type Caixa145, type Fonte145 } from './relatorios145Fontes';
 import { avaliarPontualidade147 } from './relatorios147Avaliacao';
 import { coberturaComprovadaSintetica147, coberturaDesconhecidaSintetica147, operacaoSintetica147, uuidSintetico147 } from './helperfixture147.testdata';
+import { delegacaoSintetica149 } from './helperfixture149Gateway.testdata';
 
 // RAM SINTÉTICA: exerce o módulo real e o formato0031, não atesta SQL/produção.
 const uid=41,generation=3,regra='renovacao_juros_mensal_brt_v1';
@@ -93,9 +94,17 @@ describe('APP148 reader: protocolo31 e controles sem relaxamento',()=>{
     expect((await ler(f)).provas).toEqual([]);
     f.raw.operacoes=[f.op];await expect(ler(f)).rejects.toThrow();
   });
-  it('delegação lerProvas145 usa148 e sem contexto continua sem IO',async()=>{
-    const f=fixture(),io=fonte148(f.raw);expect((await lerProvas145(io.fonte,uid,f.movimentos,f.contexto)).provas).toHaveLength(1);
-    expect(io.rpc.mock.calls[0][0]).toBe('rpc_relatorios_historico148');io.rpc.mockClear();
+  it('delegação lerProvas145 passa por149 e usa148; sem contexto continua sem IO',async()=>{
+    const f=fixture(),io=fonte148(f.raw);
+    io.rpc.mockImplementation(async(name,args)=>{
+      if(name==='rpc_relatorios_receipts149')return {data:delegacaoSintetica149(args),error:null};
+      if(name!=='rpc_relatorios_historico148')throw Error('RPC inesperada');
+      return {data:structuredClone(f.raw),error:null};
+    });
+    expect((await lerProvas145(io.fonte,uid,f.movimentos,f.contexto)).provas).toHaveLength(1);
+    expect(io.rpc.mock.calls.map(c=>c[0])).toEqual(['rpc_relatorios_receipts149','rpc_relatorios_historico148']);
+    for(const [,,options] of io.rpc.mock.calls)expect(options).toEqual({get:true});
+    io.rpc.mockClear();
     expect((await lerProvas145(io.fonte,uid,f.movimentos)).provas).toEqual([]);expect(io.rpc).not.toHaveBeenCalled();expect(io.from).not.toHaveBeenCalled();
   });
 });
