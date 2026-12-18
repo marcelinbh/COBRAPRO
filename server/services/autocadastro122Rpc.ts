@@ -8,9 +8,11 @@ import {
   fixedMessage122, hash122, privateRequest122, privateResponse122, publicResponse122,
   token122, uid122, type PrivateRequest122,
 } from '../../shared/autocadastro122';
+import { generation151, canonical151 } from '../../shared/leads151';
 
 export const facades122 = {
   ingresso: 'rpc_ingresso_autocadastro122', publico: 'rpc_publico_autocadastro122', privado: 'rpc_privado_autocadastro122',
+  privado152: 'rpc_privado_autocadastro152',
 } as const;
 export type Client122 = { rpc(name: typeof facades122[keyof typeof facades122], args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { code?: string } | null }> };
 export function fixedInput122<S extends z.ZodType>(schema: S): { _input: z.input<S>; _output: z.output<S>; parse(raw: unknown): z.output<S> } {
@@ -77,15 +79,23 @@ export async function publico122(client: Client122, acao: 'contexto' | 'submeter
   if (!result.success || (acao === 'contexto' && result.data.status === 'received') || (acao === 'submeter' && result.data.status === 'ready')) return fixedFailure();
   return result.data;
 }
-export async function privado122(client: Client122, uid: number, raw: PrivateRequest122) {
+/** Compatibilidade de chamada interna122: ausência do quarto argumento usa somente
+ * a fachada antiga, cujo corpo0086 deriva geração fresca sob fence no servidor.
+ * A rota de produção152 SEMPRE fornece geração validada131 e usa privado152.
+ * Não há fallback após falha, geração0 presumida ou retry em outra fachada. */
+export async function privado122(client: Client122, uid: number, raw: PrivateRequest122, generation?: number) {
   const parsed = privateRequest122.safeParse(raw);
-  if (!uid122.safeParse(uid).success || !parsed.success) return fixedFailure('BAD_REQUEST');
+  if (!uid122.safeParse(uid).success || !parsed.success || (generation !== undefined && !generation151.safeParse(generation).success)) return fixedFailure('BAD_REQUEST');
   const pedido = parsed.data;
   // Emit secret only once, outside the DB; a lost response is recovered by UUID, never by remint/retry.
   const token = pedido.acao === 'emitir' ? mintToken122() : undefined;
   const dbPedido = pedido.acao === 'emitir' ? { ...pedido, tokenHash: tokenHash122(token!) } : pedido;
-  const result = privateResponse122.safeParse(await call122(client, 'privado', { p_user_id: uid, p_pedido: dbPedido }));
+  const rawResult = await call122(client, generation === undefined ? 'privado' : 'privado152', {
+    p_user_id: uid, ...(generation === undefined ? {} : { p_generation: generation }), p_pedido: dbPedido,
+  });
+  const result = privateResponse122.safeParse(rawResult);
   if (!result.success || result.data.ownerId !== uid) return fixedFailure();
+  try { if (canonical151(rawResult) !== canonical151(result.data)) return fixedFailure(); } catch { return fixedFailure(); }
   const value = result.data;
   if (pedido.acao === 'emitir' && (value.status !== 'issued' || value.link.emissaoChave !== pedido.chave)) return fixedFailure();
   if (pedido.acao === 'listar' && value.status !== 'links') return fixedFailure();

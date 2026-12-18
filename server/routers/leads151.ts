@@ -6,11 +6,13 @@ import { getSupabaseClientAsync } from '../db';
 import { assertDataGeneration131 } from '../services/dataGeneration131';
 import { DATA_GENERATION_HEADER131, parseGenerationHeader131 } from '../../shared/dataGeneration131';
 import { checkSession51, sessionScope51 } from '../services/obrigacoes51Rpc';
-import { scope151, listarInput151, detalheInput151, candidatosInput151, intencao151, resultadoInput151,
-  lista151, detalhe151, candidatos151, respostaComando151, recuperacao151, type Scope151 } from '../../shared/leads151';
+import { scope151, id151, listarInput151, detalheInput151, candidatosInput151, intencao151,
+  lista151, detalhe151, candidatos151, type Scope151 } from '../../shared/leads151';
 import { autorizarGestao151, listarLeads151, detalharLead151, buscarCandidatos151, executarLead151, consultarResultado151, type Client151, type PerfilClient151 } from '../services/leads151';
+import { importarInput152, sincronizarInput152, decidirInput152, fonteInput152, resultadoInputBridge152, reciboBridge152, leituraFonte152, resultadoBridge152, recuperacaoResultado152 } from '../../shared/leadsBridge152';
+import { executarBridge152, consultarFonte152 } from '../services/leadsBridge152';
 
-type Context151 = { user: { id: number }; req: { headers: Record<string, unknown> & { cookie?: string } } };
+type Context151 = { user: { id: number; role?: string; isCron?: boolean }; req: { headers: Record<string, unknown> & { cookie?: string } } };
 // Fronteira estrutural estreita: evita expandir os genéricos recursivos do Supabase.
 // O mesmo objeto é preservado; respostas continuam validadas estritamente no serviço.
 async function client151(): Promise<(Client151 & PerfilClient151) | null> {
@@ -19,6 +21,7 @@ async function client151(): Promise<(Client151 & PerfilClient151) | null> {
 }
 /** O header é comparado com a geração fresh pelo ingresso131 antes de chegar aqui. */
 export function inputContext151(ctx: Context151, input?: Scope151): Scope151 {
+  if (!id151.safeParse(ctx.user.id).success || ctx.user.isCron === true || !['user', 'admin'].includes(ctx.user.role ?? '')) throw new TRPCError({ code: 'FORBIDDEN', message: 'Leads exigem sessão humana válida.' });
   const generation = parseGenerationHeader131(ctx.req.headers[DATA_GENERATION_HEADER131]);
   if (generation === null || (input !== undefined && generation !== input.generation)) throw new TRPCError({
     code: 'PRECONDITION_FAILED', message: 'A base mudou. Recarregue a página e preserve UUID e pedido.',
@@ -58,7 +61,7 @@ export const leads151Router = router({
     await autorizarGestao151(client, ctx.user.id);
     return buscarCandidatos151(client, safe, input);
   }),
-  executar: protectedProcedure.input(intencao151).output(respostaComando151).mutation(async ({ ctx, input }) => {
+  executar: protectedProcedure.input(intencao151).output(resultadoBridge152).mutation(async ({ ctx, input }) => {
     const safe = inputContext151(ctx, input);
     const client = await client151();
     await autorizarGestao151(client, ctx.user.id);
@@ -66,10 +69,30 @@ export const leads151Router = router({
   }),
   // POST transporta a intenção no corpo, não na URL. A RPC chamada continua STABLE,
   // sem executar/repetir o comando; protectedProcedure mantém o ingresso131 fresh.
-  resultado: protectedProcedure.input(resultadoInput151).output(recuperacao151).mutation(async ({ ctx, input }) => {
+  resultado: protectedProcedure.input(resultadoInputBridge152).output(recuperacaoResultado152).mutation(async ({ ctx, input }) => {
     const safe = inputContext151(ctx, input);
     const client = await client151();
     await autorizarGestao151(client, ctx.user.id);
     return consultarResultado151(client, safe, input);
+  }),
+  importarAutocadastro: protectedProcedure.input(importarInput152).output(reciboBridge152).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input), client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return executarBridge152(client, safe, input);
+  }),
+  sincronizarAutocadastro: protectedProcedure.input(sincronizarInput152).output(reciboBridge152).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input), client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return executarBridge152(client, safe, input);
+  }),
+  decidirContinuidadeAutocadastro: protectedProcedure.input(decidirInput152).output(reciboBridge152).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input), client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return executarBridge152(client, safe, input);
+  }),
+  fonteAutocadastro: query151.input(fonteInput152).output(leituraFonte152).query(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input), client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return consultarFonte152(client, safe, input);
   }),
 });

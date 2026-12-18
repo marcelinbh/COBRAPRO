@@ -8,6 +8,8 @@ import {
   type RespostaComando151,
 } from '../../shared/leads151';
 import { checkSession51 } from './obrigacoes51Rpc';
+import { resultadoInputBridge152, type ResultadoBridge152 } from '../../shared/leadsBridge152';
+import { confirmarRecibo152, confirmarRecuperacao152 } from './leadsBridge152';
 
 export type Client151 = { rpc(name: 'rpc_leads151_consultar' | 'rpc_leads151_comando', args: Record<string, unknown>): PromiseLike<unknown> };
 export type PerfilClient151 = { from(table: 'koletores'): { select(columns: string): { eq(column: string, value: number): { order(column: string): { limit(count: number): PromiseLike<unknown> } } } } };
@@ -170,15 +172,24 @@ export async function buscarCandidatos151(client: Client151 | null, rawContext: 
   if (r.offset !== i.offset || (r.hasMore && r.items.length !== 25) || new Set(r.items.map(x => x.id)).size !== r.items.length) return failure151();
   return r;
 }
-export async function executarLead151(client: Client151 | null, rawContext: unknown, raw: unknown) {
+export async function executarLead151(client: Client151 | null, rawContext: unknown, raw: unknown): Promise<ResultadoBridge152> {
   const i = parseInput151(intencao151, raw), c = context151(rawContext, i);
-  return confirmed151(await call151(client, 'rpc_leads151_comando', { ...args151(c, i.request), p_request_id: i.requestId }), i, c);
+  const r = await call151(client, 'rpc_leads151_comando', { ...args151(c, i.request), p_request_id: i.requestId });
+  if (i.request.acao === 'converter' && r !== null && typeof r === 'object' && 'versao' in r && r.versao === 'leads_bridge152_v1') return confirmarRecibo152(r, i, c);
+  const manual = confirmed151(r, i, c);
+  if (i.request.acao === 'converter' && manual.registro.origem === 'autocadastro') return failure151();
+  return manual;
 }
 export async function consultarResultado151(client: Client151 | null, rawContext: unknown, raw: unknown) {
-  const i = parseInput151(intencao151, raw), c = context151(rawContext, i);
-  const r = output151(recuperacao151, await call151(client, 'rpc_leads151_consultar', args151(c, { acao: 'resultado', requestId: i.requestId, request: i.request })));
+  const i = parseInput151(resultadoInputBridge152, raw), c = context151(rawContext, i);
+  const value = await call151(client, 'rpc_leads151_consultar', args151(c, { acao: 'resultado', requestId: i.requestId, request: i.request }));
+  if (i.request.acao === 'converter' || ['importar_autocadastro', 'sincronizar_autocadastro', 'decidir_continuidade_autocadastro'].includes(i.request.acao)) {
+    return confirmarRecuperacao152(value, i, c, r => confirmed151(r, parseInput151(intencao151, i), c));
+  }
+  const manual = parseInput151(intencao151, i);
+  const r = output151(recuperacao151, value);
   envelopeOwner151(r, c);
-  if (r.status === 'confirmado') confirmed151(r.resultado, i, c);
+  if (r.status === 'confirmado') confirmed151(r.resultado, manual, c);
   else if (r.requestId !== i.requestId || !same151(r.request, i.request)) return failure151();
   return r;
 }

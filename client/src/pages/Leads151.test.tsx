@@ -39,14 +39,15 @@ import { Conversion151 } from '@/components/leads151/Conversion151';
 import { LeadCard151, LeadsMask151 } from './Leads151';
 import Leads151Retention from '@/components/leads151/Leads151Retention';
 import { congelarIntencao151, dadosDraft151, draft151, esperar151, juntarPagina151, validarComandoUI151, validarListaUI151, validarRecuperacaoUI151 } from '@/lib/leads151';
-import type { Intencao151, Registro151 } from '@shared/leads151';
+import { resultadoInput151, type Intencao151, type Registro151 } from '@shared/leads151';
 const trpc = applicationTRPC as any;
 const id = '11111111-1111-4111-8111-111111111111', eventId = '22222222-2222-4222-8222-222222222222', requestId = '33333333-3333-4333-8333-333333333333';
 const time = '2026-12-17T16:00:00.000Z';
 const scope = { ownerId: 41, sessionScope: 'a'.repeat(64), generation: 0 };
 const row: Registro151 = { id, userId: 41, nome: 'Pessoa Fictícia UI151', documento: null, whatsapp: null, email: null, origem: 'manual', origemDescricao: null, observacao: null, proximaDescricao: null, proximaEm: null, etapa: 'novo', estado: 'aberto', entradaEtapa: time, createdAt: time, updatedAt: time, versao: 1, clienteId: null, motivo: null, justificativa: null, tipoAlvo: null, alvoId: null };
 const counts = { novo: 1, em_contato: 0, documentacao: 0, em_analise: 0, encerrados: 0 };
-function confirmed(input: Intencao151) {
+function confirmed(raw: unknown) {
+  const input = resultadoInput151.parse(raw);
   return { versao: 'leads151_v1', ownerId: input.ownerId, generation: input.generation, requestId: input.requestId, request: input.request,
     registro: { ...row, etapa: 'em_contato', versao: 2 }, evento: { id: eventId, leadId: id, userId: 41, tipo: 'mover', instante: time, versao: 2, descricao: 'Movimento fictício de teste.' } };
 }

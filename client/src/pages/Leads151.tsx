@@ -10,12 +10,14 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { filtros151, comando151, type Registro151, type Comando151 } from '@shared/leads151';
-import { useLeads151, type LeadsController151 } from '@/components/leads151/useLeads151';
+import { filtros151, comando151, dados151, type Registro151, type Comando151 } from '@shared/leads151';
+import type { ResultadoBridge152 } from '@shared/leadsBridge152';
+import { useLeads151, type LeadsController151, type SourceView152 } from '@/components/leads151/useLeads151';
 import { LeadFields151, Escolha151, EscolhaEtapa151 } from '@/components/leads151/LeadFields151';
 import { Conversion151 } from '@/components/leads151/Conversion151';
 import { useDetailSession151 } from '@/components/leads151/useDetailSession151';
 import { contatoMascarado151, dadosDraft151, draft151, etapas151, filtrosIniciais151, formatarInstante151, nomeEstado151, nomeEtapa151,
+  identificacaoFonteUI152, bridgeResultado152,
   type Draft151, type Etapa151, type FiltrosUI151,
 } from '@/lib/leads151';
 
@@ -61,7 +63,7 @@ function LeadsWorkspace151({ controller: c }: { controller: LeadsController151 }
     if (node) { node.focus({ preventScroll: true }); setFocusId(null); }
   }, [focusId, c.fresh, c.view.board, c.view.closed, c.view.reading]);
   useEffect(() => {
-    if (!c.fresh) { setDrag(null); setOver(null); setAnnouncement(''); }
+    if (!c.fresh) { setDrag(null); setOver(null); setAnnouncement(''); draftMemory.current.clear(); actionMemory.current.clear(); setModal(null); }
   }, [c.fresh]);
   const all = c.view.board ? etapas151.flatMap(e => c.view.board![e.id].items) : c.view.closed?.items ?? [];
   function open(id: string, mode: Mode151 = 'detalhe') {
@@ -99,7 +101,7 @@ function LeadsWorkspace151({ controller: c }: { controller: LeadsController151 }
     {c.view.notice && <p role="status" className="rounded-lg border p-3 text-sm">{c.view.notice}</p>}
     {c.pending && <Pending151 controller={c} onConfirmed={r => { setModal(null); if (r.clienteId) navigate(`/clientes/${r.clienteId}`); }} />}
     {c.view.reading && <p role="status" className="text-sm text-muted-foreground">Consultando registros persistidos…</p>}
-    {c.closed && c.view.closed && <section aria-label="Leads encerrados" className="space-y-3"><h2 className="text-xl font-semibold">Encerrados <Badge variant="secondary">{c.view.closed.counts.encerrados}</Badge></h2><p className="text-sm text-muted-foreground">Perdidos podem ser reabertos. Convertidos e duplicados preservam seus vínculos e histórico.</p><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{c.view.closed.items.map(r => <LeadCard151 key={r.id} row={r} disabled={c.locked} open={open} move={move} startDrag={() => {}} cancelDrag={cancelDrag} />)}</div>{!c.view.closed.items.length && <p className="rounded-lg border p-6 text-sm text-muted-foreground">Nenhum lead encerrado neste filtro confirmado.</p>}{c.view.closed.nextCursor && <Button type="button" variant="outline" disabled={c.locked} onClick={() => void c.more(null)}>Carregar mais encerrados</Button>}</section>}
+    {c.closed && c.view.closed && <section aria-label="Leads encerrados" className="space-y-3"><h2 className="text-xl font-semibold">Encerrados <Badge variant="secondary">{c.view.closed.counts.encerrados}</Badge></h2><p className="text-sm text-muted-foreground">Perdidos podem ser reabertos. Convertidos e duplicados preservam seus vínculos e histórico.</p><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{c.view.closed.items.map(r => <LeadCard151 key={r.id} row={r} source={c.view.sources?.[r.id]} rereadSource={() => void c.source(r.id)} disabled={c.locked} open={open} move={move} startDrag={() => {}} cancelDrag={cancelDrag} />)}</div>{!c.view.closed.items.length && <p className="rounded-lg border p-6 text-sm text-muted-foreground">Nenhum lead encerrado neste filtro confirmado.</p>}{c.view.closed.nextCursor && <Button type="button" variant="outline" disabled={c.locked} onClick={() => void c.more(null)}>Carregar mais encerrados</Button>}</section>}
     {!c.closed && c.view.board && <Tabs value={tab} onValueChange={v => { if (!c.busy) setTab(v as Etapa151); }} className="min-w-0">
       <TabsList className="grid h-auto w-full grid-cols-2 gap-1 lg:hidden">{etapas151.map(e => <TabsTrigger key={e.id} value={e.id} className="min-h-11 whitespace-normal" disabled={c.busy}>{e.nome} · {counts?.[e.id]}</TabsTrigger>)}</TabsList>
       <p className="text-xs text-muted-foreground">Arraste para uma coluna ou use o menu do cartão → Mover para… (Tab/Enter). Escape cancela. Mover etapa não confirma contato ou aprovação.</p>
@@ -109,7 +111,7 @@ function LeadsWorkspace151({ controller: c }: { controller: LeadsController151 }
           onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null); }}
           onDrop={event => { event.preventDefault(); if (drag && !c.locked) void move(drag, e.id); }}>
           <h2 className="flex items-center justify-between gap-2 font-semibold">{e.nome}<Badge variant="secondary">{c.view.board![e.id].counts[e.id]}</Badge></h2>
-          <div className="space-y-3">{c.view.board![e.id].items.map(r => <LeadCard151 key={r.id} row={r} disabled={c.locked} open={open} move={move}
+          <div className="space-y-3">{c.view.board![e.id].items.map(r => <LeadCard151 key={r.id} row={r} source={c.view.sources?.[r.id]} rereadSource={() => void c.source(r.id)} disabled={c.locked} open={open} move={move}
             startDrag={event => { if (c.locked) { event.preventDefault(); return; } setDrag(r); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', r.id); setAnnouncement(`${r.nome}, origem ${e.nome}. Solte na etapa de destino. Escape cancela. O menu Mover para oferece a mesma ação.`); }} cancelDrag={() => { setDrag(null); setOver(null); }} />)}</div>
           {!c.view.board![e.id].items.length && <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Nenhum lead nesta etapa e filtro.</p>}
           {c.view.board![e.id].nextCursor && <Button type="button" variant="outline" className="w-full" disabled={c.locked} onClick={() => void c.more(e.id)}>Carregar mais · {e.nome}</Button>}
@@ -136,29 +138,39 @@ function Filter151({ controller: c }: { controller: LeadsController151 }) {
   }
   return <Card className="py-4"><CardContent className="px-4"><form className="space-y-3" onSubmit={e => { e.preventDefault(); apply(); }}><fieldset disabled={c.locked} className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-6"><legend className="sr-only">Filtros dos leads</legend>
     <div className="space-y-1.5 xl:col-span-2"><Label htmlFor={`${id}-busca`}>Nome, documento ou contato</Label><div className="relative"><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" /><Input id={`${id}-busca`} className="pl-9" value={value.busca} maxLength={255} onChange={e => setValue({ ...value, busca: e.target.value })} /></div></div>
-    <Escolha151 label="Origem" value={value.origem} disabled={c.locked} onChange={v => setValue({ ...value, origem: v as FiltrosUI151['origem'] })} options={[{ value: 'todas', label: 'Todas' }, { value: 'manual', label: 'Manual' }, { value: 'outra', label: 'Outra' }]} />
+    <Escolha151 label="Origem" value={value.origem} disabled={c.locked} onChange={v => setValue({ ...value, origem: v as FiltrosUI151['origem'] })} options={[{ value: 'todas', label: 'Todas' }, { value: 'manual', label: 'Manual' }, { value: 'autocadastro', label: 'Autocadastro' }, { value: 'outra', label: 'Outra' }]} />
     <div className="space-y-1.5"><Label htmlFor={`${id}-inicio`}>Criado de</Label><Input id={`${id}-inicio`} type="date" value={value.inicio ?? ''} onChange={e => setValue({ ...value, inicio: e.target.value || null })} /></div>
     <div className="space-y-1.5"><Label htmlFor={`${id}-fim`}>Criado até</Label><Input id={`${id}-fim`} type="date" value={value.fim ?? ''} onChange={e => setValue({ ...value, fim: e.target.value || null })} /></div>
     <Escolha151 label="Próxima ação" value={value.proxima} disabled={c.locked} onChange={v => setValue({ ...value, proxima: v as FiltrosUI151['proxima'] })} options={[{ value: 'todas', label: 'Todas' }, { value: 'hoje', label: 'Hoje' }, { value: 'vencidas', label: 'Vencidas' }, { value: 'sem_agendamento', label: 'Sem agendamento' }]} />
   </fieldset><div className="flex flex-wrap gap-2"><Button type="submit" variant="outline" disabled={c.locked}>Aplicar filtros</Button><Button type="button" variant="ghost" disabled={c.locked} onClick={() => { setValue(filtrosIniciais151); setError(''); c.changeFilters(filtrosIniciais151); }}>Limpar filtros</Button></div>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</form></CardContent></Card>;
 }
 
-export function LeadCard151({ row: r, disabled, open, move, startDrag, cancelDrag }: { row: Registro151; disabled: boolean; open: (id: string, mode?: Mode151) => void; move: (r: Registro151, to: Etapa151) => void; startDrag: (e: React.DragEvent<HTMLDivElement>) => void; cancelDrag: () => void }) {
+export function LeadCard151({ row: r, source, rereadSource, disabled, open, move, startDrag, cancelDrag }: { row: Registro151; source?: SourceView152; rereadSource?: () => void; disabled: boolean; open: (id: string, mode?: Mode151) => void; move: (r: Registro151, to: Etapa151) => void; startDrag: (e: React.DragEvent<HTMLDivElement>) => void; cancelDrag: () => void }) {
+  const now = useSourceClock152();
+  const publicName = !source?.error && !source?.reading ? identificacaoFonteUI152(source?.data?.fonte, now)?.nome : null;
+  const name = publicName ?? r.nome;
   return <Card id={`lead151-${r.id}`} tabIndex={-1} draggable={!disabled && r.estado === 'aberto'} onDragStart={startDrag} onDragEnd={cancelDrag} className="min-w-0 gap-3 py-3 focus-visible:ring-2 focus-visible:ring-primary">
-    <CardContent className="min-w-0 space-y-3 px-3"><div className="flex min-w-0 items-start gap-2"><UserRound className="mt-1 size-4 shrink-0 text-muted-foreground" /><button type="button" className="min-w-0 flex-1 break-words text-left font-medium hover:text-primary focus-visible:underline" disabled={disabled} onClick={() => open(r.id)}>{r.nome}</button>
-      <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" disabled={disabled} aria-label={`Ações de ${r.nome}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => open(r.id)}>Abrir ficha e histórico</DropdownMenuItem>
+    <CardContent className="min-w-0 space-y-3 px-3"><div className="flex min-w-0 items-start gap-2"><UserRound className="mt-1 size-4 shrink-0 text-muted-foreground" /><button type="button" className="min-w-0 flex-1 break-words text-left font-medium hover:text-primary focus-visible:underline" disabled={disabled} onClick={() => open(r.id)}>{name}</button>
+      <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" disabled={disabled} aria-label={`Ações de ${name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => open(r.id)}>Abrir ficha e histórico</DropdownMenuItem>
         {r.estado === 'aberto' && <><DropdownMenuItem onSelect={() => open(r.id, 'editar')}>Editar / agendar próxima ação</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuLabel>Mover para…</DropdownMenuLabel>{etapas151.map(e => <DropdownMenuItem key={e.id} disabled={e.id === r.etapa} onSelect={() => move(r, e.id)}>{e.nome}{e.id === r.etapa ? ' (atual)' : ''}</DropdownMenuItem>)}<DropdownMenuSeparator /><DropdownMenuItem onSelect={() => open(r.id, 'nota')}>Adicionar nota</DropdownMenuItem><DropdownMenuItem onSelect={() => open(r.id, 'converter')}>Converter em cliente</DropdownMenuItem><DropdownMenuItem onSelect={() => open(r.id, 'perder')}>Marcar perdido</DropdownMenuItem><DropdownMenuItem onSelect={() => open(r.id, 'duplicar')}>Marcar duplicado</DropdownMenuItem></>}
         {r.estado === 'perdido' && <DropdownMenuItem onSelect={() => open(r.id, 'reabrir')}>Reabrir com justificativa</DropdownMenuItem>}
         {r.estado === 'convertido' && r.clienteId && <DropdownMenuItem asChild><Link href={`/clientes/${r.clienteId}`}>Abrir cliente</Link></DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
-    </div><p className="break-words text-sm text-muted-foreground">{contatoMascarado151(r)}</p><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{r.origem === 'manual' ? 'Manual' : r.origemDescricao || 'Outra origem'}</Badge>{r.estado !== 'aberto' && <Badge variant="outline">{nomeEstado151(r.estado)}</Badge>}</div><p className="text-xs text-muted-foreground">Na etapa desde {formatarInstante151(r.entradaEtapa)}</p><div className="rounded-lg bg-muted/60 p-2 text-xs"><p className="flex items-center gap-1.5"><CalendarClock className="size-3.5" />{formatarInstante151(r.proximaEm)}</p>{r.proximaDescricao && <p className="mt-1 break-words">{r.proximaDescricao}</p>}</div>
+    </div><p className="break-words text-sm text-muted-foreground">{contatoMascarado151(r)}</p><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{r.origem === 'autocadastro' ? 'Autocadastro' : r.origem === 'manual' ? 'Manual' : r.origemDescricao || 'Outra origem'}</Badge>{r.estado !== 'aberto' && <Badge variant="outline">{nomeEstado151(r.estado)}</Badge>}</div>
+      {r.origem === 'autocadastro' && <SourceSummary152 source={source} now={now} disabled={disabled} onRetry={rereadSource} />}
+      <p className="text-xs text-muted-foreground">Na etapa desde {formatarInstante151(r.entradaEtapa)}</p><div className="rounded-lg bg-muted/60 p-2 text-xs"><p className="flex items-center gap-1.5"><CalendarClock className="size-3.5" />{formatarInstante151(r.proximaEm)}</p>{r.proximaDescricao && <p className="mt-1 break-words">{r.proximaDescricao}</p>}</div>
       {r.estado === 'aberto' && <p className="flex items-center gap-1 text-xs text-muted-foreground"><GripVertical className="size-3" aria-hidden="true" />Arrastar ou menu → Mover para…</p>}
     </CardContent>
   </Card>;
 }
-function Pending151({ controller: c, onConfirmed }: { controller: LeadsController151; onConfirmed: (r: Registro151) => void }) {
+export function Pending151({ controller: c, onConfirmed }: { controller: LeadsController151; onConfirmed: (r: { clienteId: number | null }) => void }) {
   if (!c.pending) return null;
-  return <section aria-label="Pedido aguardando confirmação" className="min-w-0 rounded-lg border-2 p-3 space-y-2"><h2 className="font-semibold">Pedido preservado</h2><p className="text-sm break-words">{c.pending.request.acao} · UUID <code className="break-all">{c.pending.requestId}</code></p><p className="text-xs text-muted-foreground">Intenção e campos ficam apenas na memória desta página. Não feche enquanto houver dúvida; consulte antes de reenviar.</p>{c.refusalMessage && <p role="alert" className="text-sm">{c.refusalMessage}</p>}<div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={c.busy} onClick={async () => { const r = await c.check(); if (r) onConfirmed(r.registro); }}>Conferir resultado</Button><Button type="button" variant="outline" disabled={c.busy || !c.checked || !!c.refusal} onClick={async () => { const r = await c.execute(undefined, true); if (r) onConfirmed(r.registro); }}>Reenviar mesmo pedido</Button>{c.refusal && <Button type="button" variant="outline" disabled={c.busy || !c.checked} onClick={() => void c.releaseRefusal()}>Reler após recusa e reconfirmar</Button>}</div></section>;
+  function done(r: ResultadoBridge152 | null) {
+    if (!r) return;
+    if (!bridgeResultado152(r)) onConfirmed(r.registro);
+    else if (r.request.acao === 'converter' && ['aplicado', 'convergente'].includes(r.desfecho)) onConfirmed({ clienteId: r.clienteId });
+  }
+  return <section aria-label="Pedido aguardando confirmação" className="min-w-0 rounded-lg border-2 p-3 space-y-2"><h2 className="font-semibold">Pedido preservado</h2><p className="text-sm break-words">{c.pending.request.acao} · UUID <code className="break-all">{c.pending.requestId}</code></p><p className="text-xs text-muted-foreground">Intenção e campos ficam apenas na memória desta página. Não feche enquanto houver dúvida; consulte antes de reenviar.</p>{c.refusalMessage && <p role="alert" className="text-sm">{c.refusalMessage}</p>}<div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={c.busy} onClick={async () => done(await c.check())}>Conferir resultado</Button><Button type="button" variant="outline" disabled={c.busy || !c.checked || !!c.refusal} onClick={async () => done(await c.execute(undefined, true))}>Reenviar mesmo pedido</Button>{c.refusal && <Button type="button" variant="outline" disabled={c.busy || !c.checked} onClick={() => void c.releaseRefusal()}>Reler após recusa e reconfirmar</Button>}</div></section>;
 }
 function Edit151({ controller: c, base, memory, onDone }: { controller: LeadsController151; base: Registro151 | null; memory: Map<string, Draft151>; onDone: () => void }) {
   const key = base ? `${base.id}:${base.versao}` : 'new';
@@ -167,7 +179,7 @@ function Edit151({ controller: c, base, memory, onDone }: { controller: LeadsCon
   async function save() {
     try {
       const dados = dadosDraft151(draft);
-      const command: Comando151 = base ? { acao: 'editar', id: base.id, versaoEsperada: base.versao, dados } : { acao: 'criar', id: globalThis.crypto.randomUUID(), dados };
+      const command: Comando151 = base ? { acao: 'editar', id: base.id, versaoEsperada: base.versao, dados } : { acao: 'criar', id: globalThis.crypto.randomUUID(), dados: dados151.parse(dados) };
       const r = await c.execute(command); if (r) { memory.delete(key); onDone(); }
     } catch { setError('Confira nome, CPF/CNPJ, telefone e e-mail quando informados. Para agendar, preencha descrição e data juntas.'); }
   }
@@ -179,7 +191,8 @@ function LeadDialogBody151({ controller: c, mode, all, draftMemory, actionMemory
   if (mode === 'converter' && r.estado === 'aberto') return <Conversion151 lead={r} controller={c} onDone={onDone} />;
   if (mode !== 'detalhe') return <Action151 controller={c} row={r} mode={mode} all={all} memory={actionMemory} onDone={() => onDone(null)} />;
   return <div className="min-w-0 space-y-5"><div className="space-y-2"><h2 className="break-words text-xl font-semibold">{r.nome}</h2><div className="flex flex-wrap gap-2"><Badge>{nomeEtapa151(r.etapa)}</Badge><Badge variant="outline">{nomeEstado151(r.estado)}</Badge><span className="text-xs text-muted-foreground">Versão {r.versao}</span></div></div>
-    <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">{[['Documento', r.documento], ['WhatsApp de contato', r.whatsapp], ['E-mail', r.email], ['Origem', r.origem === 'manual' ? 'Manual' : r.origemDescricao || 'Outra'], ['Criado em', formatarInstante151(r.createdAt)], ['Atualizado em', formatarInstante151(r.updatedAt)]].map(([key, value]) => <div className="min-w-0" key={key}><dt className="text-muted-foreground">{key}</dt><dd className="break-words">{value || 'Não informado'}</dd></div>)}</dl>
+    <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">{[['Documento', r.documento], ['WhatsApp de contato', r.whatsapp], ['E-mail', r.email], ['Origem', r.origem === 'autocadastro' ? 'Autocadastro' : r.origem === 'manual' ? 'Manual' : r.origemDescricao || 'Outra'], ['Criado em', formatarInstante151(r.createdAt)], ['Atualizado em', formatarInstante151(r.updatedAt)]].map(([key, value]) => <div className="min-w-0" key={key}><dt className="text-muted-foreground">{key}</dt><dd className="break-words">{value || 'Não informado'}</dd></div>)}</dl>
+    {r.origem === 'autocadastro' && <SourceDetails152 controller={c} lead={r} />}
     <section className="space-y-1 rounded-lg border p-3"><h3 className="font-medium">Próxima ação</h3><p className="text-sm">{formatarInstante151(r.proximaEm)}</p><p className="whitespace-pre-wrap break-words text-sm">{r.proximaDescricao || 'Nenhuma ação agendada.'}</p></section>
     {r.observacao && <section className="space-y-1"><h3 className="font-medium">Observação</h3><p className="whitespace-pre-wrap break-words text-sm">{r.observacao}</p></section>}
     {r.justificativa && <p className="break-words text-sm">Justificativa: {r.justificativa}</p>}{r.motivo && <p className="text-sm">Motivo: {motivos151.find(m => m.value === r.motivo)?.label}</p>}
@@ -223,4 +236,48 @@ function Action151({ controller: c, row: r, mode, all, memory, onDone }: { contr
     {mode === 'mover' && <p className="text-sm">Confirmar move somente a etapa. Não altera o estado financeiro ou envia mensagem.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}<Button type="submit" disabled={c.locked || mode === 'mover' && stage === r.etapa}>Confirmar {mode === 'nota' ? 'nota' : mode === 'reabrir' ? 'reabertura' : mode === 'duplicar' ? 'duplicidade' : mode === 'perder' ? 'perda comercial' : 'mudança de etapa'}</Button>
   </form>;
+}
+
+function useSourceClock152() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  return now;
+}
+export function SourceSummary152({ source, now = Date.now(), disabled, onRetry }: { source?: SourceView152; now?: number; disabled: boolean; onRetry?: () => void }) {
+  const f = source?.data?.fonte;
+  if (source?.error) return <div className="space-y-2"><p role="alert" className="text-xs">{source.error}</p><Button type="button" variant="outline" disabled={disabled} onClick={onRetry}>Reler origem</Button></div>;
+  if (source?.reading || !source?.data) return <p role="status" className="text-xs">Conferindo identificação e origem separadamente…</p>;
+  if (!f) return <div className="space-y-2"><p role="alert" className="text-xs">Origem importada não confirmada. Isto não é uma fonte vazia.</p><Button type="button" variant="outline" disabled={disabled} onClick={onRetry}>Reler origem</Button></div>;
+  const displayExpired = f.estadoOrigem === 'pendente' && now >= Date.parse(f.expiraEmFonte);
+  return <div className="space-y-1 text-xs"><p>Prazo original: {formatarInstante151(f.expiraEmFonte)}</p><p>Estado efetivo consultado: {({ pendente: 'Pendente', aprovado: 'Aprovado', rejeitado: 'Rejeitado', expirado: 'Expirado', revogado: 'Revogado' })[f.estadoOrigem]}</p>
+    {f.sincronizacaoPendente && <p className="font-medium">Sincronização da origem pendente. Estado efetivo não é evento confirmado.</p>}
+    {displayExpired && <p>Prazo alcançado pelo relógio de exibição: identificação ocultada. Releia e sincronize para confirmar a origem; o relógio não cria evento.</p>}
+    {f.decisaoNecessaria && <p className="font-medium">Decisão comercial necessária; o lead permanece no seu estado.</p>}
+    <p>Identificação pública temporária, sem cópia para o registro privado.</p></div>;
+}
+export function SourceDetails152({ controller: c, lead }: { controller: LeadsController151; lead: Registro151 }) {
+  const now = useSourceClock152();
+  const source = c.view.sources?.[lead.id];
+  const data = source?.data, f = data?.fonte;
+  const publicData = !source?.error && !source?.reading ? identificacaoFonteUI152(f, now) : null;
+  const [decision, setDecision] = useState<'continuar_privado' | 'revisado_sem_continuar'>('revisado_sem_continuar');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const id = useId();
+  const eligible = !!f && !f.sincronizacaoPendente && ['rejeitado', 'expirado', 'revogado'].includes(f.estadoOrigem);
+  async function decide() {
+    if (c.locked || !eligible || !f || source?.reading || source?.error) return;
+    if (reason.trim().length < 3) { setError('Informe uma justificativa de 3 a 1000 caracteres para esta decisão comercial.'); return; }
+    const r = await c.execute({ acao: 'decidir_continuidade_autocadastro', id: lead.id, versaoFonteEsperada: f.versaoFonte, decisao: decision, justificativa: reason.trim() });
+    if (r && bridgeResultado152(r) && ['aplicado', 'sem_alteracao'].includes(r.desfecho)) { setReason(''); setError(''); }
+  }
+  return <section className="min-w-0 space-y-3 rounded-lg border p-3" aria-label="Origem de autocadastro"><h3 className="font-semibold">Origem de autocadastro · leitura separada</h3>
+    <SourceSummary152 source={source} now={now} disabled={c.readLocked} onRetry={() => void c.source(lead.id)} />
+    <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={c.readLocked || !!c.pending || source?.reading} onClick={() => void c.source(lead.id)}>Reler origem e identificação</Button><Button type="button" variant="outline" disabled={c.locked || source?.reading || !!source?.error || !f} onClick={() => void c.execute({ acao: 'sincronizar_autocadastro', id: lead.id })}>Sincronizar origem</Button></div>
+    {publicData && <dl className="grid gap-2 text-sm sm:grid-cols-2" aria-label="Identificação pública temporária">{[['Nome da solicitação', publicData.nome], ['Telefone original (não WhatsApp)', publicData.telefone], ['E-mail original', publicData.email]].map(([key, value]) => <div key={key} className="min-w-0"><dt className="text-muted-foreground">{key}</dt><dd className="break-words">{value ?? 'Não informado'}</dd></div>)}</dl>}
+    {data?.cliente && <section className="space-y-2" aria-label="Identificação do cliente confirmado"><h4 className="font-medium">Cliente confirmado · consulta própria</h4><p className="break-words text-sm">{data.cliente.nome} · {data.cliente.documento || 'Sem documento'} · {data.cliente.telefone || 'Sem telefone'} · {data.cliente.email || 'Sem e-mail'}</p><Button variant="outline" disabled={c.busy || !!c.pending} asChild><Link href={`/clientes/${data.cliente.id}`}>Abrir cliente confirmado</Link></Button></section>}
+    {f && <p className="text-xs">Fonte versão {f.versaoFonte} · criada em {formatarInstante151(f.criadoEmFonte)} · {f.decisaoContinuidade === 'continuar_privado' ? 'Continuidade privada registrada' : f.decisaoContinuidade === 'revisado_sem_continuar' ? 'Revisado sem continuar' : 'Sem decisão de continuidade'}</p>}
+    {f && ['rejeitado', 'expirado', 'revogado'].includes(f.estadoOrigem) && <form className="space-y-3 rounded-lg border p-3" onSubmit={e => { e.preventDefault(); void decide(); }}><h4 className="font-medium">Decisão comercial explícita</h4><p className="text-sm">Sincronize a origem antes de decidir. Continuar usa apenas dados privados e não aprova a solicitação, reabre o link ou amplia seu prazo. Revisar sem continuar não fecha o lead; perda e reabertura são ações separadas.</p><Escolha151 label="Decisão de continuidade" value={decision} disabled={c.locked || !eligible} onChange={v => setDecision(v as typeof decision)} options={[{ value: 'revisado_sem_continuar', label: 'Revisado sem continuar' }, { value: 'continuar_privado', label: 'Continuar comercialmente com dados privados' }]} /><Label htmlFor={`${id}-reason`}>Justificativa privada</Label><Textarea id={`${id}-reason`} value={reason} maxLength={1000} rows={3} disabled={c.locked || !eligible} onChange={e => setReason(e.target.value)} />{error && <p role="alert" className="text-sm">{error}</p>}<Button type="submit" disabled={c.locked || !eligible || reason.trim().length < 3}>Confirmar decisão na versão {f.versaoFonte}</Button></form>}
+    <section className="space-y-2" aria-label="Histórico de origem"><h4 className="font-medium">Histórico de origem · 25 por página</h4><p className="text-xs text-muted-foreground">Cursor próprio, separado do histórico comercial. Observação e instante efetivo são distintos.</p>{source?.error ? <p role="alert" className="text-sm">Histórico indisponível; releia a origem.</p> : !data ? <p role="status">Aguardando histórico confirmado…</p> : !data.eventos.length ? <p className="text-sm">Nenhuma ocorrência nesta página confirmada.</p> : <ol className="space-y-2">{data.eventos.map(e => <li key={e.id} className="rounded border p-2 text-sm"><p>{({ importado: 'Importado', aprovado: 'Aprovado', rejeitado: 'Rejeitado', expirado: 'Expirado', revogado: 'Revogado', continuidade_decidida: 'Continuidade decidida' })[e.tipo]} · versão da fonte {e.versaoFonte}</p><p className="text-xs">Observado: {formatarInstante151(e.instante)} · Efetivo: {formatarInstante151(e.efetivoEm)}</p>{e.decisaoNecessaria && <p className="text-xs">Exigia decisão comercial neste registro.</p>}</li>)}</ol>}{data?.nextCursor && <Button type="button" variant="outline" disabled={c.readLocked || !!c.pending || source?.reading} onClick={() => void c.source(lead.id, true)}>Carregar mais histórico de origem</Button>}</section>
+  </section>;
 }

@@ -1,8 +1,11 @@
 import {
-  candidatos151, dados151, detalhe151, lista151, recuperacao151, respostaComando151, intencao151,
+  candidatos151, dadosEdicao151, detalhe151, lista151, recuperacao151, respostaComando151, intencao151,
   type Candidatos151, type Comando151, type Detalhe151, type Intencao151, type Lista151,
   type Registro151, type RespostaComando151, type Scope151,
 } from '@shared/leads151';
+import { reciboBridge152, recuperacaoBridge152, leituraFonte152,
+  type IntencaoBridge152, type ReciboBridge152, type ResultadoBridge152, type Fonte152, type LeituraFonte152,
+} from '@shared/leadsBridge152';
 
 export const etapas151 = [
   { id: 'novo', nome: 'Novo' }, { id: 'em_contato', nome: 'Em contato' },
@@ -10,10 +13,10 @@ export const etapas151 = [
 ] as const;
 export type Etapa151 = Registro151['etapa'];
 export type Cursor151 = Lista151['nextCursor'];
-export type FiltrosUI151 = { busca: string; origem: 'todas' | 'manual' | 'outra'; inicio: string | null; fim: string | null; proxima: 'todas' | 'hoje' | 'vencidas' | 'sem_agendamento' };
+export type FiltrosUI151 = { busca: string; origem: 'todas' | 'manual' | 'outra' | 'autocadastro'; inicio: string | null; fim: string | null; proxima: 'todas' | 'hoje' | 'vencidas' | 'sem_agendamento' };
 export const filtrosIniciais151: FiltrosUI151 = { busca: '', origem: 'todas', inicio: null, fim: null, proxima: 'todas' };
 export type Draft151 = {
-  nome: string; documento: string; whatsapp: string; email: string; origem: 'manual' | 'outra';
+  nome: string; documento: string; whatsapp: string; email: string; origem: 'manual' | 'outra' | 'autocadastro';
   origemDescricao: string; observacao: string; proximaDescricao: string; proximaLocal: string;
 };
 export const nomeEtapa151 = (etapa: Etapa151) => etapas151.find(e => e.id === etapa)!.nome;
@@ -111,10 +114,71 @@ export function draft151(r: Registro151 | null): Draft151 {
 export function dadosDraft151(d: Draft151) {
   const optional = (s: string) => s.trim() || null;
   const instante = d.proximaLocal ? new Date(`${d.proximaLocal}:00-03:00`).toISOString() : null;
-  return dados151.parse({ nome: d.nome.trim(), documento: optional(d.documento), whatsapp: optional(d.whatsapp), email: optional(d.email), origem: d.origem, origemDescricao: d.origem === 'outra' ? optional(d.origemDescricao) : null, observacao: optional(d.observacao), proximaDescricao: optional(d.proximaDescricao), proximaEm: instante });
+  return dadosEdicao151.parse({ nome: d.nome.trim(), documento: optional(d.documento), whatsapp: optional(d.whatsapp), email: optional(d.email), origem: d.origem, origemDescricao: d.origem === 'outra' ? optional(d.origemDescricao) : null, observacao: optional(d.observacao), proximaDescricao: optional(d.proximaDescricao), proximaEm: instante });
 }
 export function contatoMascarado151(r: Registro151): string {
   if (r.whatsapp) return `•••• ${r.whatsapp.replace(/\D/g, '').slice(-4)}`;
   if (r.email) { const [name, domain] = r.email.split('@'); return `${name.slice(0, 1)}•••@${domain}`; }
   return 'Sem contato';
+}
+
+export const nomeReservado152 = 'Autocadastro pendente';
+export type IntencaoUI152 = Intencao151 | IntencaoBridge152;
+export const bridgeResultado152 = (r: ResultadoBridge152): r is ReciboBridge152 => r.versao === 'leads_bridge152_v1';
+/** Relógio local é apenas ocultação preventiva; não certifica estado ou evento. */
+export function identificacaoFonteUI152(f: Fonte152 | null | undefined, now = Date.now()) {
+  return f?.estadoOrigem === 'pendente' && Number.isFinite(now) && now < Date.parse(f.expiraEmFonte) ? f.identificacao : null;
+}
+export function propostaCliente152(r: Registro151, f: Fonte152 | null | undefined, now = Date.now()) {
+  const publicData = identificacaoFonteUI152(f, now);
+  const privateOnly = r.origem !== 'autocadastro' || f?.decisaoContinuidade === 'continuar_privado' && f.estadoOrigem !== 'pendente';
+  return { nome: r.origem !== 'autocadastro' || r.nome !== nomeReservado152 ? r.nome : privateOnly ? null : publicData?.nome ?? null,
+    cpf_cnpj: r.documento, telefone: privateOnly ? null : publicData?.telefone ?? null,
+    whatsapp: r.whatsapp, email: r.email ?? (privateOnly ? null : publicData?.email ?? null), observacoes: r.observacao };
+}
+export function validarFonteUI152(raw: unknown, scope: Scope151, id: string): LeituraFonte152 {
+  const r = leituraFonte152.parse(raw); envelope151(r, scope);
+  if (r.leadId !== id || r.fonte && (r.fonte.ownerId !== scope.ownerId || r.fonte.generation !== scope.generation || r.fonte.leadId !== id) ||
+    r.eventos.some(e => e.leadId !== id || e.solicitacaoId !== r.fonte?.solicitacaoId) || new Set(r.eventos.map(e => e.id)).size !== r.eventos.length ||
+    r.nextCursor && (r.eventos.length !== 25 || r.nextCursor.id !== r.eventos.at(-1)?.id || r.nextCursor.instante !== r.eventos.at(-1)?.instante)) throw Error('Fonte ou histórico de outra leitura.');
+  return r;
+}
+export function validarResultadoUI152(raw: unknown, input: IntencaoUI152): ResultadoBridge152 {
+  if ((raw as { versao?: string } | null)?.versao !== 'leads_bridge152_v1') {
+    if (!['criar', 'editar', 'mover', 'nota', 'perder', 'reabrir', 'duplicar', 'converter'].includes(input.request.acao)) throw Error('Envelope da ponte ausente.');
+    return validarComandoUI151(raw, intencao151.parse(input));
+  }
+  if (!['converter', 'importar_autocadastro', 'sincronizar_autocadastro', 'decidir_continuidade_autocadastro'].includes(input.request.acao)) throw Error('Envelope152 fora da operação nominal.');
+  const r = reciboBridge152.parse(raw); envelope151(r, input);
+  const q = input.request;
+  if (r.requestId !== input.requestId || exato151(r.request) !== exato151(q) ||
+    (q.acao === 'importar_autocadastro' ? r.solicitacaoId !== q.solicitacaoId : !('id' in q) || r.leadId !== q.id)) throw Error('Recibo de outra intenção.');
+  if (r.desfecho !== 'aplicado' && r.eventoLeadId !== null) throw Error('Recusa/convergência não cria evento de lead.');
+  if (q.acao === 'importar_autocadastro' && r.desfecho === 'aplicado' && (r.versaoLead !== 1 || !r.eventoLeadId || r.clienteId !== null || r.estadoSolicitacao !== 'pendente')) throw Error('Importação divergente.');
+  if (q.acao === 'converter') {
+    if (r.desfecho === 'aplicado' && (!r.clienteId || !r.eventoLeadId || r.versaoLead !== q.versaoEsperada + 1)) throw Error('Conversão não aplicada.');
+    if (r.desfecho === 'convergente' && (!r.clienteId || r.clienteId !== (r.clienteCanonico122Id ?? r.clienteContinuidadeId))) throw Error('Convergência sem destino estabelecido.');
+    if (['aplicado', 'convergente'].includes(r.desfecho) && q.modo === 'vincular' && r.clienteId !== q.clienteId) throw Error('Destino escolhido divergente.');
+  }
+  return r;
+}
+export function validarRecuperacaoUI152(raw: unknown, input: IntencaoUI152) {
+  if ((raw as { versao?: string } | null)?.versao !== 'leads_bridge152_v1') {
+    if (input.request.acao === 'converter' || ['importar_autocadastro', 'sincronizar_autocadastro', 'decidir_continuidade_autocadastro'].includes(input.request.acao)) throw Error('Recuperação152 ausente.');
+    return validarRecuperacaoUI151(raw, intencao151.parse(input));
+  }
+  const r = recuperacaoBridge152.parse(raw); envelope151(r, input);
+  if (r.status === 'confirmado') return { status: 'confirmado' as const, resultado: validarResultadoUI152(r.resultado, input) };
+  if (r.requestId !== input.requestId || exato151(r.request) !== exato151(input.request)) throw Error('Recuperação de outra intenção.');
+  return r;
+}
+export function mensagemResultado152(r: ReciboBridge152) {
+  return ({ aplicado: 'Operação aplicada e confirmada.', ja_importado: 'Solicitação já importada. O mesmo lead foi reutilizado, sem aprovar o cadastro.',
+    convergente: 'Conversão já estabelecida para o mesmo cliente. A ficha atual será relida.', sem_alteracao: 'Pedido confirmado sem alteração.',
+    decisao_necessaria: 'Conversão não confirmada: sincronize a origem e registre uma decisão comercial explícita. O lead não foi encerrado.',
+    conflito_destino: 'Conversão recusada: o destino escolhido difere do cliente estabelecido. Nenhum cliente foi substituído.' })[r.desfecho];
+}
+export function conversaoCanonicaUI152(receipt: ReciboBridge152, current: Registro151 | null | undefined) {
+  return receipt.request.acao === 'converter' && ['aplicado', 'convergente'].includes(receipt.desfecho) && !!receipt.clienteId &&
+    current?.id === receipt.leadId && current.estado === 'convertido' && current.clienteId === receipt.clienteId;
 }

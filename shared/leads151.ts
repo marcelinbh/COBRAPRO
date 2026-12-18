@@ -33,14 +33,19 @@ const camposDados151 = {
   proximaDescricao: opcional151(500), proximaEm: instante151.nullable(),
 };
 export const dados151 = z.object(camposDados151).strict().refine(v => (v.proximaDescricao === null) === (v.proximaEm === null), 'Informe descrição e data da próxima ação juntas.');
+// Criação manual não pode fabricar associação122. A edição importada é conferida
+// sob lock pela RPC152; ampliar a leitura não transforma origem em autoridade.
+const origemEdicao151 = z.enum(['manual', 'outra', 'autocadastro']);
+export const dadosEdicao151 = z.object({ ...camposDados151, origem: origemEdicao151 }).strict().refine(v => (v.proximaDescricao === null) === (v.proximaEm === null), 'Informe descrição e data da próxima ação juntas.');
+export type DadosEdicao151 = z.infer<typeof dadosEdicao151>;
 export const scope151 = z.object({ ownerId: id151, sessionScope: z.string().regex(/^[a-f0-9]{64}$/), generation: generation151 }).strict();
-export const filtros151 = z.object({ busca: texto151(255), origem: z.enum(['todas', 'manual', 'outra']), inicio: data151.nullable(), fim: data151.nullable(), proxima: z.enum(['todas', 'hoje', 'vencidas', 'sem_agendamento']) }).strict().refine(v => !v.inicio || !v.fim || v.inicio <= v.fim, 'Período invertido.');
+export const filtros151 = z.object({ busca: texto151(255), origem: z.enum(['todas', 'manual', 'outra', 'autocadastro']), inicio: data151.nullable(), fim: data151.nullable(), proxima: z.enum(['todas', 'hoje', 'vencidas', 'sem_agendamento']) }).strict().refine(v => !v.inicio || !v.fim || v.inicio <= v.fim, 'Período invertido.');
 export const cursor151 = z.object({ instante: instanteUtc151, id: uuid151 }).strict();
 const versaoEsperada151 = z.number().int().min(1).max(2147483646);
 const justificativa151 = texto151(1000, 3);
 const comandosBase151 = z.discriminatedUnion('acao', [
   z.object({ acao: z.literal('criar'), id: uuid151, dados: dados151 }).strict(),
-  z.object({ acao: z.literal('editar'), id: uuid151, versaoEsperada: versaoEsperada151, dados: dados151 }).strict(),
+  z.object({ acao: z.literal('editar'), id: uuid151, versaoEsperada: versaoEsperada151, dados: dadosEdicao151 }).strict(),
   z.object({ acao: z.literal('mover'), id: uuid151, versaoEsperada: versaoEsperada151, etapa: etapa151 }).strict(),
   z.object({ acao: z.literal('nota'), id: uuid151, versaoEsperada: versaoEsperada151, texto: texto151(4000, 1) }).strict(),
   z.object({ acao: z.literal('perder'), id: uuid151, versaoEsperada: versaoEsperada151, motivo: motivo151, justificativa: texto151(1000) }).strict(),
@@ -66,7 +71,7 @@ export type Comando151 = z.infer<typeof comando151>;
 export type Intencao151 = z.infer<typeof intencao151>;
 
 const camposRegistro151 = {
-  id: uuid151, userId: id151, ...camposDados151, proximaEm: instanteUtc151.nullable(),
+  id: uuid151, userId: id151, ...camposDados151, origem: origemEdicao151, proximaEm: instanteUtc151.nullable(),
   etapa: etapa151, estado: estado151, entradaEtapa: instanteUtc151, createdAt: instanteUtc151, updatedAt: instanteUtc151,
   versao: z.number().int().min(1).max(2147483647), clienteId: id151.nullable(), motivo: motivo151.nullable(),
   justificativa: opcional151(1000), tipoAlvo: z.enum(['lead', 'cliente']).nullable(), alvoId: z.string().max(36).nullable(),
