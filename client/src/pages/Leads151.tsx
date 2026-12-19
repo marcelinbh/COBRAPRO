@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useRoute } from 'wouter';
 import { ArrowRight, CalendarClock, GripVertical, MoreHorizontal, Plus, RefreshCw, Search, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -27,9 +27,9 @@ type ActionDraft151 = { stage: Etapa151; text: string; reason: string; type: 'le
 const motivos151 = [{ value: 'desistencia', label: 'Desistência' }, { value: 'sem_retorno', label: 'Sem retorno' }, { value: 'sem_interesse', label: 'Sem interesse' }, { value: 'nao_elegivel', label: 'Não elegível' }, { value: 'outro', label: 'Outro' }];
 
 /** DashboardLayout e barreira131 são fornecidos pelo wrapper de rotas do pai. */
-export default function Leads151({ controller }: { controller?: LeadsController151 } = {}) {
+export default function Leads151({ controller, detailActions153, detailEscape153, detailRead153 }: { controller?: LeadsController151; detailActions153?: (lead: Registro151) => ReactNode; detailEscape153?: () => boolean; detailRead153?: (id: string) => boolean } = {}) {
   // Compatível com wrappers/SSR antigos; na rota real a posse fica acima do layout.
-  return controller ? <LeadsWorkspace151 key={controller.token.nonce} controller={controller} /> : <StandaloneLeads151 />;
+  return controller ? <LeadsWorkspace151 key={controller.token.nonce} controller={controller} detailActions153={detailActions153} detailEscape153={detailEscape153} detailRead153={detailRead153} /> : <StandaloneLeads151 />;
 }
 function StandaloneLeads151() {
   const controller = useLeads151();
@@ -38,7 +38,7 @@ function StandaloneLeads151() {
 export function LeadsMask151({ onRetry, disabled = false }: { onRetry: () => void; disabled?: boolean }) {
   return <section className="rounded-xl border bg-card p-5 space-y-3" aria-label="Conferência da sessão"><h1 className="text-2xl font-semibold">Leads</h1><p role="status">Confirmando empresa, sessão e geração da base. Dados e ações ficam ocultos até a autorização ser confirmada.</p><Button type="button" variant="outline" disabled={disabled} onClick={onRetry}>Conferir sessão</Button></section>;
 }
-function LeadsWorkspace151({ controller: c }: { controller: LeadsController151 }) {
+function LeadsWorkspace151({ controller: c, detailActions153, detailEscape153, detailRead153 }: { controller: LeadsController151; detailActions153?: (lead: Registro151) => ReactNode; detailEscape153?: () => boolean; detailRead153?: (id: string) => boolean }) {
   const [location, navigate] = useLocation();
   const [, params] = useRoute('/leads/:id');
   const [modal, setModal] = useState<Modal151 | null>(null);
@@ -118,10 +118,10 @@ function LeadsWorkspace151({ controller: c }: { controller: LeadsController151 }
         </section>
       </TabsContent>)}</div>
     </Tabs>}
-    {modal && <Dialog open onOpenChange={value => { if (!value) close(); }}><DialogContent showCloseButton={!c.busy && !c.pending} className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[90dvh] overflow-y-auto sm:max-w-3xl [&>form]:min-w-0 [&_button]:h-auto [&_button]:whitespace-normal [&_button]:break-words" onEscapeKeyDown={e => { if (c.busy || c.pending) e.preventDefault(); }} onInteractOutside={e => { if (c.busy || c.pending) e.preventDefault(); }}><DialogHeader><DialogTitle>{modal.mode === 'criar' ? 'Novo lead' : modal.mode === 'converter' ? 'Converter lead em cliente' : modal.mode === 'detalhe' ? 'Ficha do lead' : ({ editar: 'Editar lead e próxima ação', mover: 'Mover para outra etapa', nota: 'Adicionar nota', perder: 'Marcar como perdido', reabrir: 'Reabrir lead', duplicar: 'Marcar como duplicado' } as Record<string, string>)[modal.mode]}</DialogTitle><DialogDescription>{modal.mode === 'criar' ? 'Comece apenas com o nome. O lead entra na etapa Novo.' : 'Dados e histórico da sua empresa. Nenhuma ação aqui movimenta dinheiro.'}</DialogDescription></DialogHeader>
+    {modal && <Dialog open onOpenChange={value => { if (!value) close(); }}><DialogContent showCloseButton={!c.busy && !c.pending} className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[90dvh] overflow-y-auto sm:max-w-3xl [&>form]:min-w-0 [&_button]:h-auto [&_button]:whitespace-normal [&_button]:break-words" onEscapeKeyDown={e => { if (c.busy || c.pending || detailEscape153?.()) e.preventDefault(); }} onInteractOutside={e => { if (c.busy || c.pending) e.preventDefault(); }}><DialogHeader><DialogTitle>{modal.mode === 'criar' ? 'Novo lead' : modal.mode === 'converter' ? 'Converter lead em cliente' : modal.mode === 'detalhe' ? 'Ficha do lead' : ({ editar: 'Editar lead e próxima ação', mover: 'Mover para outra etapa', nota: 'Adicionar nota', perder: 'Marcar como perdido', reabrir: 'Reabrir lead', duplicar: 'Marcar como duplicado' } as Record<string, string>)[modal.mode]}</DialogTitle><DialogDescription>{modal.mode === 'criar' ? 'Comece apenas com o nome. O lead entra na etapa Novo.' : 'Dados e histórico da sua empresa. Nenhuma ação aqui movimenta dinheiro.'}</DialogDescription></DialogHeader>
       {c.pending && <Pending151 controller={c} onConfirmed={r => { setModal(null); if (r.clienteId) navigate(`/clientes/${r.clienteId}`); }} />}
       {c.view.notice && <p role="status" className="text-sm">{c.view.notice}</p>}{c.view.error && <p role="alert" className="text-sm">{c.view.error}</p>}
-      {modal.mode === 'criar' ? <Edit151 key="new" controller={c} base={null} memory={draftMemory.current} onDone={() => { setModal(null); }} /> : !c.view.detail || c.view.detail.registro.id !== modal.id ? <div className="min-w-0 space-y-3"><p role="status">Aguardando ficha validada…</p><Button variant="outline" disabled={c.readLocked} onClick={() => modal.id && void c.openDetail(modal.id)}>Reler ficha</Button></div> : <LeadDialogBody151 key={`${modal.id}-${modal.mode}-${c.view.detail.registro.versao}`} controller={c} mode={modal.mode as Mode151} all={all} draftMemory={draftMemory.current} actionMemory={actionMemory.current} onMode={mode => setModal({ ...modal, mode })} onDone={clienteId => { if (clienteId) { setModal(null); navigate(`/clientes/${clienteId}`); } else { setModal({ id: modal.id, mode: 'detalhe' }); } }} />}
+      {modal.mode === 'criar' ? <Edit151 key="new" controller={c} base={null} memory={draftMemory.current} onDone={() => { setModal(null); }} /> : !c.view.detail || c.view.detail.registro.id !== modal.id ? <div className="min-w-0 space-y-3"><p role="status">Aguardando ficha validada…</p><Button variant="outline" disabled={c.readLocked || !!modal.id && detailRead153?.(modal.id) === false} onClick={() => modal.id && void c.openDetail(modal.id)}>Reler ficha</Button></div> : <LeadDialogBody151 key={`${modal.id}-${modal.mode}-${c.view.detail.registro.versao}`} controller={c} mode={modal.mode as Mode151} all={all} draftMemory={draftMemory.current} actionMemory={actionMemory.current} detailActions153={detailActions153} onMode={mode => { if (!live.current.locked) setModal({ ...modal, mode }); }} onDone={clienteId => { if (clienteId) { setModal(null); navigate(`/clientes/${clienteId}`); } else { setModal({ id: modal.id, mode: 'detalhe' }); } }} />}
       <Button type="button" variant="outline" disabled={c.busy || !!c.pending} onClick={close}>Fechar ficha</Button>
     </DialogContent></Dialog>}
   </main>;
@@ -185,7 +185,7 @@ function Edit151({ controller: c, base, memory, onDone }: { controller: LeadsCon
   }
   return <form className="min-w-0 w-full max-w-full space-y-4" onSubmit={e => { e.preventDefault(); if (!c.locked) void save(); }}><LeadFields151 value={draft} disabled={c.locked} onChange={value => { memory.set(key, value); setDraft(value); }} />{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<Button type="submit" disabled={c.locked}>{base ? 'Salvar alterações' : 'Criar lead'}</Button></form>;
 }
-function LeadDialogBody151({ controller: c, mode, all, draftMemory, actionMemory, onMode, onDone }: { controller: LeadsController151; mode: Mode151; all: Registro151[]; draftMemory: Map<string, Draft151>; actionMemory: Map<string, ActionDraft151>; onMode: (mode: Mode151) => void; onDone: (clienteId: number | null) => void }) {
+function LeadDialogBody151({ controller: c, mode, all, draftMemory, actionMemory, detailActions153, onMode, onDone }: { controller: LeadsController151; mode: Mode151; all: Registro151[]; draftMemory: Map<string, Draft151>; actionMemory: Map<string, ActionDraft151>; detailActions153?: (lead: Registro151) => ReactNode; onMode: (mode: Mode151) => void; onDone: (clienteId: number | null) => void }) {
   const r = c.view.detail!.registro;
   if (mode === 'editar' && r.estado === 'aberto') return <Edit151 controller={c} base={r} memory={draftMemory} onDone={() => onDone(null)} />;
   if (mode === 'converter' && r.estado === 'aberto') return <Conversion151 lead={r} controller={c} onDone={onDone} />;
@@ -198,6 +198,7 @@ function LeadDialogBody151({ controller: c, mode, all, draftMemory, actionMemory
     {r.justificativa && <p className="break-words text-sm">Justificativa: {r.justificativa}</p>}{r.motivo && <p className="text-sm">Motivo: {motivos151.find(m => m.value === r.motivo)?.label}</p>}
     {r.tipoAlvo && r.alvoId && <p className="break-all text-sm">Duplicado de {r.tipoAlvo === 'lead' ? <Link href={`/leads/${r.alvoId}`} className="text-primary underline">outro lead</Link> : <Link href={`/clientes/${r.alvoId}`} className="text-primary underline">cliente vinculado</Link>}</p>}
     <div className="flex flex-wrap gap-2">{r.estado === 'aberto' && <>{([['editar', 'Editar / próxima ação'], ['mover', 'Mover etapa'], ['nota', 'Adicionar nota'], ['converter', 'Converter em cliente'], ['perder', 'Marcar perdido'], ['duplicar', 'Marcar duplicado']] as const).map(([m, text]) => <Button type="button" variant={m === 'converter' ? 'default' : 'outline'} key={m} disabled={c.locked} onClick={() => onMode(m)}>{text}</Button>)}</>}{r.estado === 'perdido' && <Button type="button" disabled={c.locked} onClick={() => onMode('reabrir')}>Reabrir lead</Button>}{r.estado === 'convertido' && r.clienteId && <Button asChild><Link href={`/clientes/${r.clienteId}`}>Abrir cliente <ArrowRight className="size-4" /></Link></Button>}</div>
+    {detailActions153?.(r)}
     <section className="space-y-3" aria-label="Histórico do lead"><h3 className="font-semibold">Histórico</h3><p className="text-xs text-muted-foreground">Eventos persistidos, mais recentes primeiro · 25 por página.</p>{!c.view.detail!.eventos.length ? <p className="text-sm">Nenhum evento nesta página confirmada.</p> : <ol className="space-y-2">{c.view.detail!.eventos.map(e => <li key={e.id} className="rounded-lg border p-3 text-sm"><p className="text-xs text-muted-foreground">{formatarInstante151(e.instante)} · versão {e.versao}</p><p className="whitespace-pre-wrap break-words">{e.descricao}</p></li>)}</ol>}{c.view.detail!.nextCursor && <Button type="button" variant="outline" disabled={c.readLocked} onClick={() => void c.openDetail(r.id, true)}>Carregar mais histórico</Button>}</section>
   </div>;
 }

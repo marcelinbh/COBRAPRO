@@ -5,6 +5,7 @@ import { ENV } from "./_core/env";
 import { persistirHistoricoWhatsApp } from "./services/notificacoes.operational.safe";
 import { readDataGeneration131 } from "./services/dataGeneration131";
 import { readRetiredEvolution131, retiredEvolutionHash131 } from "./services/retiredEvolution131";
+import { reciboEnvioTexto153, RpcAusente153, type Client153 } from "./services/leadsEvolution153";
 
 type StatusHistoricoEvolution = "aceito_evolution" | "entregue" | "lido";
 type RegistroDesconhecido = Record<string, unknown>;
@@ -226,7 +227,8 @@ async function atualizarStatusMensagem(
   sb: NonNullable<Awaited<ReturnType<typeof getSupabaseClientAsync>>>,
   userId: number,
   providerMessageId: string,
-  status: StatusHistoricoEvolution
+  status: StatusHistoricoEvolution,
+  generation: number
 ) {
   const agora = new Date().toISOString();
   const { data: outbox, error } = await sb
@@ -236,6 +238,24 @@ async function atualizarStatusMensagem(
     .eq("provider_message_id", providerMessageId);
   if (error)
     throw new Error(`Não foi possível localizar a outbox: ${error.message}`);
+  if (outbox?.some(item => item.user_id !== userId || typeof item.id !== "string"))
+    throw new Error("OUTBOX_RECIBO_PROPRIEDADE_DIVERGENTE");
+  // Lookup legado vem ANTES da RPC153. A RPC reconfere ambas as famílias sob lock:
+  // se houver colisão, deve abortar sem atualizar nenhuma delas (23505).
+  // Em base anterior à migration87, manter todos os ramos legados existentes.
+  let receipt153: { tratado: boolean; associado: boolean } | null = null;
+  try {
+    receipt153 = await reciboEnvioTexto153(sb as unknown as Client153, userId, generation, providerMessageId, status);
+  } catch (cause) {
+    // Falta nominal da migration é a única compatibilidade permitida para legado
+    // já associado. Erro operacional/colisão jamais vira confirmação do webhook.
+    if (!(outbox?.length && cause instanceof RpcAusente153)) throw cause;
+  }
+  if (receipt153?.associado) {
+    if (outbox?.length) throw new Error("RECIBO153_COLISAO_DE_FAMILIAS");
+    return;
+  }
+  // tratado:true/associado:false é órfão privado, NÃO consumo do recibo legado.
   // Se o recibo chegou antes de o worker persistir o provider_message_id,
   // devolvemos 5xx ao provedor para que ele o reenvie após o vínculo existir.
   if (!outbox?.length)
@@ -321,7 +341,7 @@ export async function processWebhookEvent(payload: unknown): Promise<boolean> {
 
   if (currentUpdates !== undefined) {
     for (const update of currentUpdates)
-      await atualizarStatusMensagem(sb, userId, update.messageId, update.status);
+      await atualizarStatusMensagem(sb, userId, update.messageId, update.status, generationState.generation);
     return true;
   }
   if (event === "MESSAGES_UPDATE") {
@@ -332,7 +352,8 @@ export async function processWebhookEvent(payload: unknown): Promise<boolean> {
           sb,
           userId,
           rastreavel.messageId,
-          rastreavel.status
+          rastreavel.status,
+          generationState.generation
         );
     }
     return true;

@@ -11,6 +11,8 @@ import { scope151, id151, listarInput151, detalheInput151, candidatosInput151, i
 import { autorizarGestao151, listarLeads151, detalharLead151, buscarCandidatos151, executarLead151, consultarResultado151, type Client151, type PerfilClient151 } from '../services/leads151';
 import { importarInput152, sincronizarInput152, decidirInput152, fonteInput152, resultadoInputBridge152, reciboBridge152, leituraFonte152, resultadoBridge152, recuperacaoResultado152 } from '../../shared/leadsBridge152';
 import { executarBridge152, consultarFonte152 } from '../services/leadsBridge152';
+import { prepararInput153, confirmarInput153, resultadoInput153, historicoInput153, preparacao153, resultado153, leituraResultado153, historico153 } from '../../shared/leadsEvolution153';
+import { prepararEnvioTexto153, confirmarEnvioTexto153, resultadoEnvioTexto153, historicoEnvioTexto153, providerTexto153, type Client153 } from '../services/leadsEvolution153';
 
 type Context151 = { user: { id: number; role?: string; isCron?: boolean }; req: { headers: Record<string, unknown> & { cookie?: string } } };
 // Fronteira estrutural estreita: evita expandir os genéricos recursivos do Supabase.
@@ -36,6 +38,20 @@ const query151 = protectedProcedure.use(async ({ ctx, next }) => {
   await assertDataGeneration131(ctx.req.headers);
   return next();
 });
+/** Não reutiliza ctx.user como prova de sessão na fronteira externa. */
+function fresh153(ctx: Context151, expected: Scope151): () => Promise<Scope151> {
+  const cookie = ctx.req.headers.cookie;
+  return async () => {
+    if (typeof cookie !== 'string' || !cookie || ctx.req.headers.cookie !== cookie) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sessão de mensagem não confirmada.' });
+    const { sdk } = await import('../_core/sdk');
+    const user = await sdk.authenticateRequest(ctx.req as unknown as Parameters<typeof sdk.authenticateRequest>[0]);
+    await assertDataGeneration131(ctx.req.headers);
+    const safe = inputContext151({ user, req: ctx.req }, expected);
+    const freshClient = await client151();
+    await autorizarGestao151(freshClient, user.id);
+    return safe;
+  };
+}
 export const leads151Router = router({
   sessao: query151.input(z.void()).output(scope151).query(async ({ ctx }) => {
     const safe = inputContext151(ctx);
@@ -94,5 +110,28 @@ export const leads151Router = router({
     const safe = inputContext151(ctx, input), client = await client151();
     await autorizarGestao151(client, ctx.user.id);
     return consultarFonte152(client, safe, input);
+  }),
+  prepararEnvioTexto: protectedProcedure.input(prepararInput153).output(preparacao153).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input), client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return prepararEnvioTexto153(client as unknown as Client153 | null, safe, input);
+  }),
+  confirmarEnvioTexto: protectedProcedure.input(confirmarInput153).output(resultado153).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input), client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return confirmarEnvioTexto153(client as unknown as Client153 | null, safe, input, {
+      enviarMensagemEvolution: providerTexto153, reautenticar: fresh153(ctx, safe),
+    });
+  }),
+  // Somente transporte POST: RPCs STABLE, sem claim, provider ou writer151.
+  resultadoEnvioTexto: protectedProcedure.input(resultadoInput153).output(leituraResultado153).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input), client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return resultadoEnvioTexto153(client as unknown as Client153 | null, safe, input);
+  }),
+  historicoEnvioTexto: protectedProcedure.input(historicoInput153).output(historico153).mutation(async ({ ctx, input }) => {
+    const safe = inputContext151(ctx, input), client = await client151();
+    await autorizarGestao151(client, ctx.user.id);
+    return historicoEnvioTexto153(client as unknown as Client153 | null, safe, input);
   }),
 });
